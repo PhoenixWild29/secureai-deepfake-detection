@@ -1,0 +1,455 @@
+"""SecureAI Verify: tokens, payload binding, expiry, replay, workspace isolation."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+from app.verify_challenges import MemoryChallengeCache
+from conftest import make_settings
+from secureai_shared.attestation import load_attestation_key
+from secureai_shared.billing import MemoryBillingStore
+from secureai_shared.queue import MemoryJobQueue
+from secureai_shared.storage import FileSystemStorage
+from secureai_shared.store import MemoryJobStore
+from dataclasses import replace
+
+from secureai_shared.verify_action import (
+    ActionOrigin,
+    build_payment_action,
+    canonical_action_payload,
+    parse_action,
+    payload_sha256,
+)
+from secureai_shared.verify_delivery import ConsoleDeliveryProvider
+from secureai_shared.verify_store import MemoryVerifyStore, RequestStatus
+
+AUTH = {"Authorization": "Bearer dev"}
+
+_ATTESTATION_PEM = (
+    "-----BEGIN PRIVATE KEY-----\n"
+    "MC4CAQAwBQYDK2VwBCIEIJ+1q1VqZ7QF8n0mYp0o1vC0m5x8xQJ5n0vC0m5x8xQJ\n"
+    "-----END PRIVATE KEY-----\n"
+)
+
+
+def _attestation_pem() -> str:
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives import serialization
+
+    key = Ed25519PrivateKey.generate()
+    return key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    ).decode()
+
+
+def _stack(tmp_path: Path, *, subject: str = "user_dev"):
+    pem = _attestation_pem()
+    settings = make_settings(
+        tmp_path,
+        auth_mode="dev",
+        dev_subject=subject,
+        public_app_url="http://localhost:3000",
+        attestation_private_key=pem,
+        attestation_key_id="v1",
+        quota_mode="unlimited",
+        verify_delivery_provider="console",
+        verify_account_hmac_secret="test-verify-hmac",
+    )
+    store = MemoryJobStore()
+    billing = MemoryBillingStore()
+    verify = MemoryVerifyStore()
+    app = create_app(
+        settings=settings,
+        store=store,
+        queue=MemoryJobQueue(),
+        storage=FileSystemStorage(tmp_path),
+        billing=billing,
+        verify=verify,
+        verify_delivery=ConsoleDeliveryProvider(),
+        verify_challenges=MemoryChallengeCache(),
+    )
+    # Ensure the key loaded (make_settings may not validate PEM the same way).
+    app.state.attestation_key = load_attestation_key(pem, "v1")
+    return TestClient(app), billing, verify
+
+
+def _workspace(client: TestClient) -> str:
+    created = client.post("/v1/orgs", headers=AUTH, json={"name": "AP Desk"})
+    assert created.status_code == 201
+    return created.json()["id"]
+
+
+def _enroll_contact(client: TestClient, org_id: str, verify: MemoryVerifyStore) -> tuple[str, str]:
+    created = client.post(
+        "/v1/verify/contacts",
+        headers={**AUTH, "X-Org-Id": org_id},
+        json={"display_name": "Vendor CFO", "email": "cfo@example.com"},
+    )
+    assert created.status_code == 201
+    contact_id = created.json()["id"]
+    link = created.json()["delivery"]["link"]
+    token = link.rsplit("/", 1)[-1]
+    # Bypass WebAuthn for unit tests: complete enrollment directly on the store.
+    verify.complete_enrollment(
+        contact_id,
+        credential_id="cred_test_001",
+        public_key="dGVzdA==",
+        sign_count=0,
+        aaguid="00000000-0000-0000-0000-000000000000",
+        transports=["internal"],
+    )
+    return contact_id, token
+
+
+def test_create_request_returns_console_link_and_isolates_workspaces(tmp_path: Path) -> None:
+    client_a, _billing_a, verify_a = _stack(tmp_path, subject="user_a")
+    client_b, _billing_b, _verify_b = _stack(tmp_path, subject="user_b")
+    # Separate apps do not share memory stores; reuse one app for isolation instead.
+    client, billing, verify = _stack(tmp_path)
+    with client:
+        org_a = _workspace(client)
+        org_b = client.post("/v1/orgs", headers=AUTH, json={"name": "Other"}).json()["id"]
+        contact_id, _ = _enroll_contact(client, org_a, verify)
+
+        created = client.post(
+            "/v1/verify/requests",
+            headers={**AUTH, "X-Org-Id": org_a},
+            json={
+                "contact_id": contact_id,
+                "action_type": "payment",
+                "origin": "human",
+                "amount": "12500.00",
+                "currency": "USD",
+                "payee": "ACME Corp",
+                "account_number": "12345678901234",
+            },
+        )
+        assert created.status_code == 201
+        body = created.json()
+        assert body["status"] == "pending"
+        assert body["action"]["origin"] == "human"
+        assert body["action"]["action_type"] == "payment"
+        assert "account_hash" in body["action"]["parameters"]
+        assert body["delivery"]["provider"] == "console"
+        assert "/v/" in body["delivery"]["link"]
+        request_id = body["id"]
+        token = body["delivery"]["link"].rsplit("/", 1)[-1]
+
+        foreign = client.get(
+            f"/v1/verify/requests/{request_id}",
+            headers={**AUTH, "X-Org-Id": org_b},
+        )
+        assert foreign.status_code == 404
+
+        listed_b = client.get("/v1/verify/requests", headers={**AUTH, "X-Org-Id": org_b})
+        assert listed_b.status_code == 200
+        assert listed_b.json() == []
+
+        public = client.get(f"/v1/verify/approve/{token}")
+        assert public.status_code == 200
+        assert public.json()["action"]["display_summary"]
+        assert "account_hash" not in public.json()["action"]["parameters"]
+
+    del client_a, client_b, billing, verify_a
+
+
+def test_deny_consumes_token_and_blocks_replay(tmp_path: Path) -> None:
+    client, _billing, verify = _stack(tmp_path)
+    with client:
+        org_id = _workspace(client)
+        contact_id, _ = _enroll_contact(client, org_id, verify)
+        created = client.post(
+            "/v1/verify/requests",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={
+                "contact_id": contact_id,
+                "action_type": "bank_change",
+                "vendor": "ACME Corp",
+                "account_number": "9999888877776666",
+                "previous_account_last4": "1111",
+            },
+        )
+        assert created.status_code == 201
+        token = created.json()["delivery"]["link"].rsplit("/", 1)[-1]
+        denied = client.post(f"/v1/verify/approve/{token}/deny", json={"note": "Reported as fraud"})
+        assert denied.status_code == 200
+        body = denied.json()
+        assert body["status"] == "denied"
+        assert body["request_id"] == created.json()["id"]
+        assert "org_id" not in body
+        assert "requester_user_id" not in body
+        assert "account_hash" not in body["action"]["parameters"]
+        replay = client.post(f"/v1/verify/approve/{token}/deny", json={})
+        assert replay.status_code == 404
+        again = client.get(f"/v1/verify/approve/{token}")
+        assert again.status_code == 404
+
+
+def test_expired_token_cannot_approve(tmp_path: Path) -> None:
+    client, _billing, verify = _stack(tmp_path)
+    with client:
+        org_id = _workspace(client)
+        contact_id, _ = _enroll_contact(client, org_id, verify)
+        created = client.post(
+            "/v1/verify/requests",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={
+                "contact_id": contact_id,
+                "action_type": "payment",
+                "amount": "10",
+                "currency": "USD",
+                "payee": "ACME",
+                "account_number": "2222333344445555",
+            },
+        )
+        token = created.json()["delivery"]["link"].rsplit("/", 1)[-1]
+        request_id = created.json()["id"]
+        row = verify.get_request(request_id)
+        assert row is not None
+        verify._requests[request_id] = (  # noqa: SLF001
+            row.model_copy(update={"approve_token_expires_at": datetime.now(timezone.utc) - timedelta(seconds=1)})
+            if hasattr(row, "model_copy")
+            else __import__("dataclasses").replace(
+                row,
+                approve_token_expires_at=datetime.now(timezone.utc) - timedelta(seconds=1),
+            ),
+            verify._requests[request_id][1],  # noqa: SLF001
+        )
+        expired = client.get(f"/v1/verify/approve/{token}")
+        assert expired.status_code in {404, 409}
+
+
+def test_challenge_rejects_mismatched_payload_digest(tmp_path: Path) -> None:
+    client, _billing, verify = _stack(tmp_path)
+    with client:
+        org_id = _workspace(client)
+        contact_id, _ = _enroll_contact(client, org_id, verify)
+        created = client.post(
+            "/v1/verify/requests",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={
+                "contact_id": contact_id,
+                "action_type": "payment",
+                "amount": "100",
+                "currency": "USD",
+                "payee": "ACME",
+                "account_number": "4444555566667777",
+            },
+        )
+        request_id = created.json()["id"]
+        row = verify.get_request(request_id)
+        assert row is not None
+        other = build_payment_action(
+            request_id=request_id,
+            initiator_id="user_dev",
+            origin=ActionOrigin.human,
+            amount="999",
+            currency="USD",
+            payee="ACME",
+            account_number="4444555566667777",
+            account_pepper="test-verify-hmac",
+        )
+        other_digest = payload_sha256(canonical_action_payload(other))
+        try:
+            verify.set_challenge(request_id, challenge_b64="AAAA", payload_sha256=other_digest)
+            raised = False
+        except Exception:
+            raised = True
+        assert raised
+        assert other_digest != row.payload_sha256
+
+
+def test_approve_with_passkey_issues_evidence(tmp_path: Path) -> None:
+    client, _billing, verify = _stack(tmp_path)
+    with client:
+        org_id = _workspace(client)
+        contact_id, _ = _enroll_contact(client, org_id, verify)
+        created = client.post(
+            "/v1/verify/requests",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={
+                "contact_id": contact_id,
+                "action_type": "payment",
+                "origin": "agent",
+                "amount": "2500.50",
+                "currency": "USD",
+                "payee": "BuildCo",
+                "account_number": "1212121212121212",
+            },
+        )
+        assert created.json()["action"]["origin"] == "agent"
+        token = created.json()["delivery"]["link"].rsplit("/", 1)[-1]
+        request_id = created.json()["id"]
+
+        with patch("app.verify_routes.authentication_options") as options_mock:
+            options_mock.return_value = ({"challenge": "abc"}, "challenge_b64_test")
+            options = client.post(f"/v1/verify/approve/{token}/options")
+            assert options.status_code == 200
+
+        with patch("app.verify_routes.verify_authentication", return_value=3):
+            approved = client.post(
+                f"/v1/verify/approve/{token}",
+                json={"credential": {"id": "cred_test_001", "type": "public-key", "response": {}}},
+            )
+        assert approved.status_code == 200
+        public_body = approved.json()
+        assert public_body["status"] == "approved"
+        assert public_body["request_id"] == request_id
+        assert "org_id" not in public_body
+        assert "has_evidence" not in public_body
+        assert "account_hash" not in public_body["action"]["parameters"]
+
+        evidence = client.get(
+            f"/v1/verify/requests/{request_id}/evidence",
+            headers={**AUTH, "X-Org-Id": org_id},
+        )
+        assert evidence.status_code == 200
+        body = evidence.json()
+        assert body["algorithm"] == "Ed25519"
+        assert "secureai.verify.evidence" in body["payload"]
+        assert '"origin":"agent"' in body["payload"]
+
+        pdf = client.get(
+            f"/v1/verify/requests/{request_id}/evidence.pdf",
+            headers={**AUTH, "X-Org-Id": org_id},
+        )
+        assert pdf.status_code == 200
+        assert pdf.headers["content-type"].startswith("application/pdf")
+        assert pdf.content[:4] == b"%PDF"
+
+        replay = client.post(
+            f"/v1/verify/approve/{token}",
+            json={"credential": {"id": "cred_test_001", "type": "public-key", "response": {}}},
+        )
+        assert replay.status_code == 404
+        assert verify.get_request(request_id).status is RequestStatus.approved
+
+
+def test_public_enroll_options_rate_path(tmp_path: Path) -> None:
+    client, _billing, verify = _stack(tmp_path)
+    with client:
+        org_id = _workspace(client)
+        created = client.post(
+            "/v1/verify/contacts",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={"display_name": "Exec", "email": "exec@example.com"},
+        )
+        token = created.json()["delivery"]["link"].rsplit("/", 1)[-1]
+        status = client.get(f"/v1/verify/enroll/{token}")
+        assert status.status_code == 200
+        assert status.json()["status"] == "pending"
+        with patch(
+            "app.verify_routes.registration_options",
+            return_value=({"challenge": "x"}, "enroll_challenge"),
+        ):
+            options = client.post(f"/v1/verify/enroll/{token}/options")
+        assert options.status_code == 200
+        with patch(
+            "app.verify_routes.verify_registration",
+            return_value=("cred_abc", "dGVzdA==", 0, "aaguid", ["internal"]),
+        ):
+            done = client.post(
+                f"/v1/verify/enroll/{token}",
+                json={"credential": {"id": "cred_abc", "response": {"transports": ["internal"]}}},
+            )
+        assert done.status_code == 200
+        assert done.json()["status"] == "enrolled"
+        assert verify.get_contact(created.json()["id"]).status.value == "enrolled"
+
+
+def test_tampered_amount_fails_approve(tmp_path: Path) -> None:
+    client, _billing, verify = _stack(tmp_path)
+    with client:
+        org_id = _workspace(client)
+        contact_id, _ = _enroll_contact(client, org_id, verify)
+        created = client.post(
+            "/v1/verify/requests",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={
+                "contact_id": contact_id,
+                "action_type": "payment",
+                "amount": "100",
+                "currency": "USD",
+                "payee": "ACME",
+                "account_number": "4444555566667777",
+            },
+        )
+        assert created.status_code == 201
+        token = created.json()["delivery"]["link"].rsplit("/", 1)[-1]
+        request_id = created.json()["id"]
+        with patch("app.verify_routes.authentication_options", return_value=({"challenge": "z"}, "chal_tamper")):
+            options = client.post(f"/v1/verify/approve/{token}/options")
+            assert options.status_code == 200
+
+        row = verify.get_request(request_id)
+        assert row is not None
+        # Tamper the live action columns while leaving the frozen digest/challenge alone.
+        tampered_action = parse_action(
+            {
+                **row.action.model_dump(),
+                "action_type": row.action.action_type.value,
+                "origin": row.action.origin.value,
+                "parameters": {**row.action.parameters, "amount": "99999"},
+                "display_summary": "Pay ACME 100 USD to account ending 7777",
+            }
+        )
+        verify._requests[request_id] = (  # noqa: SLF001
+            replace(row, action=tampered_action),
+            verify._requests[request_id][1],  # noqa: SLF001
+        )
+
+        with patch("app.verify_routes.verify_authentication", return_value=2):
+            approved = client.post(
+                f"/v1/verify/approve/{token}",
+                json={"credential": {"id": "cred_test_001", "type": "public-key", "response": {}}},
+            )
+        assert approved.status_code == 409
+        assert "integrity" in approved.json()["detail"].lower()
+        assert verify.get_request(request_id).status is RequestStatus.pending
+
+
+def test_revoke_blocks_approve_after_options(tmp_path: Path) -> None:
+    client, _billing, verify = _stack(tmp_path)
+    with client:
+        org_id = _workspace(client)
+        contact_id, _ = _enroll_contact(client, org_id, verify)
+        created = client.post(
+            "/v1/verify/requests",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={
+                "contact_id": contact_id,
+                "action_type": "payment",
+                "amount": "40",
+                "currency": "USD",
+                "payee": "ACME",
+                "account_number": "5555666677778888",
+            },
+        )
+        assert created.status_code == 201
+        token = created.json()["delivery"]["link"].rsplit("/", 1)[-1]
+        request_id = created.json()["id"]
+        with patch("app.verify_routes.authentication_options", return_value=({"challenge": "z"}, "chal_revoke")):
+            options = client.post(f"/v1/verify/approve/{token}/options")
+            assert options.status_code == 200
+        revoked = client.delete(
+            f"/v1/verify/contacts/{contact_id}",
+            headers={**AUTH, "X-Org-Id": org_id},
+        )
+        assert revoked.status_code == 200
+        assert revoked.json()["status"] == "revoked"
+        row = verify.get_request(request_id)
+        assert row is not None
+        assert row.status is RequestStatus.cancelled
+        with patch("app.verify_routes.verify_authentication", return_value=1):
+            approved = client.post(
+                f"/v1/verify/approve/{token}",
+                json={"credential": {"id": "cred_test_001", "type": "public-key", "response": {}}},
+            )
+        assert approved.status_code in {404, 409}

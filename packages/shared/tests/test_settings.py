@@ -219,3 +219,40 @@ def test_api_key_create_limit_defaults_and_rejects_negative() -> None:
 def test_redis_backend_requires_url() -> None:
     with pytest.raises(RuntimeError, match="REDIS_URL"):
         load_settings({"AUTH_MODE": "dev", "DATABASE_URL": "postgresql+psycopg://db"}, role="worker")
+
+
+def test_console_delivery_is_dev_only() -> None:
+    with pytest.raises(RuntimeError, match="VERIFY_DELIVERY_PROVIDER=console"):
+        load_settings(
+            {
+                "DATABASE_URL": "postgresql+psycopg://db",
+                "REDIS_URL": "redis://localhost:6379/0",
+                "CLERK_ISSUER": "https://example.clerk.accounts.dev",
+                "VERIFY_DELIVERY_PROVIDER": "console",
+            },
+            role="api",
+        )
+
+
+def test_clerk_defaults_verify_delivery_away_from_console() -> None:
+    settings = load_settings(
+        {
+            "DATABASE_URL": "postgresql+psycopg://db",
+            "REDIS_URL": "redis://localhost:6379/0",
+            "CLERK_ISSUER": "https://example.clerk.accounts.dev",
+        },
+        role="api",
+    )
+    assert settings.verify_delivery_provider == "email"
+
+
+def test_dev_defaults_verify_delivery_to_console() -> None:
+    settings = load_settings(
+        {
+            "AUTH_MODE": "dev",
+            "DATABASE_URL": "postgresql+psycopg://db",
+            "REDIS_URL": "redis://localhost:6379/0",
+        },
+        role="api",
+    )
+    assert settings.verify_delivery_provider == "console"

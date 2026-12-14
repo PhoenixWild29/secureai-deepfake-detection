@@ -22,6 +22,8 @@ export const config = {
     "/upload/:path*",
     "/jobs",
     "/jobs/:path*",
+    "/verify",
+    "/verify/:path*",
     "/billing",
     "/billing/:path*",
     "/sign-in",

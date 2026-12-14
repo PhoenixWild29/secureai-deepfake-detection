@@ -130,7 +130,7 @@ docker build -f apps/worker/Dockerfile -t secureai-worker .
 
 ### Migrations
 
-Alembic scripts are `apps/api/alembic/versions/`. `apps/api/alembic.ini` is the config file; startup sets `script_location` to `apps/api/alembic`. Head revision is `20261101_0010` (`job_tombstones` so a deleted job still counts toward quota; `20261101_0009` is the job-list keyset indexes). Chain: `20261031_0001` through `20261101_0010`.
+Alembic scripts are `apps/api/alembic/versions/`. `apps/api/alembic.ini` is the config file; startup sets `script_location` to `apps/api/alembic`. Head revision is `20261214_0011` (SecureAI Verify contacts, requests, approval events; `20261101_0010` is `job_tombstones` so a deleted job still counts toward quota; `20261101_0009` is the job-list keyset indexes). Chain: `20261031_0001` through `20261214_0011`.
 
 From `apps/api`, with Postgres up:
 
@@ -151,6 +151,8 @@ Clerk, web: `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `NEXT_PUBLI
 Stripe test mode, API only: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_TEAM`, `PUBLIC_APP_URL`, `QUOTA_MODE`. Empty `STRIPE_SECRET_KEY` disables Checkout. Do not put Stripe secrets on the web app.
 
 Shared runtime: `DATABASE_URL` (driver `postgresql+psycopg://`), `REDIS_URL`, `QUEUE_BACKEND`, `QUEUE_KEY` (default `secureai:jobs`; API and worker must match), `STORAGE_BACKEND`, `MEDIA_ROOT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT`, `S3_REGION`, `S3_AUTO_CREATE_BUCKET` (leave false outside MinIO), `CORS_ORIGINS` (explicit origins; the API rejects `*`), `DETECTOR_MODE`, `ATTESTATION_PRIVATE_KEY`, `ATTESTATION_KEY_ID`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE`, `ADMIN_USER_IDS`.
+
+SecureAI Verify, API: `VERIFY_DELIVERY_PROVIDER` (`console` only with `AUTH_MODE=dev`; clerk defaults to `email` stub), `VERIFY_TWILIO_ACCOUNT_SID`, `VERIFY_TWILIO_AUTH_TOKEN`, `VERIFY_TWILIO_FROM_NUMBER`, `VERIFY_EMAIL_FROM`, `VERIFY_ACCOUNT_HMAC_SECRET` (pepper for `account_hash`; derived from the attestation key when empty), `RATE_LIMIT_VERIFY`, `RATE_LIMIT_VERIFY_PUBLIC`. Create contact/request returns 503 outside dev+console until a production provider ships. Approve evidence uses the attestation key. Public enroll and approve links stay off the Clerk matcher. See `docs/verify.md`.
 
 ### Deploy notes
 

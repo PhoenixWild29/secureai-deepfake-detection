@@ -8,9 +8,11 @@ alembic==1.20.1
 psycopg[binary]==3.3.6
 redis==8.1.0
 PyJWT[crypto]==2.15.1
-cryptography==41.0.7
+cryptography==46.0.7
 boto3==1.43.123
 stripe==16.1.0
 fpdf2==2.9.0
+# WebAuthn for SecureAI Verify passkeys. Pinned 2026-12-14.
+webauthn==2.8.0
 # Error reporting. No-op when SENTRY_DSN is empty. Pinned 2026-11-01.
 sentry-sdk==2.73.0

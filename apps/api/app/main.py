@@ -25,6 +25,8 @@ from app.billing_routes import router as billing_router
 from app.migrate import run_migrations
 from app.routes import router
 from app.stripe_client import StripeBilling
+from app.verify_challenges import ChallengeCache, build_challenge_cache
+from app.verify_routes import router as verify_router
 from app.webhook_routes import router as webhook_router
 from secureai_shared.api_keys import ApiKeyStore, MemoryApiKeyStore, PostgresApiKeyStore
 from secureai_shared.attestation import (
@@ -42,6 +44,8 @@ from secureai_shared.queue import JobQueue, build_queue
 from secureai_shared.settings import Settings, assert_explicit_origins, load_settings
 from secureai_shared.storage import FileSystemStorage, S3Storage, build_storage
 from secureai_shared.store import JobStore, PostgresJobStore
+from secureai_shared.verify_delivery import DeliveryProvider, build_delivery_provider
+from secureai_shared.verify_store import MemoryVerifyStore, PostgresVerifyStore, VerifyStore
 from secureai_shared.webhook_queue import WebhookQueue, build_webhook_queue
 from secureai_shared.webhooks import MemoryWebhookStore, PostgresWebhookStore, WebhookStore
 
@@ -61,6 +65,9 @@ def create_app(
     webhook_queue: WebhookQueue | None = None,
     attestations: AttestationStore | None = None,
     api_keys: ApiKeyStore | None = None,
+    verify: VerifyStore | None = None,
+    verify_delivery: DeliveryProvider | None = None,
+    verify_challenges: ChallengeCache | None = None,
 ) -> FastAPI:
     """Build the API. Real Postgres, Redis, and storage are created only when omitted."""
 
@@ -119,7 +126,10 @@ def create_app(
             "POST /v1/jobs/{id}/attest signs a completed report. "
             "POST /v1/attestations/verify checks that signature without a session. "
             "Plan quotas apply unless QUOTA_MODE=unlimited. "
-            "Workspace owners can register one HTTPS webhook for terminal jobs."
+            "Workspace owners can register one HTTPS webhook for terminal jobs. "
+            "SecureAI Verify enrolls workspace contacts with passkeys, creates "
+            "versioned action approvals for payments and bank changes, and issues "
+            "signed evidence over the canonical action object."
         ),
     )
     app.state.settings = resolved
@@ -149,6 +159,28 @@ def create_app(
         else:
             api_keys = MemoryApiKeyStore()
     app.state.api_keys = api_keys
+    if verify is None:
+        if isinstance(store, PostgresJobStore):
+            verify = PostgresVerifyStore(engine=store.engine)
+        else:
+            verify = MemoryVerifyStore()
+    app.state.verify = verify
+    if verify_delivery is None:
+        verify_delivery = build_delivery_provider(
+            resolved.verify_delivery_provider,
+            twilio_account_sid=resolved.verify_twilio_account_sid,
+            twilio_auth_token=resolved.verify_twilio_auth_token,
+            twilio_from_number=resolved.verify_twilio_from_number,
+            email_from=resolved.verify_email_from,
+        )
+    app.state.verify_delivery = verify_delivery
+    if verify_challenges is None:
+        verify_challenges = build_challenge_cache(
+            redis_url=resolved.redis_url,
+            queue_backend=resolved.queue_backend,
+            queue_key=resolved.queue_key,
+        )
+    app.state.verify_challenges = verify_challenges
     app.state.fetch_jwks = fetch_jwks or _jwks_fetcher(resolved)
     app.add_middleware(
         CORSMiddleware,
@@ -163,6 +195,7 @@ def create_app(
     app.include_router(billing_router)
     app.include_router(webhook_router)
     app.include_router(attestation_router)
+    app.include_router(verify_router)
     app.add_exception_handler(Exception, _unhandled_exception)
     return app
 

@@ -7,11 +7,11 @@ Source for review is `main`. Cursor Cloud agents follow [AGENTS.md](AGENTS.md) t
 ## Layout
 
 ```
-apps/web/             Next.js Guardian. Uploads a video, polls a job, lists history, shows a report, downloads JSON, a PDF, and a signed attestation, opens billing, and sets a workspace webhook.
-apps/api/             FastAPI. Clerk JWT (or a private dev bypass), Postgres, Redis.
+apps/web/             Next.js Guardian. Uploads a video, polls a job, lists history, shows a report, downloads JSON, a PDF, and a signed attestation, opens billing, sets a workspace webhook, and runs SecureAI Verify (`/verify`, public `/enroll/{token}` and `/v/{token}`).
+apps/api/             FastAPI. Clerk JWT (or a private dev bypass), Postgres, Redis. Verify enroll/approve and evidence routes live here.
 apps/worker/          CPU worker. Same Redis queue and Postgres rows as the API. A background thread delivers webhooks.
 packages/detector/    DETECTOR_MODE=cpu scores texture, motion, temporal stability, and a face or skin-region cue. DETECTOR_MODE=stub hashes the path.
-packages/shared/      Job models, Postgres store, Redis queue, object storage, report attestation.
+packages/shared/      Job models, Postgres store, Redis queue, object storage, report attestation, Verify action objects and store.
 deploy/railway/       Reference service settings. Not auto-loaded. See that README.
 deploy/vercel/        Notes for the apps/web Vercel project.
 deploy/local/         Optional Redis, Postgres, and MinIO compose file.
@@ -405,6 +405,10 @@ curl -s -H 'Authorization: Bearer dev' http://localhost:8000/v1/admin/health
 ```
 
 There is no Guardian admin page. Call the route with a Clerk session token.
+
+## SecureAI Verify
+
+Workspace contacts enroll a platform passkey. A requester starts a verification for a `payment` or `bank_change` action. The contact opens a single-use link and approves with WebAuthn (or denies / reports fraud). The API stores a versioned action object (`origin` is `human` or `agent`) and issues Ed25519 evidence over that canonical payload when attestation is configured. `VERIFY_DELIVERY_PROVIDER=console` is `AUTH_MODE=dev` only (copyable link in the API response; never logged). Clerk mode defaults to the email stub and create endpoints return 503 until a production provider ships. Details and local steps: [docs/verify.md](docs/verify.md). Migration `20261214_0011`.
 
 ## Still later
 
