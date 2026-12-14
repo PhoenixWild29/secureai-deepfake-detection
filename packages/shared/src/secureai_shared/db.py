@@ -1,4 +1,4 @@
-"""SQLAlchemy models for jobs, workspaces, Stripe billing, attestations, and API keys."""
+"""SQLAlchemy models for jobs, workspaces, billing, attestations, API keys, and Verify."""
 
 from datetime import datetime
 
@@ -230,3 +230,103 @@ class JobAttestationRow(Base):
     payload_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     signature: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class VerifyContactRow(Base):
+    """Workspace contact who can approve Verify requests with a passkey."""
+
+    __tablename__ = "verify_contacts"
+    __table_args__ = (
+        Index("ix_verify_contacts_org_created", "org_id", "created_at"),
+        UniqueConstraint("enroll_token_hash", name="uq_verify_contacts_enroll_token_hash"),
+        UniqueConstraint("credential_id", name="uq_verify_contacts_credential_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    display_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    enroll_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    enroll_token_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    credential_id: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    public_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sign_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    aaguid: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    transports: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(255), nullable=False)
+    enrolled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class VerifyRequestRow(Base):
+    """One Verify approval request bound to a versioned action object."""
+
+    __tablename__ = "verify_requests"
+    __table_args__ = (
+        Index("ix_verify_requests_org_created", "org_id", desc("created_at"), desc("id")),
+        Index("ix_verify_requests_contact_created", "contact_id", "created_at"),
+        UniqueConstraint("approve_token_hash", name="uq_verify_requests_approve_token_hash"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    contact_id: Mapped[str] = mapped_column(
+        ForeignKey("verify_contacts.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    requester_user_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    action_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    action_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    origin: Mapped[str] = mapped_column(String(16), nullable=False)
+    initiator_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    action_parameters: Mapped[str] = mapped_column(Text, nullable=False)
+    display_summary: Mapped[str] = mapped_column(String(400), nullable=False)
+    canonical_payload: Mapped[str] = mapped_column(Text, nullable=False)
+    payload_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    approve_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    approve_token_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    approve_token_used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    challenge_b64: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    challenge_payload_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    challenge_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    evidence_payload: Mapped[str | None] = mapped_column(Text, nullable=True)
+    evidence_signature: Mapped[str | None] = mapped_column(Text, nullable=True)
+    evidence_key_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    evidence_algorithm: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class VerifyApprovalEventRow(Base):
+    """One approve or deny event, including the WebAuthn assertion when present."""
+
+    __tablename__ = "verify_approval_events"
+    __table_args__ = (Index("ix_verify_approval_events_request", "request_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    request_id: Mapped[str] = mapped_column(
+        ForeignKey("verify_requests.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    decision: Mapped[str] = mapped_column(String(16), nullable=False)
+    payload_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    assertion_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    note: Mapped[str | None] = mapped_column(String(400), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

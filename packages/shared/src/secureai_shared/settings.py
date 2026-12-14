@@ -57,6 +57,13 @@ class Settings:
     attestation_key_id: str = "v1"
     rate_limit_attestations: int = 60
     rate_limit_api_keys: int = 10
+    rate_limit_verify: int = 60
+    rate_limit_verify_public: int = 30
+    verify_delivery_provider: str = "console"
+    verify_twilio_account_sid: str = ""
+    verify_twilio_auth_token: str = ""
+    verify_twilio_from_number: str = ""
+    verify_email_from: str = ""
     sentry_dsn: str = ""
     sentry_environment: str = ""
     admin_user_ids: tuple[str, ...] = ()
@@ -203,10 +210,24 @@ def load_settings(
         attestation_key_id=attestation_key_id,
         rate_limit_attestations=_nonnegative_int(env, "RATE_LIMIT_ATTESTATIONS", 60),
         rate_limit_api_keys=_nonnegative_int(env, "RATE_LIMIT_API_KEYS", 10),
+        rate_limit_verify=_nonnegative_int(env, "RATE_LIMIT_VERIFY", 60),
+        rate_limit_verify_public=_nonnegative_int(env, "RATE_LIMIT_VERIFY_PUBLIC", 30),
+        verify_delivery_provider=_verify_delivery_provider(env),
+        verify_twilio_account_sid=env.get("VERIFY_TWILIO_ACCOUNT_SID", "").strip(),
+        verify_twilio_auth_token=env.get("VERIFY_TWILIO_AUTH_TOKEN", "").strip(),
+        verify_twilio_from_number=env.get("VERIFY_TWILIO_FROM_NUMBER", "").strip(),
+        verify_email_from=env.get("VERIFY_EMAIL_FROM", "").strip(),
         sentry_dsn=env.get("SENTRY_DSN", "").strip(),
         sentry_environment=env.get("SENTRY_ENVIRONMENT", "").strip(),
         admin_user_ids=_csv(env.get("ADMIN_USER_IDS", "")),
     )
+
+
+def _verify_delivery_provider(env: Mapping[str, str]) -> str:
+    value = env.get("VERIFY_DELIVERY_PROVIDER", "console").strip().lower() or "console"
+    if value not in {"console", "twilio", "email"}:
+        raise RuntimeError("VERIFY_DELIVERY_PROVIDER must be 'console', 'twilio', or 'email'")
+    return value
 
 
 def _quota_mode(env: Mapping[str, str], auth_mode: str, stripe_secret: str) -> str:

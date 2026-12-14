@@ -87,6 +87,8 @@ def build_limiter(settings: Settings) -> RateLimiter:
         "uploads": settings.rate_limit_uploads,
         "attestations": settings.rate_limit_attestations,
         "api_keys": settings.rate_limit_api_keys,
+        "verify": settings.rate_limit_verify,
+        "verify_public": settings.rate_limit_verify_public,
     }
     if settings.queue_backend == "redis" and settings.redis_url:
         return RedisRateLimiter(
