@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.responses import Response as FastAPIResponse
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 from app.auth import require_user
 from app.tenancy import active_org, ensure_api_key_org
@@ -250,6 +251,24 @@ def _refuse_self_approve(
                 "Choose a vendor contact that is a different person."
             ),
         )
+
+
+def _org_known_latin_names(request: Request, *, org_id: str) -> frozenset[str]:
+    """Latin tokens from org contacts and recent payees/vendors for confusable checks."""
+
+    from secureai_shared.verify_action import latin_name_tokens
+
+    names: set[str] = set()
+    store = request.app.state.verify
+    for contact in store.list_contacts(org_id):
+        names |= set(latin_name_tokens(getattr(contact, "display_name", "") or ""))
+    for row in store.list_requests(org_id, limit=100):
+        params = getattr(getattr(row, "action", None), "parameters", None) or {}
+        for key in ("payee", "vendor"):
+            value = params.get(key)
+            if isinstance(value, str):
+                names |= set(latin_name_tokens(value))
+    return frozenset(names)
 
 
 def _limit_intake(
@@ -944,6 +963,7 @@ def create_request(
                 status_code=503,
                 detail="VERIFY_ACCOUNT_HMAC_SECRET (or ATTESTATION_PRIVATE_KEY) is required for Verify",
             )
+        known_names = _org_known_latin_names(request, org_id=org_id)
         if body.action_type == ActionType.payment.value:
             if not (body.amount and body.currency and body.payee):
                 raise VerifyActionError("payment requires amount, currency, and payee")
@@ -956,6 +976,7 @@ def create_request(
                 payee=body.payee,
                 account_number=body.account_number,
                 account_pepper=pepper,
+                known_names=known_names,
             )
         else:
             if not body.vendor:
@@ -968,6 +989,7 @@ def create_request(
                 account_number=body.account_number,
                 account_pepper=pepper,
                 previous_account_last4=body.previous_account_last4,
+                known_names=known_names,
             )
     except VerifyActionError as exc:
         raise HTTPException(status_code=400, detail=exc.detail) from exc
@@ -1525,6 +1547,7 @@ def _create_from_intake(
         )
     request_id = new_request_id()
     try:
+        known_names = _org_known_latin_names(request, org_id=org_id)
         if parsed.action_type == "payment":
             action = build_payment_action(
                 request_id=request_id,
@@ -1535,6 +1558,7 @@ def _create_from_intake(
                 payee=parsed.payee or "",
                 account_number=parsed.account_number,
                 account_pepper=pepper,
+                known_names=known_names,
             )
         else:
             action = build_bank_change_action(
@@ -1544,6 +1568,7 @@ def _create_from_intake(
                 vendor=parsed.vendor or parsed.payee or "",
                 account_number=parsed.account_number,
                 account_pepper=pepper,
+                known_names=known_names,
             )
     except (VerifyActionError, ValueError) as exc:
         detail = getattr(exc, "detail", str(exc))
@@ -1684,7 +1709,9 @@ async def slack_slash_verify(request: Request) -> JSONResponse:
             }
         )
         try:
-            view = _create_from_intake(
+            # Clerk Backend lookup is blocking; keep the event loop free in clerk mode.
+            view = await run_in_threadpool(
+                _create_from_intake,
                 request,
                 org_id=org_id,
                 contact_id=contact_id,
@@ -1863,7 +1890,8 @@ async def email_inbound_verify(request: Request) -> RequestView:
                 "sender": sender,
             }
         )
-        view = _create_from_intake(
+        view = await run_in_threadpool(
+            _create_from_intake,
             request,
             org_id=org_id,
             contact_id=contact_id,

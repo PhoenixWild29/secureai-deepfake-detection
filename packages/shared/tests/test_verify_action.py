@@ -120,6 +120,15 @@ def test_sanitize_rejects_cyrillic_lookalike_mixed_with_latin() -> None:
     # Brand-skeleton lookalike (аррӏе → apple) is rejected.
     with pytest.raises(ValueError, match="mixes scripts|spoof"):
         sanitize_display_text("аррӏе", field="payee", check_confusables=True)
+    # Org vendor names widen the denylist (АСМЕ → acme).
+    assert sanitize_display_text("АСМЕ", field="payee", check_confusables=True) == "АСМЕ"
+    with pytest.raises(ValueError, match="mixes scripts|spoof"):
+        sanitize_display_text(
+            "АСМЕ",
+            field="payee",
+            check_confusables=True,
+            known_names=frozenset({"acme"}),
+        )
     # Derived English summaries keep mixed scripts when check_confusables is off.
     assert "東京" in sanitize_display_text("Pay 東京商事 10 USD to account ending 4444")
 
