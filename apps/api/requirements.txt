@@ -1,13 +1,13 @@
 # API runtime. Pinned 2026-10-31. No torch and no OpenCV in this image.
-fastapi==0.162.0
-uvicorn==0.54.0
-pydantic==2.14.2
-python-multipart==0.0.33
-sqlalchemy==2.1.6
+fastapi==0.167.0
+uvicorn==0.56.0
+pydantic==2.14.4
+python-multipart==0.0.34
+sqlalchemy==2.1.10
 alembic==1.20.1
-psycopg[binary]==3.3.6
+psycopg[binary]==3.3.10
 # Keep redis-py aligned with apps/worker/requirements.txt.
-redis==8.1.0
+redis==8.2.0
 PyJWT[crypto]==2.15.1
 cryptography==50.0.2
 boto3==1.44.23
