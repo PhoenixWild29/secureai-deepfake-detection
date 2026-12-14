@@ -15,6 +15,8 @@ fpdf2==2.9.0
 # WebAuthn for SecureAI Verify passkeys. Pinned 2026-12-14.
 webauthn==2.8.0
 # Bundled Public Suffix List for DKIM organizational-domain alignment.
-publicsuffix2==2.20191221
+# Exact pin: the trailing date is the PSL snapshot shipped in the wheel.
+# No network fetch at runtime. Dependabot bumps this for a current list.
+publicsuffixlist==1.1.2.20261214
 # Error reporting. No-op when SENTRY_DSN is empty. Pinned 2026-11-01.
 sentry-sdk==2.73.0

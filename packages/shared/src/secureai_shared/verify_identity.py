@@ -329,39 +329,46 @@ def contact_matches_requester(
     return False
 
 
+_bundled_psl = None
+
+
+def _public_suffix_list():
+    """Lazy bundled PSL (``publicsuffixlist`` wheel data; no network fetch)."""
+
+    global _bundled_psl
+    if _bundled_psl is None:
+        from publicsuffixlist import PublicSuffixList
+
+        # only_icann=False: private-section suffixes (herokuapp.com, pages.dev,
+        # github.io, …) count as public suffixes for alignment.
+        _bundled_psl = PublicSuffixList(only_icann=False)
+    return _bundled_psl
+
+
 def organizational_domain(hostname: str) -> str:
     """Registrable / organizational domain via the bundled Public Suffix List.
 
-    Returns empty string for a bare public suffix (``com``, ``co.uk``) so it
-    never counts as DMARC/DKIM aligned. Reserved suffixes such as ``example``
-    where the library reports SLD==TLD still yield ``label.example`` for the
-    label under that suffix (common in fixtures and RFC 2606 names).
+    Uses ``publicsuffixlist``'s shipped snapshot (no runtime download). Private
+    PSL rules are honored, so two customers on a shared platform suffix are
+    distinct organizations. Returns empty string for a bare public suffix
+    (``com``, ``co.uk``, ``pages.dev``) so it never counts as aligned.
     """
 
     host = _idna_domain(hostname)
     if not host:
         return ""
     try:
-        from publicsuffix2 import get_sld, get_tld
-
-        sld = (get_sld(host) or "").lower()
-        tld = (get_tld(host) or "").lower()
+        psl = _public_suffix_list()
+        public = (psl.publicsuffix(host) or "").lower()
+        private = psl.privatesuffix(host)
     except Exception:
         # Fail closed: never guess org domains without the PSL (e.g. co.uk).
         return ""
-    if host == tld or not tld:
+    if not public or host == public:
         return ""
-    if sld and sld != tld:
-        return sld
-    # SLD collapsed to the public suffix (e.g. *.example). Take the label
-    # immediately under the public suffix as the organizational domain.
-    if host.endswith("." + tld):
-        remainder = host[: -(len(tld) + 1)]
-        if remainder:
-            label = remainder.rsplit(".", 1)[-1]
-            if label:
-                return f"{label}.{tld}"
-    return ""
+    if not private:
+        return ""
+    return str(private).lower()
 
 
 def dkim_aligned_with_from(

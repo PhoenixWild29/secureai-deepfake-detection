@@ -149,7 +149,7 @@ Tokens are single-use hashed secrets. Replay after approve/deny returns 404/409.
 | `PLAID_CLIENT_ID` / `PLAID_SECRET` | sandbox keys | Bank-change ownership. Empty → stub (fail-closed unless `plaid_override`). |
 | `PLAID_ENV` | `sandbox` / `development` / `production` | Stand-in only for sandbox/development + `AUTH_MODE=dev`; status is `simulated`, never `matched`. |
 | `SLACK_SIGNING_SECRET` + `SLACK_TEAM_ORG_MAP` / `SLACK_USER_MEMBER_MAP` / `SLACK_USER_CONTACT_MAP` | Slack | `/verify` slash command. Maps `team_id`/`user_id`; empty secret → stub, `AUTH_MODE=dev` only. Returns Slack `text` (200). |
-| `EMAIL_INBOUND_*` | HMAC + address/sender maps | Per-org intake address, DKIM pass with PSL organizational-domain alignment (or DMARC pass), sender allow-list, Message-ID dedupe, timestamped HMAC. Failed creates release the dedupe key. |
+| `EMAIL_INBOUND_*` | HMAC + address/sender maps | Per-org intake address, DKIM pass with PSL organizational-domain alignment via bundled `publicsuffixlist` (private suffixes honored; no runtime download), or DMARC pass; sender allow-list; Message-ID dedupe; timestamped HMAC. Failed creates release the dedupe key. |
 | `CLERK_SECRET_KEY` | Clerk Backend API | Required in `AUTH_MODE=clerk` to resolve verified emails/phones at Verify create. |
 | `VERIFY_MEMBER_IDENTITIES` | JSON map | `AUTH_MODE=dev` / tests only. Ignored in Clerk mode. |
 | `TRUSTED_PROXY_IPS` | CIDRs / IPs | When the TCP peer matches, public limits walk `X-Forwarded-For` right-to-left and use the first untrusted hop. Empty keeps peer-only keys. |
