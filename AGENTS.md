@@ -152,6 +152,8 @@ Stripe test mode, API only: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIP
 
 Shared runtime: `DATABASE_URL` (driver `postgresql+psycopg://`), `REDIS_URL`, `QUEUE_BACKEND`, `QUEUE_KEY` (default `secureai:jobs`; API and worker must match), `STORAGE_BACKEND`, `MEDIA_ROOT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT`, `S3_REGION`, `S3_AUTO_CREATE_BUCKET` (leave false outside MinIO), `CORS_ORIGINS` (explicit origins; the API rejects `*`), `DETECTOR_MODE`, `ATTESTATION_PRIVATE_KEY`, `ATTESTATION_KEY_ID`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE`, `ADMIN_USER_IDS`.
 
+SecureAI Verify, API: `VERIFY_DELIVERY_PROVIDER` (`console` default; `twilio` and `email` are stubs), `VERIFY_TWILIO_ACCOUNT_SID`, `VERIFY_TWILIO_AUTH_TOKEN`, `VERIFY_TWILIO_FROM_NUMBER`, `VERIFY_EMAIL_FROM`, `RATE_LIMIT_VERIFY`, `RATE_LIMIT_VERIFY_PUBLIC`. Approve evidence uses the attestation key. Public enroll and approve links stay off the Clerk matcher. See `docs/verify.md`.
+
 ### Deploy notes
 
 When a project is created later: Guardian is a Vercel project with root directory `apps/web` (install `npm install`, build `npm run build`). API and worker are Railway services whose root directory is the repository root, Dockerfiles `apps/api/Dockerfile` and `apps/worker/Dockerfile`, API healthcheck `GET /health`. A deployed product needs Postgres, Redis, and object storage. Follow `deploy/vercel/README.md` and `deploy/railway/README.md`. No project URL is stored in this repo.
