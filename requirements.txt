@@ -84,7 +84,7 @@ open-clip-torch>=2.20.0
 albumentations>=1.1.0
 imgaug>=0.4.0
 scikit-image>=0.17.2  # Use >= instead of == for compatibility
-tensorboardX>=2.5.0
+tensorboardX>=2.6.5
 
 # Face detection (MTCNN needs TensorFlow; tf_keras avoids recursion with TF_USE_LEGACY_KERAS)
 mtcnn[tensorflow]>=0.1.1
