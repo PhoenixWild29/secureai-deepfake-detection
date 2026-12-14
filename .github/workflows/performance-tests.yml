@@ -46,9 +46,8 @@ jobs:
           echo "🚀 Running performance validation..."
           python performance_validator.py
         else
-          echo "Performance validator not found"
+          echo "Performance validator not found - expected in foundation phase"
         fi
-      continue-on-error: true
       env:
         PERFORMANCE_TEST_MODE: 'ci'
     
@@ -75,7 +74,8 @@ jobs:
   load-testing:
     name: Load Testing
     runs-on: ubuntu-latest
-    if: github.event.inputs.test_type == 'load' || github.event.inputs.test_type == 'stress'
+    # Schedule has no inputs; only run load/stress when explicitly dispatched.
+    if: github.event_name == 'workflow_dispatch' && (github.event.inputs.test_type == 'load' || github.event.inputs.test_type == 'stress')
     timeout-minutes: 120
     
     steps:
@@ -149,7 +149,6 @@ jobs:
         # Note: This requires a running instance
         # locust --headless -u $USERS -r $SPAWN_RATE -t $DURATION --host=https://staging.secureai.com
         echo "Load testing configured (requires live instance)"
-      continue-on-error: true
 
   # Benchmark Testing
   benchmark-tests:
@@ -182,7 +181,6 @@ jobs:
         if [ -d "tests" ]; then
           pytest tests/ --benchmark-only -v
         fi
-      continue-on-error: true
     
     - name: Store benchmark results
       uses: actions/upload-artifact@v4
@@ -197,7 +195,8 @@ jobs:
   performance-report:
     name: Generate Performance Report
     runs-on: ubuntu-latest
-    needs: [performance-validation, load-testing, benchmark-tests]
+    # Do not need load-testing: that job is manual-only and skipped on schedule.
+    needs: [performance-validation, benchmark-tests]
     if: always()
     
     steps:
@@ -208,8 +207,8 @@ jobs:
         echo ""
         echo "Test Results:"
         echo "- Performance Validation: ${{ needs.performance-validation.result }}"
-        echo "- Load Testing: ${{ needs.load-testing.result }}"
         echo "- Benchmark Tests: ${{ needs.benchmark-tests.result }}"
+        echo "- Load Testing: manual trigger only (skipped on schedule)"
         echo ""
         echo "📈 Key Metrics:"
         echo "- Detection Accuracy: Target >95%"
