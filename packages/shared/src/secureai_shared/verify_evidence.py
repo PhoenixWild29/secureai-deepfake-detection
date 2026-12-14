@@ -115,6 +115,7 @@ def build_compliance_evidence(
         },
         "confirmation": {
             "confirmed_by_contact_id": contact_id,
+            "requester_user_id": action.initiator_id,
             "channel": confirmation_channel,
             "confirmed_at": iso_utc(decided_at),
         },

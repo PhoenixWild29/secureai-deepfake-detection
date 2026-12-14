@@ -176,26 +176,91 @@ def _server_action_origin(user: AuthContext, claimed: str) -> ActionOrigin:
     return ActionOrigin.human
 
 
-def _refuse_self_approve(*, contact: object, row: object) -> None:
-    """Block creator == contact (same principal approving their own request)."""
+def _member_identity_map(request: Request) -> dict:
+    from secureai_shared.verify_identity import parse_member_identities
 
-    created_by = getattr(contact, "created_by", None)
-    requester = getattr(row, "requester_user_id", None)
-    if created_by and requester and created_by == requester:
+    raw = getattr(request.app.state.settings, "verify_member_identities", "") or ""
+    try:
+        return parse_member_identities(raw)
+    except (RuntimeError, json.JSONDecodeError) as exc:
+        raise HTTPException(
+            status_code=503, detail="VERIFY_MEMBER_IDENTITIES is invalid"
+        ) from exc
+
+
+def _requester_identities(
+    request: Request, *, subject: str, user: AuthContext | None = None
+):
+    from secureai_shared.verify_identity import resolve_requester_identities
+
+    session_emails = tuple(user.emails) if user is not None else ()
+    session_phones = tuple(user.phones) if user is not None else ()
+    return resolve_requester_identities(
+        subject=subject,
+        configured=_member_identity_map(request),
+        session_emails=session_emails,
+        session_phones=session_phones,
+    )
+
+
+def _refuse_self_approve(
+    request: Request,
+    *,
+    contact: object,
+    requester_user_id: str,
+    user: AuthContext | None = None,
+    org_id: str | None = None,
+) -> None:
+    """Refuse when the contact's identity belongs to the requester."""
+
+    from secureai_shared.verify_identity import contact_matches_requester
+
+    identities = _requester_identities(request, subject=requester_user_id, user=user)
+    org_contacts = None
+    if org_id:
+        org_contacts = request.app.state.verify.list_contacts(org_id)
+    if contact_matches_requester(
+        contact=contact, identities=identities, org_contacts=org_contacts
+    ):
         raise HTTPException(
             status_code=409,
             detail=(
-                "The contact who would approve this request is the same principal "
-                "who created it. Use a contact enrolled by a different member."
+                "This contact's email, phone, or passkey belongs to the requester. "
+                "Choose a vendor contact that is a different person."
             ),
         )
 
 
-def _limit_intake(request: Request, *, bucket: str) -> None:
-    """Rate-limit intake the same way authenticated Verify create is limited."""
+def _limit_intake(
+    request: Request, *, bucket: str, workspace: str | None = None
+) -> None:
+    """Rate-limit intake by workspace (primary) and client IP (secondary)."""
 
-    if not request.app.state.limiter.allow("verify", f"intake:{bucket}:{_client_host(request)}"):
+    host = _client_host(request)
+    if workspace:
+        key = f"intake:{bucket}:org:{workspace}"
+        if not request.app.state.limiter.allow("verify", key):
+            raise HTTPException(status_code=429, detail="Too many requests")
+    if not request.app.state.limiter.allow("verify", f"intake:{bucket}:ip:{host}"):
         raise HTTPException(status_code=429, detail="Too many requests")
+
+
+def _require_plaid_override_actor(
+    request: Request, user: AuthContext, org_id: str, *, role: str
+) -> str:
+    """Plaid override is owner/admin session only — never an API key."""
+
+    if user.mode == "api_key":
+        raise HTTPException(
+            status_code=403,
+            detail="Plaid override requires a signed-in owner or admin session, not an API key",
+        )
+    if role not in _MANAGERS:
+        raise HTTPException(
+            status_code=403,
+            detail="Plaid override requires an owner or admin session",
+        )
+    return user.subject
 
 
 class ActionView(BaseModel):
@@ -539,10 +604,25 @@ def _plaid_ownership_dict(request_row: object) -> dict[str, Any] | None:
     status = getattr(request_row, "plaid_ownership_status", None)
     if not status:
         return None
-    return {
+    detail = getattr(request_row, "plaid_ownership_detail", None)
+    out: dict[str, Any] = {
         "status": status,
-        "detail": getattr(request_row, "plaid_ownership_detail", None),
+        "detail": detail,
     }
+    # Optional structured override metadata embedded in detail JSON prefix.
+    if isinstance(detail, str) and detail.startswith("{"):
+        try:
+            meta = json.loads(detail)
+            if isinstance(meta, dict):
+                if meta.get("override_by"):
+                    out["override_by"] = meta.get("override_by")
+                if meta.get("override_at"):
+                    out["override_at"] = meta.get("override_at")
+                if meta.get("detail"):
+                    out["detail"] = meta.get("detail")
+        except json.JSONDecodeError:
+            pass
+    return out
 
 
 def _evidence_payload(
@@ -822,7 +902,18 @@ def create_request(
 ) -> RequestView:
     _limit_authed(request, user)
     _require_dev_console_delivery(request)
-    org_id, _role = _require_workspace(request, user)
+    org_id, role = _require_workspace(request, user)
+    store = request.app.state.verify
+    contact = store.get_contact(body.contact_id, org_id=org_id)
+    if contact is None:
+        raise HTTPException(status_code=404, detail="Contact not found")
+    _refuse_self_approve(
+        request,
+        contact=contact,
+        requester_user_id=user.subject,
+        user=user,
+        org_id=org_id,
+    )
     request_id = new_request_id()
     origin = _server_action_origin(user, body.origin)
     try:
@@ -862,10 +953,10 @@ def create_request(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    store = request.app.state.verify
     plaid_status: str | None = None
     plaid_detail: str | None = None
     if action.action_type is ActionType.bank_change:
+        from secureai_shared.attestation import iso_utc
         from secureai_shared.verify_plaid import ownership_allows_create
 
         params = action.parameters
@@ -887,11 +978,21 @@ def create_request(
                 ),
             )
         if body.plaid_override and plaid.status not in {"matched", "simulated"}:
+            override_by = _require_plaid_override_actor(
+                request, user, org_id, role=role
+            )
             plaid_status = "override"
-            plaid_detail = (
-                f"Requester override after Plaid status={plaid.status}. "
-                f"{plaid.detail or ''}"
-            ).strip()
+            plaid_detail = json.dumps(
+                {
+                    "override_by": override_by,
+                    "override_at": iso_utc(utcnow()),
+                    "detail": (
+                        f"Requester override after Plaid status={plaid.status}. "
+                        f"{plaid.detail or ''}"
+                    ).strip(),
+                },
+                separators=(",", ":"),
+            )
 
     try:
         row, token = store.create_request(
@@ -912,9 +1013,8 @@ def create_request(
             detail=plaid_detail,
         )
 
-    contact = store.get_contact(body.contact_id, org_id=org_id)
     link = f"{request.app.state.settings.public_app_url.rstrip('/')}/v/{token}"
-    destination = None if contact is None else (contact.email or contact.phone)
+    destination = contact.email or contact.phone
     delivery = request.app.state.verify_delivery.send_link(
         to=destination,
         link=link,
@@ -1124,7 +1224,12 @@ def public_approve(token: str, body: CredentialBody, request: Request) -> Public
         or not contact.credential_id
     ):
         raise HTTPException(status_code=409, detail="Contact passkey is not enrolled")
-    _refuse_self_approve(contact=contact, row=row)
+    _refuse_self_approve(
+        request,
+        contact=contact,
+        requester_user_id=row.requester_user_id,
+        org_id=row.org_id,
+    )
 
     challenge_b64 = row.challenge_b64
     rp = _rp(request)
@@ -1288,7 +1393,12 @@ def public_callback_complete(
     contact = store.get_contact(row.contact_id)
     if contact is None or contact.status is not ContactStatus.enrolled:
         raise HTTPException(status_code=409, detail="Contact passkey is not enrolled")
-    _refuse_self_approve(contact=contact, row=row)
+    _refuse_self_approve(
+        request,
+        contact=contact,
+        requester_user_id=row.requester_user_id,
+        org_id=row.org_id,
+    )
     try:
         _assert_payload_integrity(row)
     except HTTPException:
@@ -1366,6 +1476,16 @@ def _create_from_intake(
             status_code=403,
             detail="Mapped intake requester is not a member of the resolved workspace",
         )
+    store = request.app.state.verify
+    contact = store.get_contact(contact_id, org_id=org_id)
+    if contact is None:
+        raise HTTPException(status_code=404, detail="Contact not found")
+    _refuse_self_approve(
+        request,
+        contact=contact,
+        requester_user_id=requester_user_id,
+        org_id=org_id,
+    )
     pepper = _account_pepper(request)
     if not pepper:
         raise HTTPException(
@@ -1405,7 +1525,6 @@ def _create_from_intake(
     except (VerifyActionError, ValueError) as exc:
         detail = getattr(exc, "detail", str(exc))
         raise HTTPException(status_code=400, detail=detail) from exc
-    store = request.app.state.verify
     try:
         row, token = store.create_request(
             org_id=org_id,
@@ -1417,9 +1536,8 @@ def _create_from_intake(
         raise HTTPException(status_code=404, detail=exc.detail) from exc
     except VerifyConflict as exc:
         raise HTTPException(status_code=409, detail=exc.detail) from exc
-    contact = store.get_contact(contact_id, org_id=org_id)
     link = f"{request.app.state.settings.public_app_url.rstrip('/')}/v/{token}"
-    destination = None if contact is None else (contact.email or contact.phone)
+    destination = contact.email or contact.phone
     delivery = request.app.state.verify_delivery.send_link(
         to=destination,
         link=link,
@@ -1437,6 +1555,12 @@ def _slack_text_response(text: str, *, status_code: int = 200) -> JSONResponse:
         status_code=status_code,
         content={"response_type": "ephemeral", "text": text},
     )
+
+
+def _slack_error(detail: str) -> JSONResponse:
+    """User-facing Slack errors stay HTTP 200 so Slack shows the text."""
+
+    return _slack_text_response(f"Verify error: {detail}")
 
 
 @router.post("/v1/verify/integrations/slack/commands")
@@ -1461,11 +1585,12 @@ async def slack_slash_verify(request: Request) -> JSONResponse:
 
     settings = request.app.state.settings
     raw = await request.body()
+    # IP secondary limit before maps; workspace limit after org is known.
     _limit_intake(request, bucket="slack")
     if not slack_stub_allowed(
         auth_mode=settings.auth_mode, signing_secret=settings.slack_signing_secret
     ):
-        raise HTTPException(status_code=503, detail="Slack intake is not configured")
+        return _slack_error("Slack intake is not configured")
     signature = request.headers.get("X-Slack-Signature", "")
     if settings.slack_signing_secret:
         ok = verify_slack_signature(
@@ -1477,7 +1602,7 @@ async def slack_slash_verify(request: Request) -> JSONResponse:
         if not ok:
             raise HTTPException(status_code=401, detail="Invalid Slack signature")
     elif settings.auth_mode != "dev":
-        raise HTTPException(status_code=503, detail="Slack intake is not configured")
+        return _slack_error("Slack intake is not configured")
 
     form = parse_slack_form_body(raw)
     team_id = (form.get("team_id") or "").strip()
@@ -1488,37 +1613,41 @@ async def slack_slash_verify(request: Request) -> JSONResponse:
         team_map = parse_slack_user_member_map(settings.slack_team_org_map)
         member_map = parse_slack_user_member_map(settings.slack_user_member_map)
         contact_map = parse_slack_user_member_map(settings.slack_user_contact_map)
-    except (RuntimeError, json.JSONDecodeError) as exc:
-        raise HTTPException(status_code=503, detail="Slack installation maps are invalid") from exc
+    except (RuntimeError, json.JSONDecodeError):
+        return _slack_error("Slack installation maps are invalid")
     if not team_map or not member_map:
-        raise HTTPException(
-            status_code=503,
-            detail="Slack installation maps are not configured (SLACK_TEAM_ORG_MAP / SLACK_USER_MEMBER_MAP)",
+        return _slack_error(
+            "Slack installation maps are not configured (SLACK_TEAM_ORG_MAP / SLACK_USER_MEMBER_MAP)"
         )
     org_id = team_map.get(team_id, "")
     requester = member_map.get(user_id, "")
     if not org_id or not requester:
-        raise HTTPException(
-            status_code=403,
-            detail="Slack team_id/user_id is not mapped to a SecureAI workspace member",
+        return _slack_error(
+            "Slack team_id/user_id is not mapped to a SecureAI workspace member"
         )
+    _limit_intake(request, bucket="slack", workspace=f"{org_id}:{team_id}")
 
     dedupe_token = signature or trigger_id or f"{team_id}:{user_id}:{text}"
     dedupe_key = intake_idempotency_key(channel="slack", token=dedupe_token)
     cache = request.app.state.verify_challenges
     prior = cache.get(dedupe_key)
-    if prior is not None:
+    if prior is not None and prior != "pending":
         return _slack_text_response(f"Verify request already recorded: {prior}")
+    # Reserve before create so multi-replica races share one request.
+    if not cache.claim(dedupe_key, "pending", ttl_seconds=60 * 5):
+        prior = cache.get(dedupe_key) or "pending"
+        if prior != "pending":
+            return _slack_text_response(f"Verify request already recorded: {prior}")
+        return _slack_text_response("Verify request is already being created. Try again shortly.")
 
     try:
         parsed = parse_slack_command_text(text)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return _slack_error(str(exc))
     contact_id = parsed.contact_id or contact_map.get(user_id, "")
     if not contact_id:
-        raise HTTPException(
-            status_code=400,
-            detail="contact is required (contact:vct_… in text, or SLACK_USER_CONTACT_MAP)",
+        return _slack_error(
+            "contact is required (contact:vct_… in text, or SLACK_USER_CONTACT_MAP)"
         )
     intake_log_safe(
         {
@@ -1529,18 +1658,21 @@ async def slack_slash_verify(request: Request) -> JSONResponse:
             "slack_user_id": user_id,
         }
     )
-    # Intake is always agent-origin; form origin is ignored.
-    view = _create_from_intake(
-        request,
-        org_id=org_id,
-        contact_id=contact_id,
-        requester_user_id=requester,
-        parsed=parsed,
-        origin=ActionOrigin.agent,
-    )
-    if not cache.claim(dedupe_key, view.id, ttl_seconds=60 * 5):
-        prior = cache.get(dedupe_key) or view.id
-        return _slack_text_response(f"Verify request already recorded: {prior}")
+    try:
+        view = _create_from_intake(
+            request,
+            org_id=org_id,
+            contact_id=contact_id,
+            requester_user_id=requester,
+            parsed=parsed,
+            origin=ActionOrigin.agent,
+        )
+    except HTTPException as exc:
+        detail = exc.detail if isinstance(exc.detail, str) else "request failed"
+        if exc.status_code in {400, 403, 404, 409}:
+            return _slack_error(detail)
+        raise
+    cache.put(dedupe_key, view.id, ttl_seconds=60 * 5)
     return _slack_text_response(
         f"Verify request {view.id} created ({view.action.display_summary}). "
         "Approver link delivered to the enrolled contact."
@@ -1554,9 +1686,10 @@ async def email_inbound_verify(request: Request) -> RequestView:
     Org comes from the per-workspace recipient address map; requester/contact
     from the DKIM-aligned sender allow-list. Body ``org_id`` / ``contact_id`` /
     ``origin`` / ``requester_user_id`` fields are ignored. Origin is always
-    ``agent``. Message-ID is deduped for five minutes.
+    ``agent``. Message-ID is reserved before create.
     """
 
+    from secureai_shared.verify_identity import dkim_aligned_with_from
     from secureai_shared.verify_integrations import (
         email_stub_allowed,
         intake_idempotency_key,
@@ -1612,6 +1745,7 @@ async def email_inbound_verify(request: Request) -> RequestView:
             status_code=403,
             detail="Recipient address is not mapped to a SecureAI workspace",
         )
+    _limit_intake(request, bucket="email", workspace=f"{org_id}:{sender or recipient}")
 
     webhook_secret = org_secrets.get(org_id) or settings.email_inbound_webhook_secret
     if not email_stub_allowed(auth_mode=settings.auth_mode, webhook_secret=webhook_secret):
@@ -1628,11 +1762,26 @@ async def email_inbound_verify(request: Request) -> RequestView:
     elif settings.auth_mode != "dev":
         raise HTTPException(status_code=503, detail="Email intake is not configured")
 
-    dkim = str(payload.get("dkim") or payload.get("Dkim-Signature-Result") or "").strip().lower()
-    if dkim not in {"pass", "passed"}:
+    dkim = str(payload.get("dkim") or payload.get("Dkim-Signature-Result") or "")
+    dkim_domain = str(
+        payload.get("dkim_domain")
+        or payload.get("dkim-domain")
+        or payload.get("Dkim-Domain")
+        or ""
+    )
+    dmarc = str(payload.get("dmarc") or payload.get("Dmarc-Result") or "")
+    if not dkim_aligned_with_from(
+        from_address=sender,
+        dkim_result=dkim,
+        dkim_domain=dkim_domain or None,
+        dmarc_result=dmarc or None,
+    ):
         raise HTTPException(
             status_code=403,
-            detail="DKIM pass is required for email intake",
+            detail=(
+                "Email authentication failed: require DMARC pass, or DKIM pass "
+                "with a signing domain aligned to From"
+            ),
         )
 
     requester = sender_member_map.get(sender, "")
@@ -1648,11 +1797,19 @@ async def email_inbound_verify(request: Request) -> RequestView:
     dedupe_key = intake_idempotency_key(channel="email", token=message_id)
     cache = request.app.state.verify_challenges
     prior = cache.get(dedupe_key)
-    if prior is not None:
+    if prior is not None and prior != "pending":
         raise HTTPException(
             status_code=409,
             detail=f"Duplicate Message-ID; request already recorded as {prior}",
         )
+    if not cache.claim(dedupe_key, "pending", ttl_seconds=60 * 60 * 24):
+        prior = cache.get(dedupe_key) or "pending"
+        if prior != "pending":
+            raise HTTPException(
+                status_code=409,
+                detail=f"Duplicate Message-ID; request already recorded as {prior}",
+            )
+        raise HTTPException(status_code=409, detail="Duplicate Message-ID; request is being created")
 
     try:
         parsed = parse_inbound_email(
@@ -1684,11 +1841,6 @@ async def email_inbound_verify(request: Request) -> RequestView:
         parsed=parsed,
         origin=ActionOrigin.agent,
     )
-    if not cache.claim(dedupe_key, view.id, ttl_seconds=60 * 60 * 24):
-        prior = cache.get(dedupe_key) or view.id
-        raise HTTPException(
-            status_code=409,
-            detail=f"Duplicate Message-ID; request already recorded as {prior}",
-        )
+    cache.put(dedupe_key, view.id, ttl_seconds=60 * 60 * 24)
     return view
 

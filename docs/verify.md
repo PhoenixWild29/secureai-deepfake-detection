@@ -29,7 +29,7 @@ Approvals are not hardcoded to payment fields. Each request stores a versioned a
 ```
 
 `action_type` values exposed in the UI today: `payment`, `bank_change`.  
-`origin` is `human` or `agent` so a later release can gate AI-initiated actions through the same passkey receipt. The passkey challenge is bound to `sha256(canonical_json(action))`. `display_summary` is always derived on the server (requesters cannot override it). Mixed-script lookalikes (for example a Cyrillic letter inside a Latin payee name) are rejected. Account numbers are stored only as last-4 plus an HMAC (`VERIFY_ACCOUNT_HMAC_SECRET`, or derived from the attestation key). Revoking a contact cancels its pending requests.
+`origin` is `human` or `agent` so a later release can gate AI-initiated actions through the same passkey receipt. The passkey challenge is bound to `sha256(canonical_json(action))`. `display_summary` is always derived on the server (requesters cannot override it). Mixed-script lookalikes (for example a Cyrillic letter inside a Latin payee name) and all-lookalike skeletons like `аррӏе` are rejected; real names such as `ООО Ромашка` are allowed. Self-approval is refused when the contact's email, phone, or passkey belongs to the requester (`VERIFY_MEMBER_IDENTITIES` and Clerk session emails/phones). Account numbers are stored only as last-4 plus an HMAC (`VERIFY_ACCOUNT_HMAC_SECRET`, or derived from the attestation key). Revoking a contact cancels its pending requests.
 
 ## Compliance evidence receipt
 
