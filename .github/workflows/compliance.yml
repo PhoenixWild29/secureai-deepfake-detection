@@ -188,7 +188,7 @@ jobs:
       if: always()
     
     - name: Create compliance issue if failures
-      uses: actions/github-script@v6
+      uses: actions/github-script@v9
       if: failure()
       with:
         script: |
