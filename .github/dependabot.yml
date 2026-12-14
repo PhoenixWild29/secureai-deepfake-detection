@@ -2,6 +2,8 @@
 # one directory does not open 20+ PRs. Majors stay ungrouped (separate PRs).
 # publicsuffixlist is grouped across apps/api and packages/shared so the exact
 # PSL pins move together. boto3 and botocore stay in one aws-sdk group.
+# sentry-sdk majors are ignored until reporting.py is migrated off 2.x APIs.
+# archive/** is excluded so old trees do not open npm/pip Dependabot PRs.
 version: 2
 updates:
   # Legacy Flask tree (root requirements.txt)
@@ -10,6 +12,11 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+    exclude-paths:
+      - "archive/**"
+    ignore:
+      - dependency-name: "sentry-sdk"
+        update-types: ["version-update:semver-major"]
     groups:
       aws-sdk:
         patterns:
@@ -28,6 +35,11 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+    exclude-paths:
+      - "archive/**"
+    ignore:
+      - dependency-name: "sentry-sdk"
+        update-types: ["version-update:semver-major"]
     groups:
       publicsuffixlist:
         patterns:
@@ -50,6 +62,11 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+    exclude-paths:
+      - "archive/**"
+    ignore:
+      - dependency-name: "sentry-sdk"
+        update-types: ["version-update:semver-major"]
     groups:
       aws-sdk:
         patterns:
@@ -65,6 +82,11 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    exclude-paths:
+      - "archive/**"
+    ignore:
+      - dependency-name: "sentry-sdk"
+        update-types: ["version-update:semver-major"]
     groups:
       python-minor-and-patch:
         update-types:
@@ -76,6 +98,8 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+    exclude-paths:
+      - "archive/**"
     # Stay on TypeScript 5.x (^5.9.3): typescript-eslint 8 does not support TS 7.
     # Stay on ESLint 9 majors with the Next eslint stack. Keep @types/node on the
     # Node 22 line so types for Node 23–26-only APIs cannot pass the build.
@@ -101,6 +125,8 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    exclude-paths:
+      - "archive/**"
     groups:
       actions-minor-and-patch:
         update-types:
