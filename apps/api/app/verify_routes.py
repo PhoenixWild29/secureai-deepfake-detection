@@ -46,6 +46,7 @@ from secureai_shared.verify_callback import mint_callback_code
 from secureai_shared.verify_evidence import (
     assertion_material,
     build_compliance_evidence,
+    validate_evidence_receipt,
     verify_evidence_signature,
 )
 from secureai_shared.verify_store import (
@@ -124,6 +125,7 @@ class ReceiptVerifyBody(BaseModel):
 
 class ReceiptVerifyResult(BaseModel):
     valid: bool
+    reason: str | None = None
     key_id: str | None = None
     algorithm: str | None = None
     public_key: str | None = None
@@ -490,6 +492,16 @@ def _callback_fallback_dict(request_row: object) -> dict[str, Any] | None:
     }
 
 
+def _plaid_ownership_dict(request_row: object) -> dict[str, Any] | None:
+    status = getattr(request_row, "plaid_ownership_status", None)
+    if not status:
+        return None
+    return {
+        "status": status,
+        "detail": getattr(request_row, "plaid_ownership_detail", None),
+    }
+
+
 def _evidence_payload(
     *,
     request_row: object,
@@ -500,6 +512,7 @@ def _evidence_payload(
     rp_id: str | None,
     origin: str | None,
     challenge_b64: str | None = None,
+    challenge_nonce_b64: str | None = None,
 ) -> str:
     action = parse_action(json.loads(request_row.canonical_payload))  # type: ignore[attr-defined]
     source = getattr(contact, "contact_source", ContactSource.manual_entry)
@@ -525,6 +538,9 @@ def _evidence_payload(
         rp_id=rp_id,
         origin=origin,
         challenge_b64=challenge_b64,
+        challenge_nonce_b64=challenge_nonce_b64
+        or getattr(request_row, "challenge_nonce_b64", None),
+        plaid_ownership=_plaid_ownership_dict(request_row),
     )
 
 
@@ -653,12 +669,20 @@ def upsert_procedure(
 
 @router.post("/v1/verify/receipts/verify", response_model=ReceiptVerifyResult)
 def verify_receipt(body: ReceiptVerifyBody, request: Request) -> ReceiptVerifyResult:
-    """Check an evidence receipt signature. Public; rate-limited by client IP."""
+    """Check an evidence receipt signature. Public; rate-limited by client IP.
+
+    Requires ``type == secureai.verify.evidence``, a known version, and a
+    recomputed ``action_payload_sha256``. Job attestations that share the
+    Ed25519 key are rejected.
+    """
 
     _limit_public(request)
     key = request.app.state.attestation_key
     if not isinstance(key, AttestationKey):
         raise HTTPException(status_code=503, detail=NOT_CONFIGURED)
+    structure_ok, reason = validate_evidence_receipt(body.payload)
+    if not structure_ok:
+        return ReceiptVerifyResult(valid=False, reason=reason)
     valid = verify_evidence_signature(
         key=key,
         payload=body.payload,
@@ -666,7 +690,7 @@ def verify_receipt(body: ReceiptVerifyBody, request: Request) -> ReceiptVerifyRe
         key_id=body.key_id,
     )
     if not valid:
-        return ReceiptVerifyResult(valid=False)
+        return ReceiptVerifyResult(valid=False, reason="signature invalid")
     return ReceiptVerifyResult(
         valid=True,
         key_id=key.key_id,
@@ -805,6 +829,20 @@ def create_request(
     except VerifyConflict as exc:
         raise HTTPException(status_code=409, detail=exc.detail) from exc
 
+    if action.action_type is ActionType.bank_change:
+        params = action.parameters
+        plaid = request.app.state.verify_plaid.check_ownership(
+            vendor=str(params.get("vendor") or ""),
+            account_last4=str(params.get("account_last4") or ""),
+            account_hash=str(params.get("account_hash") or ""),
+            correlation_id=row.id,
+        )
+        row = store.set_plaid_ownership(
+            row.id,
+            status=plaid.status,
+            detail=plaid.detail,
+        )
+
     contact = store.get_contact(body.contact_id, org_id=org_id)
     link = f"{request.app.state.settings.public_app_url.rstrip('/')}/v/{token}"
     destination = None if contact is None else (contact.email or contact.phone)
@@ -815,7 +853,13 @@ def create_request(
         subject=row.action.display_summary,
         correlation_id=row.id,
     )
-    logger.info("verify request created id=%s org_id=%s type=%s", row.id, org_id, row.action.action_type.value)
+    logger.info(
+        "verify request created id=%s org_id=%s type=%s origin=%s",
+        row.id,
+        org_id,
+        row.action.action_type.value,
+        row.action.origin.value,
+    )
     return _request_view(row, _delivery_view(request, delivery))
 
 
@@ -963,7 +1007,7 @@ def public_approve_options(token: str, request: Request) -> dict[str, Any]:
     contact = store.get_contact(row.contact_id)
     if contact is None or contact.status is not ContactStatus.enrolled or not contact.credential_id:
         raise HTTPException(status_code=409, detail="Contact passkey is not enrolled")
-    options, challenge_b64 = authentication_options(
+    options, challenge_b64, challenge_nonce_b64 = authentication_options(
         rp=_rp(request),
         credential_id_b64=contact.credential_id,
         payload_sha256=digest,
@@ -973,6 +1017,7 @@ def public_approve_options(token: str, request: Request) -> dict[str, Any]:
             row.id,
             challenge_b64=challenge_b64,
             payload_sha256=digest,
+            challenge_nonce_b64=challenge_nonce_b64,
         )
     except VerifyConflict as exc:
         raise HTTPException(status_code=409, detail=exc.detail) from exc
@@ -1025,9 +1070,13 @@ def public_approve(token: str, body: CredentialBody, request: Request) -> Public
     key = _attestation_key(request)
     decided_at = utcnow()
     passkey = assertion_material(body.credential)
-    if not passkey.get("credential_id"):
-        passkey["credential_id"] = contact.credential_id
+    asserted_id = passkey.get("credential_id")
+    if asserted_id and asserted_id != contact.credential_id:
+        raise HTTPException(status_code=400, detail="Passkey credential does not match the enrolled contact")
+    # Evidence always records the stored contact credential, never a client-supplied id.
+    passkey["credential_id"] = contact.credential_id
     passkey["challenge_b64"] = challenge_b64
+    passkey["challenge_nonce_b64"] = getattr(row, "challenge_nonce_b64", None)
     evidence = _evidence_payload(
         request_row=row,
         contact=contact,
@@ -1037,6 +1086,7 @@ def public_approve(token: str, body: CredentialBody, request: Request) -> Public
         rp_id=rp.id,
         origin=rp.origins[0] if rp.origins else None,
         challenge_b64=challenge_b64,
+        challenge_nonce_b64=getattr(row, "challenge_nonce_b64", None),
     )
     signature = key.sign(evidence)
     try:
@@ -1070,6 +1120,11 @@ def public_callback_trigger(token: str, request: Request) -> CallbackTriggerView
     row = _maybe_expire(store, row)
     if row.status is not RequestStatus.pending:
         raise HTTPException(status_code=409, detail=f"Request is {row.status.value}")
+    if row.action.origin is ActionOrigin.agent:
+        raise HTTPException(
+            status_code=409,
+            detail="Agent-originated requests require human passkey approval and cannot use callback fallback",
+        )
     if row.callback_status is CallbackStatus.triggered:
         return CallbackTriggerView(
             request_id=row.id,
@@ -1151,6 +1206,11 @@ def public_callback_complete(
     row = _maybe_expire(store, row)
     if row.status is not RequestStatus.pending:
         raise HTTPException(status_code=409, detail=f"Request is {row.status.value}")
+    if row.action.origin is ActionOrigin.agent:
+        raise HTTPException(
+            status_code=409,
+            detail="Agent-originated requests require human passkey approval and cannot self-approve via callback",
+        )
     if row.callback_status is not CallbackStatus.triggered:
         raise HTTPException(status_code=409, detail="Callback has not been triggered")
     contact = store.get_contact(row.contact_id)
@@ -1213,4 +1273,187 @@ def public_deny(token: str, body: DenyBody, request: Request) -> PublicDecisionV
         raise HTTPException(status_code=409, detail=exc.detail) from exc
     logger.info("verify request denied id=%s", updated.id)
     return _public_decision_view(updated)
+
+
+class IntakeCreateBody(BaseModel):
+    org_id: str = Field(min_length=1, max_length=32)
+    contact_id: str = Field(min_length=1, max_length=32)
+    requester_user_id: str = Field(min_length=1, max_length=255)
+    text: str | None = Field(default=None, max_length=4_000)
+    subject: str | None = Field(default=None, max_length=500)
+    body_text: str | None = Field(default=None, max_length=20_000)
+    origin: Literal["human", "agent"] = "human"
+
+
+def _create_from_intake(
+    request: Request,
+    *,
+    org_id: str,
+    contact_id: str,
+    requester_user_id: str,
+    parsed: object,
+    origin: ActionOrigin,
+) -> RequestView:
+    from secureai_shared.verify_integrations import IntakeParseResult
+
+    assert isinstance(parsed, IntakeParseResult)
+    _require_dev_console_delivery(request)
+    pepper = _account_pepper(request)
+    if not pepper:
+        raise HTTPException(
+            status_code=503,
+            detail="VERIFY_ACCOUNT_HMAC_SECRET (or ATTESTATION_PRIVATE_KEY) is required for Verify",
+        )
+    request_id = new_request_id()
+    try:
+        if parsed.action_type == "payment":
+            action = build_payment_action(
+                request_id=request_id,
+                initiator_id=requester_user_id,
+                origin=origin,
+                amount=parsed.amount or "",
+                currency=parsed.currency or "USD",
+                payee=parsed.payee or "",
+                account_number=parsed.account_number,
+                account_pepper=pepper,
+            )
+        else:
+            action = build_bank_change_action(
+                request_id=request_id,
+                initiator_id=requester_user_id,
+                origin=origin,
+                vendor=parsed.vendor or parsed.payee or "",
+                account_number=parsed.account_number,
+                account_pepper=pepper,
+            )
+    except (VerifyActionError, ValueError) as exc:
+        detail = getattr(exc, "detail", str(exc))
+        raise HTTPException(status_code=400, detail=detail) from exc
+    store = request.app.state.verify
+    try:
+        row, token = store.create_request(
+            org_id=org_id,
+            contact_id=contact_id,
+            requester_user_id=requester_user_id,
+            action=action,
+        )
+    except VerifyNotFound as exc:
+        raise HTTPException(status_code=404, detail=exc.detail) from exc
+    except VerifyConflict as exc:
+        raise HTTPException(status_code=409, detail=exc.detail) from exc
+    contact = store.get_contact(contact_id, org_id=org_id)
+    link = f"{request.app.state.settings.public_app_url.rstrip('/')}/v/{token}"
+    destination = None if contact is None else (contact.email or contact.phone)
+    delivery = request.app.state.verify_delivery.send_link(
+        to=destination,
+        link=link,
+        purpose="approve",
+        subject=row.action.display_summary,
+        correlation_id=row.id,
+    )
+    return _request_view(row, _delivery_view(request, delivery))
+
+
+@router.post("/v1/verify/integrations/slack/commands", response_model=RequestView, status_code=201)
+async def slack_slash_verify(request: Request) -> RequestView:
+    """Slack `/verify` slash command. Signature-verified when secret is set."""
+
+    from secureai_shared.verify_integrations import (
+        intake_log_safe,
+        parse_slack_command_text,
+        parse_slack_form_body,
+        slack_stub_allowed,
+        verify_slack_signature,
+    )
+
+    settings = request.app.state.settings
+    raw = await request.body()
+    if not slack_stub_allowed(
+        auth_mode=settings.auth_mode, signing_secret=settings.slack_signing_secret
+    ):
+        raise HTTPException(status_code=503, detail="Slack intake is not configured")
+    if settings.slack_signing_secret:
+        ok = verify_slack_signature(
+            signing_secret=settings.slack_signing_secret,
+            timestamp=request.headers.get("X-Slack-Request-Timestamp", ""),
+            body=raw,
+            signature=request.headers.get("X-Slack-Signature", ""),
+        )
+        if not ok:
+            raise HTTPException(status_code=401, detail="Invalid Slack signature")
+    form = parse_slack_form_body(raw)
+    # Stub/dev: org/contact/requester may be passed as form fields for local tests.
+    org_id = form.get("org_id") or request.headers.get("X-Org-Id", "")
+    contact_id = form.get("contact_id") or ""
+    requester = form.get("user_id") or form.get("requester_user_id") or "slack_user"
+    text = form.get("text") or ""
+    if not org_id or not contact_id:
+        raise HTTPException(status_code=400, detail="org_id and contact_id are required for Slack intake")
+    try:
+        parsed = parse_slack_command_text(text)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    intake_log_safe({"channel": "slack", "org_id": org_id, "contact_id": contact_id})
+    origin = ActionOrigin.agent if form.get("origin") == "agent" else ActionOrigin.human
+    return _create_from_intake(
+        request,
+        org_id=org_id,
+        contact_id=contact_id,
+        requester_user_id=requester,
+        parsed=parsed,
+        origin=origin,
+    )
+
+
+@router.post("/v1/verify/integrations/email/inbound", response_model=RequestView, status_code=201)
+async def email_inbound_verify(request: Request) -> RequestView:
+    """Inbound email webhook that creates a Verify payment request."""
+
+    from secureai_shared.verify_integrations import (
+        email_stub_allowed,
+        intake_log_safe,
+        parse_inbound_email,
+        verify_email_inbound_signature,
+    )
+
+    settings = request.app.state.settings
+    raw = await request.body()
+    if not email_stub_allowed(
+        auth_mode=settings.auth_mode, webhook_secret=settings.email_inbound_webhook_secret
+    ):
+        raise HTTPException(status_code=503, detail="Email intake is not configured")
+    if settings.email_inbound_webhook_secret:
+        ok = verify_email_inbound_signature(
+            webhook_secret=settings.email_inbound_webhook_secret,
+            body=raw,
+            signature=request.headers.get("X-Email-Signature", ""),
+        )
+        if not ok:
+            raise HTTPException(status_code=401, detail="Invalid email webhook signature")
+    try:
+        payload = json.loads(raw.decode("utf-8") or "{}")
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=400, detail="JSON body required") from exc
+    org_id = str(payload.get("org_id") or "")
+    contact_id = str(payload.get("contact_id") or "")
+    requester = str(payload.get("requester_user_id") or "email_intake")
+    if not org_id or not contact_id:
+        raise HTTPException(status_code=400, detail="org_id and contact_id are required")
+    try:
+        parsed = parse_inbound_email(
+            subject=str(payload.get("subject") or ""),
+            text_body=str(payload.get("text") or payload.get("body") or ""),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    intake_log_safe({"channel": "email", "org_id": org_id, "contact_id": contact_id})
+    origin = ActionOrigin.agent if payload.get("origin") == "agent" else ActionOrigin.human
+    return _create_from_intake(
+        request,
+        org_id=org_id,
+        contact_id=contact_id,
+        requester_user_id=requester,
+        parsed=parsed,
+        origin=origin,
+    )
 

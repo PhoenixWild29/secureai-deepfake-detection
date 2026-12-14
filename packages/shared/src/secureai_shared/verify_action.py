@@ -49,28 +49,61 @@ def _script_bucket(char: str) -> str | None:
     return None
 
 
-# Scripts that commonly supply Latin lookalike letters. CJK / Arabic / Hangul
-# etc. stay in the ``other:*`` bucket and are allowed next to Latin names
-# (e.g. "Acme 株式会社").
+# Scripts that commonly supply Latin lookalike letters inside a single token.
+# Whole Greek or Cyrillic *words* next to Latin (e.g. "Ελληνικά Ltd") are
+# allowed; mixing lookalikes inside one token (e.g. "pаypal") is not.
 _LOOKALIKE_SCRIPTS = frozenset({"cyrillic", "greek", "armenian"})
 
+# Code points that visually mimic Latin letters. An all-lookalike Cyrillic or
+# Greek token (e.g. "аррӏе") is treated as a homograph even without Latin.
+_CYRILLIC_LATIN_LOOKALIKES = frozenset(
+    "аАВВеЕКкМНОоРрСсТуХхіІјЈӏ"
+)
+_GREEK_LATIN_LOOKALIKES = frozenset("ΑΒΕΖΗΙΚΜΝΟΡΤΥΧαεικνοπτυ")
 
-def has_mixed_script_confusables(value: str) -> bool:
-    """True when Latin is mixed with Cyrillic/Greek/Armenian lookalikes.
 
-    Legitimate mixed-script display names (Latin + CJK, etc.) are allowed.
-    Mixing lookalike alphabets with each other is also rejected.
-    """
-
+def _token_script_buckets(token: str) -> set[str]:
     buckets: set[str] = set()
-    for char in value:
+    for char in token:
         bucket = _script_bucket(char)
         if bucket is None or bucket.startswith("other:"):
             continue
         buckets.add(bucket)
-    if "latin" in buckets and (buckets & _LOOKALIKE_SCRIPTS):
-        return True
-    return len(buckets & _LOOKALIKE_SCRIPTS) > 1
+    return buckets
+
+
+def _is_homograph_lookalike_token(token: str, buckets: set[str]) -> bool:
+    """True when a non-Latin token is composed entirely of Latin lookalikes."""
+
+    letters = [char for char in token if _script_bucket(char) is not None]
+    if len(letters) < 2:
+        return False
+    if buckets == {"cyrillic"}:
+        return all(char in _CYRILLIC_LATIN_LOOKALIKES for char in letters)
+    if buckets == {"greek"}:
+        return all(char in _GREEK_LATIN_LOOKALIKES for char in letters)
+    return False
+
+
+def has_mixed_script_confusables(value: str) -> bool:
+    """True when a token mixes Latin with lookalike scripts, or is a homograph.
+
+    Checks each whitespace-delimited token so legitimate names like
+    ``Acme 株式会社`` and ``Ελληνικά Ltd`` are allowed, while ``pаypal``
+    (Cyrillic а) and all-lookalike ``аррӏе`` are rejected.
+    """
+
+    for token in re.findall(r"\S+", value):
+        buckets = _token_script_buckets(token)
+        if not buckets:
+            continue
+        if "latin" in buckets and (buckets & _LOOKALIKE_SCRIPTS):
+            return True
+        if len(buckets & _LOOKALIKE_SCRIPTS) > 1:
+            return True
+        if _is_homograph_lookalike_token(token, buckets):
+            return True
+    return False
 
 
 def sanitize_display_text(

@@ -4,7 +4,7 @@ One-tap passkey approval for risky finance actions: payments and vendor bank cha
 
 This product records verification evidence for your own compliance workflow. It does **not** claim insurer acceptance, underwriting approval, or any third-party guarantee.
 
-Later releases add Plaid ownership checks, Slack `/verify` and email-forward intake, and agent-originated action gating. Delivery remains console + `AUTH_MODE=dev` for link SMS/email; callback uses console (dev) or stub.
+This release adds Plaid sandbox ownership checks (stub without keys), Slack `/verify` and inbound-email intake (signature-verified when secrets are set; stubs in `AUTH_MODE=dev`), and agent-origin gating (passkey required; no callback self-approve). Delivery remains console + `AUTH_MODE=dev` for link SMS/email; callback stays console (dev) or stub — no real dials.
 
 ## Versioned action object
 
@@ -134,9 +134,10 @@ Public, rate-limited (client IP behind `TRUSTED_PROXY_IPS`, plus token-hash pref
 - `GET/POST /v1/verify/enroll/{token}`, `POST …/options`
 - `GET/POST /v1/verify/approve/{token}`, `POST …/options`, `POST …/deny`
 - `POST /v1/verify/approve/{token}/callback/trigger`, `POST …/callback`
-- `POST /v1/verify/receipts/verify`
+- `POST /v1/verify/receipts/verify` (requires evidence `type` + known version + recomputed `action_payload_sha256`)
+- `POST /v1/verify/integrations/slack/commands`, `POST /v1/verify/integrations/email/inbound`
 
-Tokens are single-use hashed secrets. Replay after approve/deny returns 404/409. A challenge whose payload digest does not match the stored action is rejected. WebAuthn `rpId` / origin come from `PUBLIC_APP_URL` only (not from `CORS_ORIGINS`).
+Tokens are single-use hashed secrets. Replay after approve/deny returns 404/409. A challenge whose payload digest does not match the stored action is rejected. WebAuthn `rpId` / origin come from `PUBLIC_APP_URL` only (not from `CORS_ORIGINS`). Agent-origin requests need human passkey approval and cannot complete via callback.
 
 ## Delivery and callback providers
 
@@ -145,6 +146,9 @@ Tokens are single-use hashed secrets. Replay after approve/deny returns 404/409.
 | `VERIFY_DELIVERY_PROVIDER` | `console` / `twilio` / `email` | Link delivery. `console` is **dev only**. |
 | `VERIFY_CALLBACK_PROVIDER` | `console` / `stub` | Voice fallback. `console` is **dev only** and may return the OTP in the API body. Never logs codes or links. |
 | `VERIFY_CALLBACK_FALLBACK_SECONDS` | default `900` | Passkey window before callback is allowed. |
+| `PLAID_CLIENT_ID` / `PLAID_SECRET` | sandbox | Bank-change ownership. Empty → stub. `PLAID_ENV` must be `sandbox`. |
+| `SLACK_SIGNING_SECRET` | Slack signing secret | `/verify` slash command. Empty → stub, `AUTH_MODE=dev` only. |
+| `EMAIL_INBOUND_WEBHOOK_SECRET` | HMAC secret | Inbound email webhook. Empty → stub, `AUTH_MODE=dev` only. |
 | `TRUSTED_PROXY_IPS` | CIDRs / IPs | When the TCP peer matches, public limits walk `X-Forwarded-For` right-to-left and use the first untrusted hop. Empty keeps peer-only keys. |
 
 Clerk / production mode refuses `console` delivery and callback at boot. Until a real provider ships, `POST /v1/verify/contacts` and `POST /v1/verify/requests` return **503** outside `AUTH_MODE=dev` + console delivery.
@@ -153,7 +157,8 @@ Clerk / production mode refuses `console` delivery and callback at boot. Until a
 
 - `20261214_0011` — Verify contacts, requests, approval events
 - `20261214_0012` — Procedures, contact source, challenge issued-at, callback columns
-- `20261214_0013` — `callback_guess_failures` for OTP lockout (head)
+- `20261214_0013` — `callback_guess_failures` for OTP lockout
+- `20261214_0014` — `challenge_nonce_b64` + Plaid ownership columns (head)
 
 ## Tests
 

@@ -64,7 +64,7 @@ def test_compliance_evidence_embeds_required_fields_and_challenge_nonce() -> Non
         challenge_b64="challenge_nonce_b64",
     )
     body = parse_evidence_payload(evidence)
-    assert body["version"] == 2
+    assert body["version"] == 3
     assert body["procedure"] == {"key": "default", "version": 1}
     assert body["contact_source"]["source"] == "vendor_master"
     assert body["contact_source"]["enrolled_by"] == "user_admin"
@@ -81,6 +81,83 @@ def test_compliance_evidence_embeds_required_fields_and_challenge_nonce() -> Non
     signature = key.sign(evidence)
     assert verify_evidence_signature(key=key, payload=evidence, signature=signature, key_id="v1")
     assert not verify_evidence_signature(key=key, payload=evidence, signature=signature, key_id="other")
+    from secureai_shared.verify_evidence import validate_evidence_receipt
+
+    ok, reason = validate_evidence_receipt(evidence)
+    assert ok and reason is None
+
+
+def test_validate_evidence_receipt_rejects_job_attestation_type() -> None:
+    from secureai_shared.attestation import canonical_json
+    from secureai_shared.verify_evidence import validate_evidence_receipt
+
+    jobish = canonical_json(
+        {
+            "type": "secureai.job.attestation",
+            "version": 1,
+            "job_id": "job_1",
+            "action": {
+                "version": 1,
+                "action_type": "payment",
+                "origin": "human",
+                "initiator_id": "u",
+                "request_id": "vrf_x",
+                "parameters": {
+                    "amount": "1",
+                    "currency": "USD",
+                    "payee": "A",
+                    "account_last4": "1234",
+                    "account_hash": "a" * 64,
+                },
+                "display_summary": "Pay A 1 USD to account ending 1234",
+            },
+            "action_payload_sha256": "b" * 64,
+        }
+    )
+    ok, reason = validate_evidence_receipt(jobish)
+    assert ok is False
+    assert reason == "evidence type mismatch"
+
+
+def test_validate_evidence_receipt_rejects_action_hash_mismatch() -> None:
+    from secureai_shared.verify_evidence import validate_evidence_receipt
+
+    action = build_payment_action(
+        request_id="vrf_evidence002",
+        initiator_id="user_dev",
+        origin=ActionOrigin.human,
+        amount="100",
+        currency="USD",
+        payee="ACME",
+        account_number="12345678901234",
+        account_pepper="pepper",
+    )
+    stamp = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+    evidence = build_compliance_evidence(
+        request_id=action.request_id,
+        org_id="org_test",
+        contact_id="vct_test",
+        action=action,
+        action_payload=canonical_action_payload(action),
+        decided_at=stamp,
+        procedure_key="default",
+        procedure_version=1,
+        contact_source="manual_entry",
+        contact_created_by="user_admin",
+        contact_created_at=stamp,
+        contact_enrolled_at=stamp,
+        confirmation_channel="passkey",
+        request_created_at=stamp,
+        challenge_issued_at=stamp,
+        callback_fallback=None,
+        passkey=None,
+        rp_id=None,
+        origin=None,
+    )
+    tampered = evidence.replace('"amount":"100"', '"amount":"999"', 1)
+    ok, reason = validate_evidence_receipt(tampered)
+    assert ok is False
+    assert reason == "action_payload_sha256 mismatch"
 
 
 def test_assertion_material_hashes_response_fields() -> None:

@@ -68,6 +68,11 @@ class Settings:
     verify_account_hmac_secret: str = ""
     verify_callback_provider: str = "stub"
     verify_callback_fallback_seconds: int = 900
+    plaid_client_id: str = ""
+    plaid_secret: str = ""
+    plaid_env: str = "sandbox"
+    slack_signing_secret: str = ""
+    email_inbound_webhook_secret: str = ""
     trusted_proxy_ips: tuple[str, ...] = ()
     sentry_dsn: str = ""
     sentry_environment: str = ""
@@ -229,11 +234,23 @@ def load_settings(
         ),
         verify_callback_provider=_verify_callback_provider(env, auth_mode=auth_mode),
         verify_callback_fallback_seconds=_positive_int(env, "VERIFY_CALLBACK_FALLBACK_SECONDS", 900),
+        plaid_client_id=env.get("PLAID_CLIENT_ID", "").strip(),
+        plaid_secret=env.get("PLAID_SECRET", "").strip(),
+        plaid_env=_plaid_env(env),
+        slack_signing_secret=env.get("SLACK_SIGNING_SECRET", "").strip(),
+        email_inbound_webhook_secret=env.get("EMAIL_INBOUND_WEBHOOK_SECRET", "").strip(),
         trusted_proxy_ips=_trusted_proxy_ips(env),
         sentry_dsn=env.get("SENTRY_DSN", "").strip(),
         sentry_environment=env.get("SENTRY_ENVIRONMENT", "").strip(),
         admin_user_ids=_csv(env.get("ADMIN_USER_IDS", "")),
     )
+
+
+def _plaid_env(env: Mapping[str, str]) -> str:
+    value = env.get("PLAID_ENV", "sandbox").strip().lower() or "sandbox"
+    if value != "sandbox":
+        raise RuntimeError("PLAID_ENV must be 'sandbox' in this release (no live Plaid)")
+    return value
 
 
 def _verify_delivery_provider(env: Mapping[str, str], *, auth_mode: str) -> str:

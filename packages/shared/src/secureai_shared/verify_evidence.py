@@ -16,7 +16,9 @@ from secureai_shared.attestation import ALGORITHM, AttestationKey, canonical_jso
 from secureai_shared.verify_action import VerifyAction, action_dict, payload_sha256
 
 EVIDENCE_TYPE = "secureai.verify.evidence"
-EVIDENCE_VERSION = 2
+EVIDENCE_VERSION = 3
+# Accept current and prior Verify evidence versions; never job attestations.
+KNOWN_EVIDENCE_VERSIONS = frozenset({2, 3})
 
 
 def sha256_hex(raw: bytes | str) -> str:
@@ -78,6 +80,8 @@ def build_compliance_evidence(
     rp_id: str | None,
     origin: str | None,
     challenge_b64: str | None = None,
+    challenge_nonce_b64: str | None = None,
+    plaid_ownership: Mapping[str, Any] | None = None,
 ) -> str:
     """Build the canonical JSON string that is Ed25519-signed."""
 
@@ -120,12 +124,14 @@ def build_compliance_evidence(
         },
         "passkey": None,
         "callback_fallback": dict(callback_fallback) if callback_fallback else None,
+        "plaid_ownership": dict(plaid_ownership) if plaid_ownership else None,
         "approved_at": iso_utc(decided_at),
     }
     if passkey is not None:
         body["passkey"] = {
             "credential_id": passkey.get("credential_id"),
             "challenge_b64": challenge_b64 or passkey.get("challenge_b64"),
+            "challenge_nonce_b64": challenge_nonce_b64 or passkey.get("challenge_nonce_b64"),
             "authenticator_data_sha256": passkey.get("authenticator_data_sha256"),
             "client_data_json_sha256": passkey.get("client_data_json_sha256"),
             "rp_id": rp_id,
@@ -144,12 +150,60 @@ def verify_evidence_signature(
     return key.verify(payload, signature, key_id=key_id)
 
 
+def validate_evidence_receipt(payload: str) -> tuple[bool, str | None]:
+    """Structural checks for a Verify evidence receipt (before signature verify).
+
+    Rejects job attestations and other signed payloads that share the Ed25519
+    key. Recomputes ``action_payload_sha256`` from the embedded action object.
+    """
+
+    from secureai_shared.verify_action import (
+        canonical_action_payload,
+        parse_action,
+        payload_sha256 as action_digest,
+    )
+
+    try:
+        data = json.loads(payload)
+    except json.JSONDecodeError:
+        return False, "payload is not valid JSON"
+    if not isinstance(data, dict):
+        return False, "evidence payload must be a JSON object"
+    if data.get("type") != EVIDENCE_TYPE:
+        return False, "evidence type mismatch"
+    version = data.get("version")
+    if version not in KNOWN_EVIDENCE_VERSIONS:
+        return False, "evidence version unsupported"
+    action_raw = data.get("action")
+    if not isinstance(action_raw, dict):
+        return False, "action object missing"
+    try:
+        action = parse_action(action_raw)
+        expected = action_digest(canonical_action_payload(action))
+    except Exception:
+        return False, "action object invalid"
+    claimed = data.get("action_payload_sha256")
+    if not isinstance(claimed, str) or not claimed:
+        return False, "action_payload_sha256 missing"
+    if not hmac_compare(expected, claimed):
+        return False, "action_payload_sha256 mismatch"
+    return True, None
+
+
+def hmac_compare(left: str, right: str) -> bool:
+    import hmac as _hmac
+
+    return _hmac.compare_digest(left.encode("utf-8"), right.encode("utf-8"))
+
+
 def parse_evidence_payload(payload: str) -> dict[str, Any]:
     data = json.loads(payload)
     if not isinstance(data, dict):
         raise ValueError("evidence payload must be a JSON object")
     if data.get("type") != EVIDENCE_TYPE:
         raise ValueError("evidence type mismatch")
+    if data.get("version") not in KNOWN_EVIDENCE_VERSIONS:
+        raise ValueError("evidence version unsupported")
     return data
 
 

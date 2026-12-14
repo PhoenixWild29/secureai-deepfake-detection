@@ -70,6 +70,7 @@ def create_app(
     verify_delivery: DeliveryProvider | None = None,
     verify_callback: CallbackProvider | None = None,
     verify_challenges: ChallengeCache | None = None,
+    verify_plaid: object | None = None,
 ) -> FastAPI:
     """Build the API. Real Postgres, Redis, and storage are created only when omitted."""
 
@@ -179,6 +180,15 @@ def create_app(
     if verify_callback is None:
         verify_callback = build_callback_provider(resolved.verify_callback_provider)
     app.state.verify_callback = verify_callback
+    if verify_plaid is None:
+        from secureai_shared.verify_plaid import build_plaid_ownership_provider
+
+        verify_plaid = build_plaid_ownership_provider(
+            client_id=resolved.plaid_client_id,
+            secret=resolved.plaid_secret,
+            env=resolved.plaid_env,
+        )
+    app.state.verify_plaid = verify_plaid
     if verify_challenges is None:
         verify_challenges = build_challenge_cache(
             redis_url=resolved.redis_url,

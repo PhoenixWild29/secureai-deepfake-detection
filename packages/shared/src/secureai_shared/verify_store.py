@@ -148,6 +148,7 @@ class VerifyRequest:
     procedure_version: int | None
     procedure_id: str | None
     challenge_b64: str | None
+    challenge_nonce_b64: str | None
     challenge_payload_sha256: str | None
     challenge_issued_at: datetime | None
     challenge_expires_at: datetime | None
@@ -158,6 +159,8 @@ class VerifyRequest:
     callback_code_hash: str | None
     callback_attempts: int
     callback_guess_failures: int
+    plaid_ownership_status: str | None
+    plaid_ownership_detail: str | None
     evidence_payload: str | None
     evidence_signature: str | None
     evidence_key_id: str | None
@@ -296,6 +299,7 @@ class VerifyStore(Protocol):
         *,
         challenge_b64: str,
         payload_sha256: str,
+        challenge_nonce_b64: str | None = None,
         ttl: timedelta = DEFAULT_CHALLENGE_TTL,
         now: datetime | None = None,
     ) -> VerifyRequest: ...
@@ -303,6 +307,14 @@ class VerifyStore(Protocol):
     def clear_challenge(self, request_id: str) -> None: ...
 
     def update_sign_count(self, contact_id: str, sign_count: int) -> None: ...
+
+    def set_plaid_ownership(
+        self,
+        request_id: str,
+        *,
+        status: str,
+        detail: str | None,
+    ) -> VerifyRequest: ...
 
     def mark_callback_triggered(
         self,
@@ -441,6 +453,7 @@ def _request_from_parts(
     procedure_version: int | None,
     procedure_id: str | None,
     challenge_b64: str | None,
+    challenge_nonce_b64: str | None,
     challenge_payload_sha256: str | None,
     challenge_issued_at: datetime | None,
     challenge_expires_at: datetime | None,
@@ -451,6 +464,8 @@ def _request_from_parts(
     callback_code_hash: str | None,
     callback_attempts: int,
     callback_guess_failures: int,
+    plaid_ownership_status: str | None,
+    plaid_ownership_detail: str | None,
     evidence_payload: str | None,
     evidence_signature: str | None,
     evidence_key_id: str | None,
@@ -486,6 +501,7 @@ def _request_from_parts(
         procedure_version=procedure_version,
         procedure_id=procedure_id,
         challenge_b64=challenge_b64,
+        challenge_nonce_b64=challenge_nonce_b64,
         challenge_payload_sha256=challenge_payload_sha256,
         challenge_issued_at=challenge_issued_at,
         challenge_expires_at=challenge_expires_at,
@@ -496,6 +512,8 @@ def _request_from_parts(
         callback_code_hash=callback_code_hash,
         callback_attempts=callback_attempts,
         callback_guess_failures=callback_guess_failures,
+        plaid_ownership_status=plaid_ownership_status,
+        plaid_ownership_detail=plaid_ownership_detail,
         evidence_payload=evidence_payload,
         evidence_signature=evidence_signature,
         evidence_key_id=evidence_key_id,
@@ -694,16 +712,23 @@ class MemoryVerifyStore:
     def ensure_default_procedure(
         self, *, org_id: str, created_by: str, now: datetime | None = None
     ) -> VerifyProcedure:
-        existing = self.get_active_procedure(org_id)
-        if existing is not None:
-            return existing
-        return self.upsert_procedure(
-            org_id=org_id,
-            created_by=created_by,
-            title=DEFAULT_PROCEDURE_TITLE,
-            body=DEFAULT_PROCEDURE_BODY,
-            now=now,
-        )
+        with self._lock:
+            existing = self._active_procedure_locked(org_id, DEFAULT_PROCEDURE_KEY)
+            if existing is not None:
+                return existing
+            stamp = now or utcnow()
+            procedure = VerifyProcedure(
+                id=new_procedure_id(),
+                org_id=org_id,
+                procedure_key=DEFAULT_PROCEDURE_KEY,
+                version=1,
+                title=DEFAULT_PROCEDURE_TITLE,
+                body=DEFAULT_PROCEDURE_BODY,
+                created_by=created_by,
+                created_at=stamp,
+            )
+            self._procedures[procedure.id] = procedure
+            return procedure
 
     def _active_procedure_locked(self, org_id: str, procedure_key: str) -> VerifyProcedure | None:
         rows = [
@@ -755,6 +780,7 @@ class MemoryVerifyStore:
             procedure_version=procedure.version,
             procedure_id=procedure.id,
             challenge_b64=None,
+            challenge_nonce_b64=None,
             challenge_payload_sha256=None,
             challenge_issued_at=None,
             challenge_expires_at=None,
@@ -765,6 +791,8 @@ class MemoryVerifyStore:
             callback_code_hash=None,
             callback_attempts=0,
             callback_guess_failures=0,
+            plaid_ownership_status=None,
+            plaid_ownership_detail=None,
             evidence_payload=None,
             evidence_signature=None,
             evidence_key_id=None,
@@ -820,6 +848,7 @@ class MemoryVerifyStore:
         *,
         challenge_b64: str,
         payload_sha256: str,
+        challenge_nonce_b64: str | None = None,
         ttl: timedelta = DEFAULT_CHALLENGE_TTL,
         now: datetime | None = None,
     ) -> VerifyRequest:
@@ -836,6 +865,7 @@ class MemoryVerifyStore:
             updated = replace(
                 request,
                 challenge_b64=challenge_b64,
+                challenge_nonce_b64=challenge_nonce_b64,
                 challenge_payload_sha256=payload_sha256,
                 challenge_issued_at=stamp,
                 challenge_expires_at=stamp + ttl,
@@ -853,6 +883,7 @@ class MemoryVerifyStore:
             updated = replace(
                 request,
                 challenge_b64=None,
+                challenge_nonce_b64=None,
                 challenge_payload_sha256=None,
                 challenge_issued_at=None,
                 challenge_expires_at=None,
@@ -866,6 +897,27 @@ class MemoryVerifyStore:
                 raise VerifyNotFound("Contact not found")
             updated = replace(item.contact, sign_count=sign_count, updated_at=utcnow())
             self._contacts[contact_id] = _ContactInternal(updated, item.enroll_token_hash)
+
+    def set_plaid_ownership(
+        self,
+        request_id: str,
+        *,
+        status: str,
+        detail: str | None,
+    ) -> VerifyRequest:
+        with self._lock:
+            item = self._requests.get(request_id)
+            if item is None:
+                raise VerifyNotFound("Request not found")
+            request, token_hash = item
+            updated = replace(
+                request,
+                plaid_ownership_status=status,
+                plaid_ownership_detail=detail,
+                updated_at=utcnow(),
+            )
+            self._requests[request_id] = (updated, token_hash)
+            return updated
 
     def mark_callback_triggered(
         self,
@@ -990,6 +1042,7 @@ class MemoryVerifyStore:
                 status=RequestStatus.approved,
                 approve_token_used_at=stamp,
                 challenge_b64=None,
+                challenge_nonce_b64=None,
                 challenge_payload_sha256=None,
                 challenge_issued_at=None,
                 challenge_expires_at=None,
@@ -1071,6 +1124,7 @@ class MemoryVerifyStore:
                 status=RequestStatus.approved,
                 approve_token_used_at=stamp,
                 challenge_b64=None,
+                challenge_nonce_b64=None,
                 challenge_payload_sha256=None,
                 challenge_issued_at=None,
                 challenge_expires_at=None,
@@ -1127,6 +1181,7 @@ class MemoryVerifyStore:
                 status=RequestStatus.denied,
                 approve_token_used_at=stamp,
                 challenge_b64=None,
+                challenge_nonce_b64=None,
                 challenge_payload_sha256=None,
                 challenge_issued_at=None,
                 challenge_expires_at=None,
@@ -1150,6 +1205,7 @@ class MemoryVerifyStore:
                 request,
                 status=RequestStatus.expired,
                 challenge_b64=None,
+                challenge_nonce_b64=None,
                 challenge_payload_sha256=None,
                 challenge_expires_at=None,
                 updated_at=stamp,
@@ -1395,13 +1451,22 @@ class PostgresVerifyStore:
         existing = self.get_active_procedure(org_id)
         if existing is not None:
             return existing
-        return self.upsert_procedure(
-            org_id=org_id,
-            created_by=created_by,
-            title=DEFAULT_PROCEDURE_TITLE,
-            body=DEFAULT_PROCEDURE_BODY,
-            now=now,
-        )
+        from sqlalchemy.exc import IntegrityError
+
+        try:
+            return self.upsert_procedure(
+                org_id=org_id,
+                created_by=created_by,
+                title=DEFAULT_PROCEDURE_TITLE,
+                body=DEFAULT_PROCEDURE_BODY,
+                now=now,
+            )
+        except IntegrityError:
+            # Concurrent first insert hit unique (org_id, procedure_key, version).
+            existing = self.get_active_procedure(org_id)
+            if existing is not None:
+                return existing
+            raise
 
     def create_request(
         self,
@@ -1500,6 +1565,7 @@ class PostgresVerifyStore:
         *,
         challenge_b64: str,
         payload_sha256: str,
+        challenge_nonce_b64: str | None = None,
         ttl: timedelta = DEFAULT_CHALLENGE_TTL,
         now: datetime | None = None,
     ) -> VerifyRequest:
@@ -1513,6 +1579,7 @@ class PostgresVerifyStore:
             if payload_sha256 != row.payload_sha256:
                 raise VerifyConflict("Challenge payload does not match the request")
             row.challenge_b64 = challenge_b64
+            row.challenge_nonce_b64 = challenge_nonce_b64
             row.challenge_payload_sha256 = payload_sha256
             row.challenge_issued_at = stamp
             row.challenge_expires_at = stamp + ttl
@@ -1526,6 +1593,7 @@ class PostgresVerifyStore:
             if row is None:
                 return
             row.challenge_b64 = None
+            row.challenge_nonce_b64 = None
             row.challenge_payload_sha256 = None
             row.challenge_issued_at = None
             row.challenge_expires_at = None
@@ -1537,6 +1605,23 @@ class PostgresVerifyStore:
                 raise VerifyNotFound("Contact not found")
             row.sign_count = sign_count
             row.updated_at = utcnow()
+
+    def set_plaid_ownership(
+        self,
+        request_id: str,
+        *,
+        status: str,
+        detail: str | None,
+    ) -> VerifyRequest:
+        with self._session() as session:
+            row = session.get(VerifyRequestRow, request_id)
+            if row is None:
+                raise VerifyNotFound("Request not found")
+            row.plaid_ownership_status = status
+            row.plaid_ownership_detail = detail
+            row.updated_at = utcnow()
+            session.flush()
+            return _request_from_row(row)
 
     def mark_callback_triggered(
         self,
@@ -1749,6 +1834,7 @@ class PostgresVerifyStore:
             row.approve_token_hash = None
             row.approve_token_used_at = stamp
             row.challenge_b64 = None
+            row.challenge_nonce_b64 = None
             row.challenge_payload_sha256 = None
             row.challenge_issued_at = None
             row.challenge_expires_at = None
@@ -1799,6 +1885,7 @@ class PostgresVerifyStore:
             row.approve_token_hash = None
             row.approve_token_used_at = stamp
             row.challenge_b64 = None
+            row.challenge_nonce_b64 = None
             row.challenge_payload_sha256 = None
             row.challenge_issued_at = None
             row.challenge_expires_at = None
@@ -1818,6 +1905,7 @@ class PostgresVerifyStore:
                 return _request_from_row(row)
             row.status = RequestStatus.expired.value
             row.challenge_b64 = None
+            row.challenge_nonce_b64 = None
             row.challenge_payload_sha256 = None
             row.challenge_issued_at = None
             row.challenge_expires_at = None
@@ -1891,6 +1979,7 @@ def _request_from_row(row: VerifyRequestRow) -> VerifyRequest:
         procedure_version=getattr(row, "procedure_version", None),
         procedure_id=getattr(row, "procedure_id", None),
         challenge_b64=row.challenge_b64,
+        challenge_nonce_b64=getattr(row, "challenge_nonce_b64", None),
         challenge_payload_sha256=row.challenge_payload_sha256,
         challenge_issued_at=getattr(row, "challenge_issued_at", None),
         challenge_expires_at=row.challenge_expires_at,
@@ -1901,6 +1990,8 @@ def _request_from_row(row: VerifyRequestRow) -> VerifyRequest:
         callback_code_hash=getattr(row, "callback_code_hash", None),
         callback_attempts=int(getattr(row, "callback_attempts", 0) or 0),
         callback_guess_failures=int(getattr(row, "callback_guess_failures", 0) or 0),
+        plaid_ownership_status=getattr(row, "plaid_ownership_status", None),
+        plaid_ownership_detail=getattr(row, "plaid_ownership_detail", None),
         evidence_payload=row.evidence_payload,
         evidence_signature=row.evidence_signature,
         evidence_key_id=row.evidence_key_id,
