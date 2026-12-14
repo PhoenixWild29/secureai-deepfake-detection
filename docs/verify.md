@@ -27,7 +27,7 @@ Approvals are not hardcoded to payment fields. Each request stores a versioned a
 ```
 
 `action_type` values exposed in the UI today: `payment`, `bank_change`.  
-`origin` is `human` or `agent` so a later release can gate AI-initiated actions through the same passkey receipt. The passkey challenge is bound to `sha256(canonical_json(action))`. Evidence is an Ed25519 attestation over a wrapper that includes that action. Account numbers are stored only as last-4 plus an HMAC (`VERIFY_ACCOUNT_HMAC_SECRET`, or derived from the attestation key). Revoking a contact cancels its pending requests.
+`origin` is `human` or `agent` so a later release can gate AI-initiated actions through the same passkey receipt. The passkey challenge is bound to `sha256(canonical_json(action))`. Evidence is an Ed25519 attestation over that frozen canonical payload. `display_summary` is always derived on the server from the parameters (requesters cannot override the headline). Account numbers are stored only as last-4 plus an HMAC (`VERIFY_ACCOUNT_HMAC_SECRET`, or derived from the attestation key). Revoking a contact cancels its pending requests.
 
 ## Local setup
 
@@ -92,9 +92,11 @@ Tokens are single-use hashed secrets. Replay after approve/deny returns 404/409.
 
 | `VERIFY_DELIVERY_PROVIDER` | Behavior |
 | --- | --- |
-| `console` (default) | Logs the link and returns it in the API body |
-| `twilio` | Stub; needs `VERIFY_TWILIO_*` later |
-| `email` | Stub; needs `VERIFY_EMAIL_FROM` later |
+| `console` | **Dev only** (`AUTH_MODE=dev`). Returns a copyable link in the API body. Logs a correlation id, never the URL or token. |
+| `twilio` | Stub; needs `VERIFY_TWILIO_*` later. Never returns a link. |
+| `email` | Stub (clerk-mode default). Needs `VERIFY_EMAIL_FROM` later. Never returns a link. |
+
+Clerk / production mode refuses `console` at boot. Until a real provider ships, `POST /v1/verify/contacts` and `POST /v1/verify/requests` return **503** outside `AUTH_MODE=dev` + `console`.
 
 ## Tests
 

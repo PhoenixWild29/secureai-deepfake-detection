@@ -45,10 +45,14 @@ class RedisChallengeCache:
 
     def pop(self, key: str) -> str | None:
         full = f"{self.prefix}:{key}"
-        value = self.redis.get(full)  # type: ignore[attr-defined]
+        # Atomic get-and-delete so two enroll completes cannot share a challenge.
+        getdel = getattr(self.redis, "getdel", None)
+        if callable(getdel):
+            value = getdel(full)
+        else:
+            value = self.redis.execute_command("GETDEL", full)  # type: ignore[attr-defined]
         if value is None:
             return None
-        self.redis.delete(full)  # type: ignore[attr-defined]
         if isinstance(value, bytes):
             return value.decode("utf-8")
         return str(value)

@@ -318,7 +318,9 @@ class VerifyApprovalEventRow(Base):
     """One approve or deny event, including the WebAuthn assertion when present."""
 
     __tablename__ = "verify_approval_events"
-    __table_args__ = (Index("ix_verify_approval_events_request", "request_id", "created_at"),)
+    __table_args__ = (
+        UniqueConstraint("request_id", name="uq_verify_approval_events_request_id"),
+    )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     request_id: Mapped[str] = mapped_column(

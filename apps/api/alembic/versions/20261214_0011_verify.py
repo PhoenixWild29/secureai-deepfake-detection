@@ -105,15 +105,17 @@ def upgrade() -> None:
         sa.Column("note", sa.String(length=400), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     )
+    # One decision per request (approve or deny). Backstop for single-use races.
     op.create_index(
-        "ix_verify_approval_events_request",
+        "uq_verify_approval_events_request_id",
         "verify_approval_events",
-        ["request_id", "created_at"],
+        ["request_id"],
+        unique=True,
     )
 
 
 def downgrade() -> None:
-    op.drop_index("ix_verify_approval_events_request", table_name="verify_approval_events")
+    op.drop_index("uq_verify_approval_events_request_id", table_name="verify_approval_events")
     op.drop_table("verify_approval_events")
     op.drop_index("ix_verify_requests_contact_created", table_name="verify_requests")
     op.drop_index("ix_verify_requests_org_created", table_name="verify_requests")

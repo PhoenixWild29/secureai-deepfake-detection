@@ -152,7 +152,7 @@ Stripe test mode, API only: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIP
 
 Shared runtime: `DATABASE_URL` (driver `postgresql+psycopg://`), `REDIS_URL`, `QUEUE_BACKEND`, `QUEUE_KEY` (default `secureai:jobs`; API and worker must match), `STORAGE_BACKEND`, `MEDIA_ROOT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT`, `S3_REGION`, `S3_AUTO_CREATE_BUCKET` (leave false outside MinIO), `CORS_ORIGINS` (explicit origins; the API rejects `*`), `DETECTOR_MODE`, `ATTESTATION_PRIVATE_KEY`, `ATTESTATION_KEY_ID`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE`, `ADMIN_USER_IDS`.
 
-SecureAI Verify, API: `VERIFY_DELIVERY_PROVIDER` (`console` default; `twilio` and `email` are stubs), `VERIFY_TWILIO_ACCOUNT_SID`, `VERIFY_TWILIO_AUTH_TOKEN`, `VERIFY_TWILIO_FROM_NUMBER`, `VERIFY_EMAIL_FROM`, `VERIFY_ACCOUNT_HMAC_SECRET` (pepper for `account_hash`; derived from the attestation key when empty), `RATE_LIMIT_VERIFY`, `RATE_LIMIT_VERIFY_PUBLIC`. Approve evidence uses the attestation key. Public enroll and approve links stay off the Clerk matcher. See `docs/verify.md`.
+SecureAI Verify, API: `VERIFY_DELIVERY_PROVIDER` (`console` only with `AUTH_MODE=dev`; clerk defaults to `email` stub), `VERIFY_TWILIO_ACCOUNT_SID`, `VERIFY_TWILIO_AUTH_TOKEN`, `VERIFY_TWILIO_FROM_NUMBER`, `VERIFY_EMAIL_FROM`, `VERIFY_ACCOUNT_HMAC_SECRET` (pepper for `account_hash`; derived from the attestation key when empty), `RATE_LIMIT_VERIFY`, `RATE_LIMIT_VERIFY_PUBLIC`. Create contact/request returns 503 outside dev+console until a production provider ships. Approve evidence uses the attestation key. Public enroll and approve links stay off the Clerk matcher. See `docs/verify.md`.
 
 ### Deploy notes
 

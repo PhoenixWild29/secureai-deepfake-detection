@@ -32,10 +32,21 @@ function DeliveryBox({ delivery }: { delivery: DeliveryInfo | null | undefined }
         Delivery via <code>{delivery.provider}</code> ({delivery.status}).
         {delivery.detail ? ` ${delivery.detail}` : ""}
       </p>
-      <p>
-        <label htmlFor="verify-link">Copyable link</label>
-      </p>
-      <input id="verify-link" readOnly value={delivery.link} onFocus={(event) => event.currentTarget.select()} />
+      {delivery.link ? (
+        <>
+          <p>
+            <label htmlFor="verify-link">Copyable link</label>
+          </p>
+          <input
+            id="verify-link"
+            readOnly
+            value={delivery.link}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        </>
+      ) : (
+        <p>No copyable link in this mode. Production delivery must send the URL out-of-band.</p>
+      )}
     </div>
   );
 }

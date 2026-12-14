@@ -1,8 +1,9 @@
 """Outbound delivery of Verify enroll and approve links.
 
-No SMS or email vendor is required for local use. ``console`` logs the link
-and returns it in API responses so a clerk can copy it. Twilio and email are
-stubs behind env vars for a later PR.
+No SMS or email vendor is required for local use. ``console`` is
+``AUTH_MODE=dev`` only: it returns the link in the API body so a clerk can
+copy it, and never logs the URL or bearer token. Twilio and email are stubs
+behind env vars for a later PR; they never echo the link in API responses.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ logger = logging.getLogger("secureai.verify.delivery")
 class DeliveryResult:
     provider: str
     status: str
-    link: str
+    link: str | None
     detail: str | None = None
 
 
@@ -32,11 +33,12 @@ class DeliveryProvider(Protocol):
         link: str,
         purpose: str,
         subject: str,
+        correlation_id: str | None = None,
     ) -> DeliveryResult: ...
 
 
 class ConsoleDeliveryProvider:
-    """Dev provider. Logs the link and echoes it to the caller."""
+    """Dev provider. Returns the link to the caller; logs only a correlation id."""
 
     name = "console"
 
@@ -47,24 +49,23 @@ class ConsoleDeliveryProvider:
         link: str,
         purpose: str,
         subject: str,
+        correlation_id: str | None = None,
     ) -> DeliveryResult:
-        destination = to or "(no destination)"
+        del to, subject
         logger.info(
-            "verify delivery provider=console purpose=%s to=%s subject=%s link=%s",
+            "verify delivery provider=console purpose=%s correlation_id=%s",
             purpose,
-            destination,
-            subject,
-            link,
+            correlation_id or "(none)",
         )
         print(
-            f"[secureai-verify] {purpose} for {destination}: {link}",
+            f"[secureai-verify] {purpose} correlation_id={correlation_id or '(none)'}",
             flush=True,
         )
         return DeliveryResult(
             provider=self.name,
             status="logged",
             link=link,
-            detail="Copy the link from the API response or the API process log.",
+            detail="Copy the link from the API response (dev console delivery only).",
         )
 
 
@@ -85,20 +86,26 @@ class TwilioDeliveryProvider:
         link: str,
         purpose: str,
         subject: str,
+        correlation_id: str | None = None,
     ) -> DeliveryResult:
-        del purpose, subject
+        del link, purpose, subject
+        logger.info(
+            "verify delivery provider=twilio correlation_id=%s configured=%s",
+            correlation_id or "(none)",
+            bool(self.account_sid and self.auth_token and self.from_number),
+        )
         if not (self.account_sid and self.auth_token and self.from_number):
             return DeliveryResult(
                 provider=self.name,
                 status="not_configured",
-                link=link,
+                link=None,
                 detail="Twilio is not configured. Set VERIFY_TWILIO_ACCOUNT_SID, "
                 "VERIFY_TWILIO_AUTH_TOKEN, and VERIFY_TWILIO_FROM_NUMBER.",
             )
         return DeliveryResult(
             provider=self.name,
             status="stubbed",
-            link=link,
+            link=None,
             detail=f"Twilio SMS to {to or '(missing phone)'} is not implemented in this PR.",
         )
 
@@ -118,22 +125,28 @@ class EmailDeliveryProvider:
         link: str,
         purpose: str,
         subject: str,
+        correlation_id: str | None = None,
     ) -> DeliveryResult:
-        del purpose
+        del link, purpose, subject
+        logger.info(
+            "verify delivery provider=email correlation_id=%s configured=%s",
+            correlation_id or "(none)",
+            bool(self.from_address),
+        )
         if not self.from_address:
             return DeliveryResult(
                 provider=self.name,
                 status="not_configured",
-                link=link,
+                link=None,
                 detail="Email delivery is not configured. Set VERIFY_EMAIL_FROM.",
             )
         return DeliveryResult(
             provider=self.name,
             status="stubbed",
-            link=link,
+            link=None,
             detail=(
                 f"Email to {to or '(missing address)'} from {self.from_address} "
-                f"({subject}) is not implemented in this PR."
+                "is not implemented in this PR."
             ),
         )
 

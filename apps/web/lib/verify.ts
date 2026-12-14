@@ -4,7 +4,7 @@ import { ApiRequestError } from "./api";
 export type DeliveryInfo = {
   provider: string;
   status: string;
-  link: string;
+  link: string | null;
   detail: string | null;
 };
 
@@ -180,7 +180,6 @@ export async function createVerifyRequest(options: {
   vendor?: string;
   accountNumber: string;
   previousAccountLast4?: string;
-  displaySummary?: string;
 }): Promise<VerifyRequest> {
   const base = options.apiUrl.replace(/\/$/, "");
   const fetched = await fetch(`${base}/v1/verify/requests`, {
@@ -200,7 +199,6 @@ export async function createVerifyRequest(options: {
       vendor: options.vendor ?? null,
       account_number: options.accountNumber,
       previous_account_last4: options.previousAccountLast4 ?? null,
-      display_summary: options.displaySummary ?? null,
     }),
   });
   if (!fetched.ok) {

@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import re
+import unicodedata
 from decimal import Decimal, InvalidOperation
 from enum import Enum
 from typing import Any, Mapping
@@ -23,6 +24,19 @@ ACTION_SCHEMA_VERSION = 1
 ACCOUNT_LAST4 = re.compile(r"^\d{4}$")
 CURRENCY = re.compile(r"^[A-Z]{3}$")
 _HASH_HEX = re.compile(r"^[a-f0-9]{64}$")
+
+
+def sanitize_display_text(value: str, *, field: str = "text") -> str:
+    """NFC-normalize and reject control / format (Cf) characters used for spoofing."""
+
+    normalized = unicodedata.normalize("NFC", value.strip())
+    if not normalized:
+        raise ValueError(f"{field} must not be empty")
+    for char in normalized:
+        category = unicodedata.category(char)
+        if category == "Cf" or ord(char) < 32 or ord(char) == 127:
+            raise ValueError(f"{field} contains disallowed characters")
+    return normalized
 
 
 class ActionType(str, Enum):
@@ -63,10 +77,7 @@ class PaymentParameters(BaseModel):
     @field_validator("payee")
     @classmethod
     def _payee(cls, value: str) -> str:
-        cleaned = value.strip()
-        if not cleaned or any(ord(char) < 32 or ord(char) == 127 for char in cleaned):
-            raise ValueError("payee must be 1 to 200 printable characters")
-        return cleaned
+        return sanitize_display_text(value, field="payee")
 
     @field_validator("account_last4")
     @classmethod
@@ -114,10 +125,7 @@ class BankChangeParameters(BaseModel):
     @field_validator("vendor")
     @classmethod
     def _vendor(cls, value: str) -> str:
-        cleaned = value.strip()
-        if not cleaned or any(ord(char) < 32 or ord(char) == 127 for char in cleaned):
-            raise ValueError("vendor must be 1 to 200 printable characters")
-        return cleaned
+        return sanitize_display_text(value, field="vendor")
 
     @field_validator("account_last4")
     @classmethod
@@ -167,10 +175,7 @@ class VerifyAction(BaseModel):
     @field_validator("initiator_id", "request_id", "display_summary")
     @classmethod
     def _text(cls, value: str) -> str:
-        cleaned = value.strip()
-        if not cleaned or any(ord(char) < 32 or ord(char) == 127 for char in cleaned):
-            raise ValueError("field must be printable text")
-        return cleaned
+        return sanitize_display_text(value, field="text")
 
     @model_validator(mode="after")
     def _parameters(self) -> VerifyAction:
@@ -216,8 +221,9 @@ def build_payment_action(
     payee: str,
     account_number: str,
     account_pepper: str,
-    display_summary: str | None = None,
 ) -> VerifyAction:
+    """Build a payment action. ``display_summary`` is always derived from parameters."""
+
     last4 = mask_account(account_number)
     digest = account_hash(account_number, pepper=account_pepper)
     params = PaymentParameters(
@@ -227,8 +233,9 @@ def build_payment_action(
         account_last4=last4,
         account_hash=digest,
     )
-    summary = display_summary or (
-        f"Pay {params.payee} {params.amount} {params.currency} to account ending {params.account_last4}"
+    summary = (
+        f"Pay {params.payee} {params.amount} {params.currency} "
+        f"to account ending {params.account_last4}"
     )
     return parse_action(
         {
@@ -252,8 +259,9 @@ def build_bank_change_action(
     account_number: str,
     account_pepper: str,
     previous_account_last4: str | None = None,
-    display_summary: str | None = None,
 ) -> VerifyAction:
+    """Build a bank-change action. ``display_summary`` is always derived from parameters."""
+
     last4 = mask_account(account_number)
     digest = account_hash(account_number, pepper=account_pepper)
     params = BankChangeParameters(
@@ -262,9 +270,7 @@ def build_bank_change_action(
         account_hash=digest,
         previous_account_last4=previous_account_last4,
     )
-    summary = display_summary or (
-        f"Update {params.vendor} bank account to ending {params.account_last4}"
-    )
+    summary = f"Update {params.vendor} bank account to ending {params.account_last4}"
     return parse_action(
         {
             "version": ACTION_SCHEMA_VERSION,

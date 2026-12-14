@@ -213,7 +213,7 @@ def load_settings(
         rate_limit_api_keys=_nonnegative_int(env, "RATE_LIMIT_API_KEYS", 10),
         rate_limit_verify=_nonnegative_int(env, "RATE_LIMIT_VERIFY", 60),
         rate_limit_verify_public=_nonnegative_int(env, "RATE_LIMIT_VERIFY_PUBLIC", 30),
-        verify_delivery_provider=_verify_delivery_provider(env),
+        verify_delivery_provider=_verify_delivery_provider(env, auth_mode=auth_mode),
         verify_twilio_account_sid=env.get("VERIFY_TWILIO_ACCOUNT_SID", "").strip(),
         verify_twilio_auth_token=env.get("VERIFY_TWILIO_AUTH_TOKEN", "").strip(),
         verify_twilio_from_number=env.get("VERIFY_TWILIO_FROM_NUMBER", "").strip(),
@@ -229,10 +229,23 @@ def load_settings(
     )
 
 
-def _verify_delivery_provider(env: Mapping[str, str]) -> str:
-    value = env.get("VERIFY_DELIVERY_PROVIDER", "console").strip().lower() or "console"
+def _verify_delivery_provider(env: Mapping[str, str], *, auth_mode: str) -> str:
+    """Resolve delivery provider.
+
+    ``console`` returns copyable links and is only valid with ``AUTH_MODE=dev``.
+    Clerk / production boots default to the email stub so unset env does not
+    silently hand approver links to requesters.
+    """
+
+    default = "console" if auth_mode == "dev" else "email"
+    value = env.get("VERIFY_DELIVERY_PROVIDER", default).strip().lower() or default
     if value not in {"console", "twilio", "email"}:
         raise RuntimeError("VERIFY_DELIVERY_PROVIDER must be 'console', 'twilio', or 'email'")
+    if value == "console" and auth_mode != "dev":
+        raise RuntimeError(
+            "VERIFY_DELIVERY_PROVIDER=console is only allowed when AUTH_MODE=dev. "
+            "Set twilio or email (stubs) for clerk mode until a production provider ships."
+        )
     return value
 
 

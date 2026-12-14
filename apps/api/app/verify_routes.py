@@ -39,6 +39,9 @@ from secureai_shared.verify_action import (
     VerifyActionError,
     build_bank_change_action,
     build_payment_action,
+    canonical_action_payload,
+    parse_action,
+    payload_sha256,
 )
 from secureai_shared.verify_store import (
     ContactStatus,
@@ -63,7 +66,7 @@ _PHONE = re.compile(r"^\+?[0-9][0-9\s.-]{6,30}$")
 class DeliveryView(BaseModel):
     provider: str
     status: str
-    link: str
+    link: str | None = None
     detail: str | None = None
 
 
@@ -96,7 +99,6 @@ class RequestCreate(BaseModel):
     vendor: str | None = Field(default=None, max_length=200)
     account_number: str = Field(min_length=4, max_length=64)
     previous_account_last4: str | None = Field(default=None, min_length=4, max_length=4)
-    display_summary: str | None = Field(default=None, max_length=400)
 
 
 class ActionView(BaseModel):
@@ -238,13 +240,47 @@ def _rp(request: Request):
         raise HTTPException(status_code=503, detail=exc.detail) from exc
 
 
-def _delivery_view(result: object) -> DeliveryView:
+def _require_dev_console_delivery(request: Request) -> None:
+    """Verify create is local-only until a real delivery provider ships."""
+
+    settings = request.app.state.settings
+    if settings.auth_mode == "dev" and settings.verify_delivery_provider == "console":
+        return
+    raise HTTPException(
+        status_code=503,
+        detail=(
+            "Verify create requires AUTH_MODE=dev and VERIFY_DELIVERY_PROVIDER=console "
+            "until a production delivery provider is configured"
+        ),
+    )
+
+
+def _delivery_view(request: Request, result: object) -> DeliveryView:
+    settings = request.app.state.settings
+    allow_link = settings.auth_mode == "dev" and settings.verify_delivery_provider == "console"
+    raw_link = getattr(result, "link", None)
     return DeliveryView(
         provider=getattr(result, "provider"),
         status=getattr(result, "status"),
-        link=getattr(result, "link"),
+        link=raw_link if allow_link else None,
         detail=getattr(result, "detail"),
     )
+
+
+def _assert_payload_integrity(row: object, *, require_challenge: bool = False) -> str:
+    """Recompute digests so a tampered amount/account cannot ride an old challenge."""
+
+    action = row.action  # type: ignore[attr-defined]
+    recomputed = payload_sha256(canonical_action_payload(action))
+    from_canonical = payload_sha256(row.canonical_payload)  # type: ignore[attr-defined]
+    stored = row.payload_sha256  # type: ignore[attr-defined]
+    if recomputed != stored or from_canonical != stored:
+        raise HTTPException(status_code=409, detail="Request payload integrity check failed")
+    if require_challenge:
+        challenge_digest = row.challenge_payload_sha256  # type: ignore[attr-defined]
+        if challenge_digest != stored:
+            raise HTTPException(status_code=409, detail="Challenge is not bound to this request payload")
+    return stored
 
 
 def _contact_view(contact: object, delivery: DeliveryView | None = None) -> ContactView:
@@ -325,7 +361,9 @@ def _require_evidence_plan(request: Request, user: AuthContext, org_id: str) -> 
 
 
 def _evidence_payload(*, request_row: object, decided_at: datetime) -> str:
-    action = request_row.action  # type: ignore[attr-defined]
+    # Evidence is built from the frozen canonical payload, not re-parsed columns.
+    action = parse_action(json.loads(request_row.canonical_payload))  # type: ignore[attr-defined]
+    digest = payload_sha256(request_row.canonical_payload)  # type: ignore[attr-defined]
     body = {
         "type": "secureai.verify.evidence",
         "version": 1,
@@ -342,7 +380,7 @@ def _evidence_payload(*, request_row: object, decided_at: datetime) -> str:
             "parameters": action.parameters,
             "display_summary": action.display_summary,
         },
-        "action_payload_sha256": request_row.payload_sha256,  # type: ignore[attr-defined]
+        "action_payload_sha256": digest,
         "approved_at": iso_utc(decided_at),
     }
     return canonical_json(body)
@@ -363,6 +401,7 @@ def create_contact(
     user: Annotated[AuthContext, Depends(require_user)],
 ) -> ContactView:
     _limit_authed(request, user)
+    _require_dev_console_delivery(request)
     org_id, role = _require_workspace(request, user)
     if role not in _MANAGERS:
         raise HTTPException(status_code=403, detail="Only owners and admins can enroll contacts")
@@ -381,9 +420,10 @@ def create_contact(
         link=link,
         purpose="enroll",
         subject=f"Enroll your SecureAI Verify passkey ({contact.display_name})",
+        correlation_id=contact.id,
     )
     logger.info("verify contact created id=%s org_id=%s", contact.id, org_id)
-    return _contact_view(contact, _delivery_view(delivery))
+    return _contact_view(contact, _delivery_view(request, delivery))
 
 
 @router.get("/v1/verify/contacts", response_model=list[ContactView])
@@ -509,6 +549,7 @@ def create_request(
     user: Annotated[AuthContext, Depends(require_user)],
 ) -> RequestView:
     _limit_authed(request, user)
+    _require_dev_console_delivery(request)
     org_id, _role = _require_workspace(request, user)
     request_id = new_request_id()
     origin = ActionOrigin(body.origin)
@@ -531,7 +572,6 @@ def create_request(
                 payee=body.payee,
                 account_number=body.account_number,
                 account_pepper=pepper,
-                display_summary=body.display_summary,
             )
         else:
             if not body.vendor:
@@ -544,7 +584,6 @@ def create_request(
                 account_number=body.account_number,
                 account_pepper=pepper,
                 previous_account_last4=body.previous_account_last4,
-                display_summary=body.display_summary,
             )
     except VerifyActionError as exc:
         raise HTTPException(status_code=400, detail=exc.detail) from exc
@@ -572,9 +611,10 @@ def create_request(
         link=link,
         purpose="approve",
         subject=row.action.display_summary,
+        correlation_id=row.id,
     )
     logger.info("verify request created id=%s org_id=%s type=%s", row.id, org_id, row.action.action_type.value)
-    return _request_view(row, _delivery_view(delivery))
+    return _request_view(row, _delivery_view(request, delivery))
 
 
 @router.get("/v1/verify/requests", response_model=list[RequestView])
@@ -706,19 +746,20 @@ def public_approve_options(token: str, request: Request) -> dict[str, Any]:
     row = _maybe_expire(store, row)
     if row.status is not RequestStatus.pending:
         raise HTTPException(status_code=409, detail=f"Request is {row.status.value}")
+    digest = _assert_payload_integrity(row)
     contact = store.get_contact(row.contact_id)
     if contact is None or contact.status is not ContactStatus.enrolled or not contact.credential_id:
         raise HTTPException(status_code=409, detail="Contact passkey is not enrolled")
     options, challenge_b64 = authentication_options(
         rp=_rp(request),
         credential_id_b64=contact.credential_id,
-        payload_sha256=row.payload_sha256,
+        payload_sha256=digest,
     )
     try:
         store.set_challenge(
             row.id,
             challenge_b64=challenge_b64,
-            payload_sha256=row.payload_sha256,
+            payload_sha256=digest,
         )
     except VerifyConflict as exc:
         raise HTTPException(status_code=409, detail=exc.detail) from exc
@@ -740,9 +781,11 @@ def public_approve(token: str, body: CredentialBody, request: Request) -> Public
     if row.challenge_expires_at <= utcnow():
         store.clear_challenge(row.id)
         raise HTTPException(status_code=400, detail="Passkey challenge expired. Request new options.")
-    if row.challenge_payload_sha256 != row.payload_sha256:
+    try:
+        _assert_payload_integrity(row, require_challenge=True)
+    except HTTPException:
         store.clear_challenge(row.id)
-        raise HTTPException(status_code=409, detail="Challenge is not bound to this request payload")
+        raise
 
     contact = store.get_contact(row.contact_id)
     if (

@@ -1,5 +1,7 @@
 """Canonical Verify action objects."""
 
+import pytest
+
 from secureai_shared.verify_action import (
     ActionOrigin,
     account_hash,
@@ -7,6 +9,7 @@ from secureai_shared.verify_action import (
     canonical_action_payload,
     parse_action,
     payload_sha256,
+    sanitize_display_text,
 )
 
 PEPPER = "test-pepper"
@@ -63,3 +66,26 @@ def test_account_hash_is_hmac_not_raw_sha256() -> None:
     assert digest != hashlib.sha256(b"12345678901234").hexdigest()
     assert digest == account_hash("12345678901234", pepper=PEPPER)
     assert digest != account_hash("12345678901234", pepper="other")
+
+
+def test_display_summary_is_server_built_from_parameters() -> None:
+    action = build_payment_action(
+        request_id="vrf_cccccccccccc",
+        initiator_id="user_dev",
+        origin=ActionOrigin.agent,
+        amount="25000",
+        currency="USD",
+        payee="BuildCo",
+        account_number="1212121212121212",
+        account_pepper=PEPPER,
+    )
+    assert action.display_summary == "Pay BuildCo 25000 USD to account ending 1212"
+    assert "25 USD" not in action.display_summary
+
+
+def test_sanitize_rejects_bidi_and_zero_width() -> None:
+    with pytest.raises(ValueError, match="disallowed"):
+        sanitize_display_text("Pay\u202eBuildCo", field="payee")
+    with pytest.raises(ValueError, match="disallowed"):
+        sanitize_display_text("ACME\u200bCorp", field="payee")
+    assert sanitize_display_text("  ACME Corp  ", field="payee") == "ACME Corp"

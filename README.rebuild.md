@@ -408,7 +408,7 @@ There is no Guardian admin page. Call the route with a Clerk session token.
 
 ## SecureAI Verify
 
-Workspace contacts enroll a platform passkey. A requester starts a verification for a `payment` or `bank_change` action. The contact opens a single-use link and approves with WebAuthn (or denies / reports fraud). The API stores a versioned action object (`origin` is `human` or `agent`) and issues Ed25519 evidence over that canonical payload when attestation is configured. Delivery defaults to `VERIFY_DELIVERY_PROVIDER=console` (copyable link in the API response). Twilio and email providers are stubs. Details and local steps: [docs/verify.md](docs/verify.md). Migration `20261214_0011`.
+Workspace contacts enroll a platform passkey. A requester starts a verification for a `payment` or `bank_change` action. The contact opens a single-use link and approves with WebAuthn (or denies / reports fraud). The API stores a versioned action object (`origin` is `human` or `agent`) and issues Ed25519 evidence over that canonical payload when attestation is configured. `VERIFY_DELIVERY_PROVIDER=console` is `AUTH_MODE=dev` only (copyable link in the API response; never logged). Clerk mode defaults to the email stub and create endpoints return 503 until a production provider ships. Details and local steps: [docs/verify.md](docs/verify.md). Migration `20261214_0011`.
 
 ## Still later
 

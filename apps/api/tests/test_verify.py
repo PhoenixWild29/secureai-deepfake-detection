@@ -16,10 +16,13 @@ from secureai_shared.billing import MemoryBillingStore
 from secureai_shared.queue import MemoryJobQueue
 from secureai_shared.storage import FileSystemStorage
 from secureai_shared.store import MemoryJobStore
+from dataclasses import replace
+
 from secureai_shared.verify_action import (
     ActionOrigin,
     build_payment_action,
     canonical_action_payload,
+    parse_action,
     payload_sha256,
 )
 from secureai_shared.verify_delivery import ConsoleDeliveryProvider
@@ -359,6 +362,57 @@ def test_public_enroll_options_rate_path(tmp_path: Path) -> None:
         assert done.status_code == 200
         assert done.json()["status"] == "enrolled"
         assert verify.get_contact(created.json()["id"]).status.value == "enrolled"
+
+
+def test_tampered_amount_fails_approve(tmp_path: Path) -> None:
+    client, _billing, verify = _stack(tmp_path)
+    with client:
+        org_id = _workspace(client)
+        contact_id, _ = _enroll_contact(client, org_id, verify)
+        created = client.post(
+            "/v1/verify/requests",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={
+                "contact_id": contact_id,
+                "action_type": "payment",
+                "amount": "100",
+                "currency": "USD",
+                "payee": "ACME",
+                "account_number": "4444555566667777",
+            },
+        )
+        assert created.status_code == 201
+        token = created.json()["delivery"]["link"].rsplit("/", 1)[-1]
+        request_id = created.json()["id"]
+        with patch("app.verify_routes.authentication_options", return_value=({"challenge": "z"}, "chal_tamper")):
+            options = client.post(f"/v1/verify/approve/{token}/options")
+            assert options.status_code == 200
+
+        row = verify.get_request(request_id)
+        assert row is not None
+        # Tamper the live action columns while leaving the frozen digest/challenge alone.
+        tampered_action = parse_action(
+            {
+                **row.action.model_dump(),
+                "action_type": row.action.action_type.value,
+                "origin": row.action.origin.value,
+                "parameters": {**row.action.parameters, "amount": "99999"},
+                "display_summary": "Pay ACME 100 USD to account ending 7777",
+            }
+        )
+        verify._requests[request_id] = (  # noqa: SLF001
+            replace(row, action=tampered_action),
+            verify._requests[request_id][1],  # noqa: SLF001
+        )
+
+        with patch("app.verify_routes.verify_authentication", return_value=2):
+            approved = client.post(
+                f"/v1/verify/approve/{token}",
+                json={"credential": {"id": "cred_test_001", "type": "public-key", "response": {}}},
+            )
+        assert approved.status_code == 409
+        assert "integrity" in approved.json()["detail"].lower()
+        assert verify.get_request(request_id).status is RequestStatus.pending
 
 
 def test_revoke_blocks_approve_after_options(tmp_path: Path) -> None:
