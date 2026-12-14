@@ -156,36 +156,50 @@ def test_clerk_success_uses_verified_only() -> None:
 
 
 def test_dkim_relaxed_alignment_via_psl() -> None:
-    assert organizational_domain("mail.acme.com") == "acme.com"
-    assert organizational_domain("acme.com") == "acme.com"
+    assert organizational_domain("mail.example.com") == "example.com"
+    assert organizational_domain("example.com") == "example.com"
     assert organizational_domain("mail.acme.example") == "acme.example"
     assert organizational_domain("acme.example") == "acme.example"
+    assert organizational_domain("foo.co.uk") == "foo.co.uk"
+    assert organizational_domain("mail.foo.co.uk") == "foo.co.uk"
     assert organizational_domain("co.uk") == ""
     assert organizational_domain("com") == ""
+    assert organizational_domain("pages.dev") == ""
 
+    # example.com vs mail.example.com still align (same org domain).
     assert dkim_aligned_with_from(
-        from_address="ap@acme.com",
+        from_address="ap@example.com",
         dkim_result="pass",
-        dkim_domain="acme.com",
-    )
-    # Subdomain signer → same org domain.
-    assert dkim_aligned_with_from(
-        from_address="ap@acme.com",
-        dkim_result="pass",
-        dkim_domain="mail.acme.com",
+        dkim_domain="example.com",
     )
     assert dkim_aligned_with_from(
-        from_address="ap@mail.acme.com",
+        from_address="ap@example.com",
         dkim_result="pass",
-        dkim_domain="acme.com",
+        dkim_domain="mail.example.com",
     )
     assert dkim_aligned_with_from(
-        from_address="ap@acme.example",
+        from_address="ap@mail.example.com",
         dkim_result="pass",
-        dkim_domain="mail.acme.example",
+        dkim_domain="example.com",
+    )
+    # co.uk-style multi-label public suffix.
+    assert dkim_aligned_with_from(
+        from_address="ap@foo.co.uk",
+        dkim_result="pass",
+        dkim_domain="mail.foo.co.uk",
+    )
+    assert dkim_aligned_with_from(
+        from_address="ap@mail.foo.co.uk",
+        dkim_result="pass",
+        dkim_domain="foo.co.uk",
     )
     assert not dkim_aligned_with_from(
-        from_address="ap@acme.com",
+        from_address="ap@foo.co.uk",
+        dkim_result="pass",
+        dkim_domain="bar.co.uk",
+    )
+    assert not dkim_aligned_with_from(
+        from_address="ap@example.com",
         dkim_result="pass",
         dkim_domain="evil.com",
     )
@@ -195,13 +209,13 @@ def test_dkim_relaxed_alignment_via_psl() -> None:
         dkim_domain="evil.example",
     )
     assert not dkim_aligned_with_from(
-        from_address="ap@acme.com",
+        from_address="ap@example.com",
         dkim_result="pass",
         dkim_domain=None,
     )
     # Bare public suffix never aligns.
     assert not dkim_aligned_with_from(
-        from_address="ap@acme.com",
+        from_address="ap@example.com",
         dkim_result="pass",
         dkim_domain="com",
     )
@@ -211,10 +225,41 @@ def test_dkim_relaxed_alignment_via_psl() -> None:
         dkim_domain="co.uk",
     )
     assert dkim_aligned_with_from(
-        from_address="ap@acme.com",
+        from_address="ap@example.com",
         dkim_result="fail",
         dkim_domain="evil.com",
         dmarc_result="pass",
+    )
+
+
+def test_shared_platform_suffixes_do_not_align() -> None:
+    """Private-section platform suffixes must isolate tenants.
+
+    ``pages.dev`` / ``vercel.app`` are in the current PSL private section but
+    were absent from the 2019 ``publicsuffix2`` snapshot, which treated both
+    customers as sharing one org domain under ``.dev`` / ``.app``.
+    """
+
+    assert organizational_domain("cust-a.pages.dev") == "cust-a.pages.dev"
+    assert organizational_domain("cust-b.pages.dev") == "cust-b.pages.dev"
+    assert organizational_domain("cust-a.pages.dev") != organizational_domain(
+        "cust-b.pages.dev"
+    )
+    assert not dkim_aligned_with_from(
+        from_address="ap@cust-a.pages.dev",
+        dkim_result="pass",
+        dkim_domain="cust-b.pages.dev",
+    )
+    assert not dkim_aligned_with_from(
+        from_address="ap@tenant-a.vercel.app",
+        dkim_result="pass",
+        dkim_domain="tenant-b.vercel.app",
+    )
+    # Same tenant subdomain still aligns.
+    assert dkim_aligned_with_from(
+        from_address="ap@cust-a.pages.dev",
+        dkim_result="pass",
+        dkim_domain="mail.cust-a.pages.dev",
     )
 
 
@@ -243,13 +288,18 @@ def test_clerk_oserror_fail_closed() -> None:
 def test_organizational_domain_fail_closed_without_psl() -> None:
     import builtins
 
+    import secureai_shared.verify_identity as identity
+
     real_import = builtins.__import__
 
     def _block_psl(name: str, *args: object, **kwargs: object):
-        if name == "publicsuffix2" or name.startswith("publicsuffix2."):
+        if name == "publicsuffixlist" or name.startswith("publicsuffixlist."):
             raise ImportError("blocked for test")
         return real_import(name, *args, **kwargs)
 
+    # Drop the cached bundled list so the import path is exercised again.
+    identity._bundled_psl = None
     with patch("builtins.__import__", side_effect=_block_psl):
         assert organizational_domain("foo.co.uk") == ""
-        assert organizational_domain("acme.com") == ""
+        assert organizational_domain("example.com") == ""
+    identity._bundled_psl = None
