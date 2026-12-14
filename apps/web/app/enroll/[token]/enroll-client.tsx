@@ -64,7 +64,7 @@ export function EnrollClient({ apiUrl, token }: { apiUrl: string; token: string 
       {done ? (
         <p className="notice">You are enrolled. You can close this page.</p>
       ) : null}
-      {!error && !done ? (
+      {!done ? (
         <button className="verify-primary" type="button" disabled={pending || !info} onClick={() => void onEnroll()}>
           {pending ? "Waiting for passkey…" : "Create passkey"}
         </button>

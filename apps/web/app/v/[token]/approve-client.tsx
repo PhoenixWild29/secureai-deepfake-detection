@@ -101,7 +101,7 @@ export function ApproveClient({ apiUrl, token }: { apiUrl: string; token: string
       {finished ? (
         <p className="notice">This request is {status ?? info?.status}.</p>
       ) : null}
-      {!error && !finished ? (
+      {!finished ? (
         <div className="verify-actions">
           <button className="verify-primary" type="button" disabled={pending || !info} onClick={() => void onApprove()}>
             {pending ? "Waiting for passkey…" : "Approve with passkey"}
