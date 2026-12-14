@@ -50,7 +50,9 @@ def client_ip_from_headers(
     """Return the rate-limit key host.
 
     Trust ``X-Forwarded-For`` only when the TCP peer is a configured proxy.
-    Uses the leftmost (original client) address when present and parseable.
+    Walk the chain from right to left, skipping trusted proxy hops, and use the
+    first untrusted address. The leftmost entry alone is attacker-controlled
+    when a client forges the header before the proxy appends.
     """
 
     cleaned_peer = (peer or "").strip() or "unknown"
@@ -58,11 +60,23 @@ def client_ip_from_headers(
         return cleaned_peer
     if not forwarded_for or not forwarded_for.strip():
         return cleaned_peer
-    first = forwarded_for.split(",")[0].strip()
-    if not first:
+    hops = [part.strip() for part in forwarded_for.split(",") if part.strip()]
+    if not hops:
         return cleaned_peer
-    try:
-        ipaddress.ip_address(first)
-    except ValueError:
-        return cleaned_peer
-    return first
+    for hop in reversed(hops):
+        try:
+            address = ipaddress.ip_address(hop)
+        except ValueError:
+            continue
+        if any(address in network for network in trusted_proxies):
+            continue
+        return hop
+    # Entire chain was trusted (or unparseable); fall back to the leftmost
+    # parseable hop, else the peer.
+    for hop in hops:
+        try:
+            ipaddress.ip_address(hop)
+        except ValueError:
+            continue
+        return hop
+    return cleaned_peer

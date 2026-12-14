@@ -503,7 +503,13 @@ def _evidence_payload(
 
 
 def _maybe_trigger_callback(request: Request, row: object) -> object:
-    """Trigger voice callback when the passkey window elapses and the request is still pending."""
+    """Trigger stub/production callback when the passkey window elapses.
+
+    Console (dev) delivery is never started from a status GET: that path would
+    mint a one-time code, store only its hash, and leave no way to complete the
+    fallback. Use ``POST …/callback/trigger`` for console, which returns the
+    code once in AUTH_MODE=dev.
+    """
 
     if row.status is not RequestStatus.pending:  # type: ignore[attr-defined]
         return row
@@ -511,6 +517,8 @@ def _maybe_trigger_callback(request: Request, row: object) -> object:
     if callback_status is not CallbackStatus.none:
         return row
     settings = request.app.state.settings
+    if settings.verify_callback_provider == "console":
+        return row
     window = timedelta(seconds=settings.verify_callback_fallback_seconds)
     if row.created_at + window > utcnow():  # type: ignore[attr-defined]
         return row

@@ -64,8 +64,18 @@ def has_mixed_script_confusables(value: str) -> bool:
     return len(alphabetic) > 1
 
 
-def sanitize_display_text(value: str, *, field: str = "text") -> str:
-    """NFC-normalize and reject control / format / mixed-script confusables."""
+def sanitize_display_text(
+    value: str,
+    *,
+    field: str = "text",
+    check_confusables: bool = False,
+) -> str:
+    """NFC-normalize and reject control / format characters.
+
+    Mixed-script confusable checks are opt-in for user-supplied names (payee,
+    vendor). Do not enable them on server-built ``display_summary`` strings,
+    which intentionally mix English templates with those names.
+    """
 
     normalized = unicodedata.normalize("NFC", value.strip())
     if not normalized:
@@ -74,7 +84,7 @@ def sanitize_display_text(value: str, *, field: str = "text") -> str:
         category = unicodedata.category(char)
         if category == "Cf" or ord(char) < 32 or ord(char) == 127:
             raise ValueError(f"{field} contains disallowed characters")
-    if has_mixed_script_confusables(normalized):
+    if check_confusables and has_mixed_script_confusables(normalized):
         raise ValueError(f"{field} mixes scripts in a way that can spoof lookalike letters")
     return normalized
 
@@ -117,7 +127,7 @@ class PaymentParameters(BaseModel):
     @field_validator("payee")
     @classmethod
     def _payee(cls, value: str) -> str:
-        return sanitize_display_text(value, field="payee")
+        return sanitize_display_text(value, field="payee", check_confusables=True)
 
     @field_validator("account_last4")
     @classmethod
@@ -165,7 +175,7 @@ class BankChangeParameters(BaseModel):
     @field_validator("vendor")
     @classmethod
     def _vendor(cls, value: str) -> str:
-        return sanitize_display_text(value, field="vendor")
+        return sanitize_display_text(value, field="vendor", check_confusables=True)
 
     @field_validator("account_last4")
     @classmethod
