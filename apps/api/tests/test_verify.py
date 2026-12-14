@@ -25,8 +25,15 @@ from secureai_shared.verify_action import (
     parse_action,
     payload_sha256,
 )
+from secureai_shared.verify_callback import ConsoleCallbackProvider, StubCallbackProvider
 from secureai_shared.verify_delivery import ConsoleDeliveryProvider
-from secureai_shared.verify_store import MemoryVerifyStore, RequestStatus
+from secureai_shared.verify_store import (
+    CallbackStatus,
+    MAX_CALLBACK_CODE_GUESSES,
+    MAX_CALLBACK_TRIGGERS,
+    MemoryVerifyStore,
+    RequestStatus,
+)
 
 AUTH = {"Authorization": "Bearer dev"}
 
@@ -90,7 +97,12 @@ def _enroll_contact(client: TestClient, org_id: str, verify: MemoryVerifyStore) 
     created = client.post(
         "/v1/verify/contacts",
         headers={**AUTH, "X-Org-Id": org_id},
-        json={"display_name": "Vendor CFO", "email": "cfo@example.com"},
+        json={
+            "display_name": "Vendor CFO",
+            "email": "cfo@example.com",
+            "phone": "+15551234567",
+            "contact_source": "vendor_master",
+        },
     )
     assert created.status_code == 201
     contact_id = created.json()["id"]
@@ -453,3 +465,565 @@ def test_revoke_blocks_approve_after_options(tmp_path: Path) -> None:
                 json={"credential": {"id": "cred_test_001", "type": "public-key", "response": {}}},
             )
         assert approved.status_code in {404, 409}
+
+
+def test_clerk_mode_create_returns_503(tmp_path: Path) -> None:
+    pem = _attestation_pem()
+    settings = make_settings(
+        tmp_path,
+        auth_mode="clerk",
+        clerk_issuer="https://example.clerk.accounts.dev",
+        public_app_url="http://localhost:3000",
+        attestation_private_key=pem,
+        attestation_key_id="v1",
+        quota_mode="unlimited",
+        verify_delivery_provider="email",
+        verify_account_hmac_secret="test-verify-hmac",
+        verify_callback_provider="stub",
+    )
+    store = MemoryJobStore()
+    billing = MemoryBillingStore()
+    verify = MemoryVerifyStore()
+    app = create_app(
+        settings=settings,
+        store=store,
+        queue=MemoryJobQueue(),
+        storage=FileSystemStorage(tmp_path),
+        billing=billing,
+        verify=verify,
+        verify_delivery=ConsoleDeliveryProvider(),
+        verify_challenges=MemoryChallengeCache(),
+    )
+    app.state.attestation_key = load_attestation_key(pem, "v1")
+
+    def fake_user():
+        from secureai_shared.models import AuthContext
+
+        return AuthContext(subject="user_clerk", mode="clerk")
+
+    from app.auth import require_user
+
+    app.dependency_overrides[require_user] = fake_user
+    client = TestClient(app)
+    with client:
+        org = client.post("/v1/orgs", json={"name": "Clerk Org"})
+        assert org.status_code == 201
+        org_id = org.json()["id"]
+        contact = client.post(
+            "/v1/verify/contacts",
+            headers={"X-Org-Id": org_id},
+            json={"display_name": "CFO", "email": "cfo@example.com"},
+        )
+        assert contact.status_code == 503
+        assert "console" in contact.json()["detail"].lower()
+
+
+def test_approve_evidence_includes_challenge_nonce_and_receipt_verifies(tmp_path: Path) -> None:
+    client, _billing, verify = _stack(tmp_path)
+    with client:
+        org_id = _workspace(client)
+        contact_id, _ = _enroll_contact(client, org_id, verify)
+        created = client.post(
+            "/v1/verify/requests",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={
+                "contact_id": contact_id,
+                "action_type": "payment",
+                "amount": "88",
+                "currency": "USD",
+                "payee": "VendorCo",
+                "account_number": "9999000011112222",
+                "contact_source": "manual_entry",
+            },
+        )
+        # contact_source is on contact create, not request — ignore if rejected
+        if created.status_code == 422:
+            created = client.post(
+                "/v1/verify/requests",
+                headers={**AUTH, "X-Org-Id": org_id},
+                json={
+                    "contact_id": contact_id,
+                    "action_type": "payment",
+                    "amount": "88",
+                    "currency": "USD",
+                    "payee": "VendorCo",
+                    "account_number": "9999000011112222",
+                },
+            )
+        assert created.status_code == 201
+        token = created.json()["delivery"]["link"].rsplit("/", 1)[-1]
+        request_id = created.json()["id"]
+        with patch(
+            "app.verify_routes.authentication_options",
+            return_value=({"challenge": "abc"}, "challenge_nonce_xyz"),
+        ):
+            assert client.post(f"/v1/verify/approve/{token}/options").status_code == 200
+        with patch("app.verify_routes.verify_authentication", return_value=4):
+            approved = client.post(
+                f"/v1/verify/approve/{token}",
+                json={
+                    "credential": {
+                        "id": "cred_test_001",
+                        "type": "public-key",
+                        "response": {
+                            "authenticatorData": "AQIDBA",
+                            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0In0",
+                        },
+                    }
+                },
+            )
+        assert approved.status_code == 200
+        evidence = client.get(
+            f"/v1/verify/requests/{request_id}/evidence",
+            headers={**AUTH, "X-Org-Id": org_id},
+        )
+        assert evidence.status_code == 200
+        body = evidence.json()
+        assert '"challenge_b64":"challenge_nonce_xyz"' in body["payload"]
+        assert '"credential_id"' in body["payload"]
+        assert '"authenticator_data_sha256"' in body["payload"]
+        assert '"client_data_json_sha256"' in body["payload"]
+        assert '"procedure"' in body["payload"]
+        assert '"contact_source"' in body["payload"]
+        assert "insurer" not in body["payload"].lower()
+
+        checked = client.post(
+            "/v1/verify/receipts/verify",
+            json={
+                "payload": body["payload"],
+                "signature": body["signature"],
+                "key_id": body["key_id"],
+            },
+        )
+        assert checked.status_code == 200
+        assert checked.json()["valid"] is True
+        assert checked.json()["algorithm"] == "Ed25519"
+
+        bad = client.post(
+            "/v1/verify/receipts/verify",
+            json={
+                "payload": body["payload"],
+                "signature": body["signature"],
+                "key_id": "wrong",
+            },
+        )
+        assert bad.status_code == 200
+        assert bad.json()["valid"] is False
+
+
+def test_callback_fallback_after_window(tmp_path: Path) -> None:
+    from secureai_shared.verify_callback import ConsoleCallbackProvider
+
+    pem = _attestation_pem()
+    settings = make_settings(
+        tmp_path,
+        auth_mode="dev",
+        public_app_url="http://localhost:3000",
+        attestation_private_key=pem,
+        attestation_key_id="v1",
+        quota_mode="unlimited",
+        verify_delivery_provider="console",
+        verify_account_hmac_secret="test-verify-hmac",
+        verify_callback_provider="console",
+        verify_callback_fallback_seconds=1,
+    )
+    verify = MemoryVerifyStore()
+    app = create_app(
+        settings=settings,
+        store=MemoryJobStore(),
+        queue=MemoryJobQueue(),
+        storage=FileSystemStorage(tmp_path),
+        billing=MemoryBillingStore(),
+        verify=verify,
+        verify_delivery=ConsoleDeliveryProvider(),
+        verify_callback=ConsoleCallbackProvider(),
+        verify_challenges=MemoryChallengeCache(),
+    )
+    app.state.attestation_key = load_attestation_key(pem, "v1")
+    client = TestClient(app)
+    with client:
+        org_id = _workspace(client)
+        contact_id, _ = _enroll_contact(client, org_id, verify)
+        created = client.post(
+            "/v1/verify/requests",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={
+                "contact_id": contact_id,
+                "action_type": "payment",
+                "amount": "250",
+                "currency": "USD",
+                "payee": "ACME",
+                "account_number": "3333444455556666",
+            },
+        )
+        assert created.status_code == 201
+        token = created.json()["delivery"]["link"].rsplit("/", 1)[-1]
+        request_id = created.json()["id"]
+        row = verify.get_request(request_id)
+        assert row is not None
+        verify._requests[request_id] = (  # noqa: SLF001
+            replace(row, created_at=datetime.now(timezone.utc) - timedelta(minutes=20)),
+            verify._requests[request_id][1],  # noqa: SLF001
+        )
+        early = client.post(f"/v1/verify/approve/{token}/callback/trigger")
+        # Window already elapsed because we backdated created_at
+        assert early.status_code == 200
+        code = early.json()["code"]
+        assert code
+        assert early.json()["callback_status"] == "triggered"
+        completed = client.post(
+            f"/v1/verify/approve/{token}/callback",
+            json={"code": code},
+        )
+        assert completed.status_code == 200
+        assert completed.json()["status"] == "approved"
+        evidence = client.get(
+            f"/v1/verify/requests/{request_id}/evidence",
+            headers={**AUTH, "X-Org-Id": org_id},
+        )
+        assert evidence.status_code == 200
+        assert '"channel":"callback"' in evidence.json()["payload"]
+        assert '"callback_fallback"' in evidence.json()["payload"]
+
+
+def test_approve_get_does_not_trigger_callback(tmp_path: Path) -> None:
+    pem = _attestation_pem()
+    settings = make_settings(
+        tmp_path,
+        auth_mode="dev",
+        public_app_url="http://localhost:3000",
+        attestation_private_key=pem,
+        attestation_key_id="v1",
+        quota_mode="unlimited",
+        verify_delivery_provider="console",
+        verify_account_hmac_secret="test-verify-hmac",
+        verify_callback_provider="stub",
+        verify_callback_fallback_seconds=1,
+    )
+    verify = MemoryVerifyStore()
+    app = create_app(
+        settings=settings,
+        store=MemoryJobStore(),
+        queue=MemoryJobQueue(),
+        storage=FileSystemStorage(tmp_path),
+        billing=MemoryBillingStore(),
+        verify=verify,
+        verify_delivery=ConsoleDeliveryProvider(),
+        verify_callback=StubCallbackProvider(),
+        verify_challenges=MemoryChallengeCache(),
+    )
+    app.state.attestation_key = load_attestation_key(pem, "v1")
+    client = TestClient(app)
+    with client:
+        org_id = _workspace(client)
+        contact_id, _ = _enroll_contact(client, org_id, verify)
+        created = client.post(
+            "/v1/verify/requests",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={
+                "contact_id": contact_id,
+                "action_type": "payment",
+                "amount": "10",
+                "currency": "USD",
+                "payee": "ACME",
+                "account_number": "1111222233334444",
+            },
+        )
+        assert created.status_code == 201
+        token = created.json()["delivery"]["link"].rsplit("/", 1)[-1]
+        request_id = created.json()["id"]
+        row = verify.get_request(request_id)
+        assert row is not None
+        verify._requests[request_id] = (  # noqa: SLF001
+            replace(row, created_at=datetime.now(timezone.utc) - timedelta(minutes=20)),
+            verify._requests[request_id][1],  # noqa: SLF001
+        )
+        status = client.get(f"/v1/verify/approve/{token}")
+        assert status.status_code == 200
+        refreshed = verify.get_request(request_id)
+        assert refreshed is not None
+        assert refreshed.callback_status is CallbackStatus.none
+        assert refreshed.callback_code_hash is None
+
+
+def test_stub_callback_marks_skipped_without_code(tmp_path: Path) -> None:
+    pem = _attestation_pem()
+    settings = make_settings(
+        tmp_path,
+        auth_mode="dev",
+        public_app_url="http://localhost:3000",
+        attestation_private_key=pem,
+        attestation_key_id="v1",
+        quota_mode="unlimited",
+        verify_delivery_provider="console",
+        verify_account_hmac_secret="test-verify-hmac",
+        verify_callback_provider="stub",
+        verify_callback_fallback_seconds=1,
+    )
+    verify = MemoryVerifyStore()
+    app = create_app(
+        settings=settings,
+        store=MemoryJobStore(),
+        queue=MemoryJobQueue(),
+        storage=FileSystemStorage(tmp_path),
+        billing=MemoryBillingStore(),
+        verify=verify,
+        verify_delivery=ConsoleDeliveryProvider(),
+        verify_callback=StubCallbackProvider(),
+        verify_challenges=MemoryChallengeCache(),
+    )
+    app.state.attestation_key = load_attestation_key(pem, "v1")
+    client = TestClient(app)
+    with client:
+        org_id = _workspace(client)
+        contact_id, _ = _enroll_contact(client, org_id, verify)
+        created = client.post(
+            "/v1/verify/requests",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={
+                "contact_id": contact_id,
+                "action_type": "payment",
+                "amount": "10",
+                "currency": "USD",
+                "payee": "ACME",
+                "account_number": "1111222233334444",
+            },
+        )
+        assert created.status_code == 201
+        token = created.json()["delivery"]["link"].rsplit("/", 1)[-1]
+        request_id = created.json()["id"]
+        row = verify.get_request(request_id)
+        assert row is not None
+        verify._requests[request_id] = (  # noqa: SLF001
+            replace(row, created_at=datetime.now(timezone.utc) - timedelta(minutes=20)),
+            verify._requests[request_id][1],  # noqa: SLF001
+        )
+        triggered = client.post(f"/v1/verify/approve/{token}/callback/trigger")
+        assert triggered.status_code == 200
+        body = triggered.json()
+        assert body["callback_status"] == "skipped"
+        assert body["provider"] == "stub"
+        assert body.get("code") in (None, "")
+        refreshed = verify.get_request(request_id)
+        assert refreshed is not None
+        assert refreshed.callback_status is CallbackStatus.skipped
+        assert refreshed.callback_code_hash is None
+        public = client.get(f"/v1/verify/approve/{token}")
+        assert public.status_code == 200
+        assert public.json()["callback_status"] == "skipped"
+        assert public.json()["callback_provider"] == "stub"
+        detail = client.get(
+            f"/v1/verify/requests/{request_id}",
+            headers={**AUTH, "X-Org-Id": org_id},
+        )
+        assert detail.status_code == 200
+        assert detail.json()["callback_fallback"]["status"] == "skipped"
+
+
+def test_callback_wrong_guesses_lock_and_retrigger_cap(tmp_path: Path) -> None:
+    pem = _attestation_pem()
+    settings = make_settings(
+        tmp_path,
+        auth_mode="dev",
+        public_app_url="http://localhost:3000",
+        attestation_private_key=pem,
+        attestation_key_id="v1",
+        quota_mode="unlimited",
+        verify_delivery_provider="console",
+        verify_account_hmac_secret="test-verify-hmac",
+        verify_callback_provider="console",
+        verify_callback_fallback_seconds=1,
+    )
+    verify = MemoryVerifyStore()
+    app = create_app(
+        settings=settings,
+        store=MemoryJobStore(),
+        queue=MemoryJobQueue(),
+        storage=FileSystemStorage(tmp_path),
+        billing=MemoryBillingStore(),
+        verify=verify,
+        verify_delivery=ConsoleDeliveryProvider(),
+        verify_callback=ConsoleCallbackProvider(),
+        verify_challenges=MemoryChallengeCache(),
+    )
+    app.state.attestation_key = load_attestation_key(pem, "v1")
+    client = TestClient(app)
+    with client:
+        org_id = _workspace(client)
+        contact_id, _ = _enroll_contact(client, org_id, verify)
+        created = client.post(
+            "/v1/verify/requests",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={
+                "contact_id": contact_id,
+                "action_type": "payment",
+                "amount": "10",
+                "currency": "USD",
+                "payee": "ACME",
+                "account_number": "1111222233334444",
+            },
+        )
+        assert created.status_code == 201
+        token = created.json()["delivery"]["link"].rsplit("/", 1)[-1]
+        request_id = created.json()["id"]
+        row = verify.get_request(request_id)
+        assert row is not None
+        verify._requests[request_id] = (  # noqa: SLF001
+            replace(row, created_at=datetime.now(timezone.utc) - timedelta(minutes=20)),
+            verify._requests[request_id][1],  # noqa: SLF001
+        )
+        first = client.post(f"/v1/verify/approve/{token}/callback/trigger")
+        assert first.status_code == 200
+        assert first.json()["code"]
+        for _ in range(MAX_CALLBACK_CODE_GUESSES - 1):
+            bad = client.post(
+                f"/v1/verify/approve/{token}/callback",
+                json={"code": "000000"},
+            )
+            assert bad.status_code == 409
+            assert "invalid" in bad.json()["detail"].lower()
+        locked = client.post(
+            f"/v1/verify/approve/{token}/callback",
+            json={"code": "000000"},
+        )
+        assert locked.status_code == 409
+        assert "locked" in locked.json()["detail"].lower()
+        after_lock = verify.get_request(request_id)
+        assert after_lock is not None
+        assert after_lock.callback_status is CallbackStatus.failed
+        assert after_lock.callback_code_hash is None
+        assert after_lock.callback_guess_failures == MAX_CALLBACK_CODE_GUESSES
+        # Re-trigger until the per-request arming cap is hit.
+        for attempt in range(2, MAX_CALLBACK_TRIGGERS + 1):
+            again = client.post(f"/v1/verify/approve/{token}/callback/trigger")
+            assert again.status_code == 200, attempt
+            assert again.json()["callback_status"] == "triggered"
+            for _ in range(MAX_CALLBACK_CODE_GUESSES):
+                client.post(
+                    f"/v1/verify/approve/{token}/callback",
+                    json={"code": "000000"},
+                )
+        capped = client.post(f"/v1/verify/approve/{token}/callback/trigger")
+        assert capped.status_code == 409
+        assert "re-trigger" in capped.json()["detail"].lower()
+        final = verify.get_request(request_id)
+        assert final is not None
+        assert final.callback_attempts == MAX_CALLBACK_TRIGGERS
+
+
+def test_public_rate_limit_uses_forwarded_for_behind_trusted_proxy(tmp_path: Path) -> None:
+    from secureai_shared.limits import MemoryRateLimiter
+
+    pem = _attestation_pem()
+    settings = make_settings(
+        tmp_path,
+        auth_mode="dev",
+        public_app_url="http://localhost:3000",
+        attestation_private_key=pem,
+        attestation_key_id="v1",
+        quota_mode="unlimited",
+        verify_delivery_provider="console",
+        verify_account_hmac_secret="test-verify-hmac",
+        trusted_proxy_ips=("10.0.0.0/8",),
+        rate_limit_verify_public=2,
+        rate_limit_window_seconds=60,
+    )
+    verify = MemoryVerifyStore()
+    limiter = MemoryRateLimiter({"verify_public": 2, "verify": 100}, 60)
+    app = create_app(
+        settings=settings,
+        store=MemoryJobStore(),
+        queue=MemoryJobQueue(),
+        storage=FileSystemStorage(tmp_path),
+        billing=MemoryBillingStore(),
+        verify=verify,
+        verify_delivery=ConsoleDeliveryProvider(),
+        verify_challenges=MemoryChallengeCache(),
+        limiter=limiter,
+    )
+    client = TestClient(app)
+    with client:
+        org_id = _workspace(client)
+        created = client.post(
+            "/v1/verify/contacts",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={"display_name": "Rate", "email": "rate@example.com"},
+        )
+        token = created.json()["delivery"]["link"].rsplit("/", 1)[-1]
+        headers = {"X-Forwarded-For": "198.51.100.20"}
+        with patch("app.verify_routes._peer_host", return_value="10.0.0.5"):
+            assert client.get(f"/v1/verify/enroll/{token}", headers=headers).status_code == 200
+            assert client.get(f"/v1/verify/enroll/{token}", headers=headers).status_code == 200
+            limited = client.get(f"/v1/verify/enroll/{token}", headers=headers)
+            assert limited.status_code == 429
+            # A different client IP behind the same proxy gets its own bucket.
+            other = client.get(
+                f"/v1/verify/enroll/{token}",
+                headers={"X-Forwarded-For": "198.51.100.21"},
+            )
+            assert other.status_code == 200
+
+
+def test_procedure_upsert_and_request_snapshot(tmp_path: Path) -> None:
+    client, _billing, verify = _stack(tmp_path)
+    with client:
+        org_id = _workspace(client)
+        procedure = client.put(
+            "/v1/verify/procedures",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={
+                "title": "AP callback procedure",
+                "body": "Call the enrolled vendor contact and confirm amount and payee.",
+            },
+        )
+        assert procedure.status_code == 200
+        assert procedure.json()["version"] == 1
+        contact_id, _ = _enroll_contact(client, org_id, verify)
+        created = client.post(
+            "/v1/verify/requests",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={
+                "contact_id": contact_id,
+                "action_type": "payment",
+                "amount": "12",
+                "currency": "USD",
+                "payee": "ACME",
+                "account_number": "1212121212121212",
+            },
+        )
+        assert created.status_code == 201
+        row = verify.get_request(created.json()["id"])
+        assert row is not None
+        assert row.procedure_key == "default"
+        assert row.procedure_version == 1
+
+
+def test_confusable_payee_rejected_on_create(tmp_path: Path) -> None:
+    client, _billing, verify = _stack(tmp_path)
+    with client:
+        org_id = _workspace(client)
+        contact_id, _ = _enroll_contact(client, org_id, verify)
+        created = client.post(
+            "/v1/verify/requests",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={
+                "contact_id": contact_id,
+                "action_type": "payment",
+                "amount": "10",
+                "currency": "USD",
+                "payee": "ACME Cоrp",  # Cyrillic о
+                "account_number": "1111222233334444",
+            },
+        )
+        assert created.status_code == 400
+
+
+def test_webauthn_rp_uses_public_app_url_only() -> None:
+    from app.verify_webauthn import relying_party_from_settings
+
+    rp = relying_party_from_settings(
+        public_app_url="https://app.example.com",
+        cors_origins=("https://evil.example", "http://localhost:3000"),
+    )
+    assert rp.id == "app.example.com"
+    assert rp.origins == ("https://app.example.com",)

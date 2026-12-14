@@ -89,3 +89,48 @@ def test_sanitize_rejects_bidi_and_zero_width() -> None:
     with pytest.raises(ValueError, match="disallowed"):
         sanitize_display_text("ACME\u200bCorp", field="payee")
     assert sanitize_display_text("  ACME Corp  ", field="payee") == "ACME Corp"
+
+
+def test_sanitize_rejects_cyrillic_lookalike_mixed_with_latin() -> None:
+    # Cyrillic "а" (U+0430) looks like Latin "a".
+    with pytest.raises(ValueError, match="mixes scripts|spoof"):
+        sanitize_display_text("ACME Cоrp", field="payee", check_confusables=True)  # о is Cyrillic
+    with pytest.raises(ValueError, match="mixes scripts|spoof"):
+        sanitize_display_text("Payее", field="payee", check_confusables=True)  # е is Cyrillic
+    assert sanitize_display_text("ACME Corp", field="payee", check_confusables=True) == "ACME Corp"
+    # Legitimate Latin + CJK company names are not confusable lookalikes.
+    assert (
+        sanitize_display_text("Acme 株式会社", field="payee", check_confusables=True)
+        == "Acme 株式会社"
+    )
+    # Derived English summaries keep mixed scripts when check_confusables is off.
+    assert "東京" in sanitize_display_text("Pay 東京商事 10 USD to account ending 4444")
+
+
+def test_build_payment_rejects_confusable_payee() -> None:
+    with pytest.raises(Exception, match="mixes scripts|spoof|payee"):
+        build_payment_action(
+            request_id="vrf_dddddddddddd",
+            initiator_id="user_dev",
+            origin=ActionOrigin.human,
+            amount="10",
+            currency="USD",
+            payee="АCME",  # Cyrillic А
+            account_number="1111222233334444",
+            account_pepper=PEPPER,
+        )
+
+
+def test_single_script_non_latin_payee_builds_english_summary() -> None:
+    action = build_payment_action(
+        request_id="vrf_eeeeeeeeeeee",
+        initiator_id="user_dev",
+        origin=ActionOrigin.human,
+        amount="10",
+        currency="USD",
+        payee="東京商事",
+        account_number="1111222233334444",
+        account_pepper=PEPPER,
+    )
+    assert "東京商事" in action.display_summary
+    assert action.display_summary.startswith("Pay ")

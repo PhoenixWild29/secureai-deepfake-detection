@@ -42,13 +42,25 @@ class RelyingParty:
     origins: tuple[str, ...]
 
 
-def relying_party_from_settings(*, public_app_url: str, cors_origins: tuple[str, ...]) -> RelyingParty:
+def relying_party_from_settings(
+    *,
+    public_app_url: str,
+    cors_origins: tuple[str, ...] = (),
+) -> RelyingParty:
+    """Build the WebAuthn RP from ``PUBLIC_APP_URL`` only.
+
+    ``cors_origins`` is accepted for call-site compatibility but is not used
+    as an allowed WebAuthn origin. Passkey assertions must match the app
+    origin / rpId derived from ``PUBLIC_APP_URL``.
+    """
+
+    del cors_origins
     parsed = urlparse(public_app_url)
     host = (parsed.hostname or "").strip().lower()
     if not host:
         raise WebAuthnError("PUBLIC_APP_URL must include a hostname for WebAuthn")
-    origins = tuple(dict.fromkeys([public_app_url.rstrip("/"), *[item.rstrip("/") for item in cors_origins]]))
-    return RelyingParty(id=host, name="SecureAI Verify", origins=origins)
+    origin = public_app_url.rstrip("/")
+    return RelyingParty(id=host, name="SecureAI Verify", origins=(origin,))
 
 
 def bound_challenge(*, payload_sha256: str, nonce: bytes | None = None) -> bytes:
@@ -91,7 +103,7 @@ def verify_registration(
             credential=credential,
             expected_challenge=base64url_to_bytes(expected_challenge_b64),
             expected_rp_id=rp.id,
-            expected_origin=list(rp.origins),
+            expected_origin=rp.origins[0] if len(rp.origins) == 1 else list(rp.origins),
             require_user_verification=True,
         )
     except Exception as exc:
@@ -138,7 +150,7 @@ def verify_authentication(
             credential=credential,
             expected_challenge=base64url_to_bytes(expected_challenge_b64),
             expected_rp_id=rp.id,
-            expected_origin=list(rp.origins),
+            expected_origin=rp.origins[0] if len(rp.origins) == 1 else list(rp.origins),
             credential_public_key=base64.b64decode(credential_public_key_b64),
             credential_current_sign_count=credential_current_sign_count,
             require_user_verification=True,

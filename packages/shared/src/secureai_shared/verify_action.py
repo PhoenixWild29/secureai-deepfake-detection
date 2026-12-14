@@ -26,8 +26,65 @@ CURRENCY = re.compile(r"^[A-Z]{3}$")
 _HASH_HEX = re.compile(r"^[a-f0-9]{64}$")
 
 
-def sanitize_display_text(value: str, *, field: str = "text") -> str:
-    """NFC-normalize and reject control / format (Cf) characters used for spoofing."""
+def _script_bucket(char: str) -> str | None:
+    """Coarse script bucket for mixed-script / lookalike detection.
+
+    Latin stays Latin. Cyrillic, Greek, and a few other alphabetic ranges that
+    commonly supply lookalike letters are tracked separately. Digits,
+    punctuation, and Common/Inherited marks are ignored.
+    """
+
+    code = ord(char)
+    if (0x0041 <= code <= 0x005A) or (0x0061 <= code <= 0x007A) or (0x00C0 <= code <= 0x024F):
+        return "latin"
+    if 0x0370 <= code <= 0x03FF or 0x1F00 <= code <= 0x1FFF:
+        return "greek"
+    if 0x0400 <= code <= 0x04FF or 0x0500 <= code <= 0x052F:
+        return "cyrillic"
+    if 0x0530 <= code <= 0x058F:
+        return "armenian"
+    category = unicodedata.category(char)
+    if category.startswith("L"):
+        return f"other:{category}"
+    return None
+
+
+# Scripts that commonly supply Latin lookalike letters. CJK / Arabic / Hangul
+# etc. stay in the ``other:*`` bucket and are allowed next to Latin names
+# (e.g. "Acme 株式会社").
+_LOOKALIKE_SCRIPTS = frozenset({"cyrillic", "greek", "armenian"})
+
+
+def has_mixed_script_confusables(value: str) -> bool:
+    """True when Latin is mixed with Cyrillic/Greek/Armenian lookalikes.
+
+    Legitimate mixed-script display names (Latin + CJK, etc.) are allowed.
+    Mixing lookalike alphabets with each other is also rejected.
+    """
+
+    buckets: set[str] = set()
+    for char in value:
+        bucket = _script_bucket(char)
+        if bucket is None or bucket.startswith("other:"):
+            continue
+        buckets.add(bucket)
+    if "latin" in buckets and (buckets & _LOOKALIKE_SCRIPTS):
+        return True
+    return len(buckets & _LOOKALIKE_SCRIPTS) > 1
+
+
+def sanitize_display_text(
+    value: str,
+    *,
+    field: str = "text",
+    check_confusables: bool = False,
+) -> str:
+    """NFC-normalize and reject control / format characters.
+
+    Mixed-script confusable checks are opt-in for user-supplied names (payee,
+    vendor). Do not enable them on server-built ``display_summary`` strings,
+    which intentionally mix English templates with those names.
+    """
 
     normalized = unicodedata.normalize("NFC", value.strip())
     if not normalized:
@@ -36,6 +93,8 @@ def sanitize_display_text(value: str, *, field: str = "text") -> str:
         category = unicodedata.category(char)
         if category == "Cf" or ord(char) < 32 or ord(char) == 127:
             raise ValueError(f"{field} contains disallowed characters")
+    if check_confusables and has_mixed_script_confusables(normalized):
+        raise ValueError(f"{field} mixes scripts in a way that can spoof lookalike letters")
     return normalized
 
 
@@ -77,7 +136,7 @@ class PaymentParameters(BaseModel):
     @field_validator("payee")
     @classmethod
     def _payee(cls, value: str) -> str:
-        return sanitize_display_text(value, field="payee")
+        return sanitize_display_text(value, field="payee", check_confusables=True)
 
     @field_validator("account_last4")
     @classmethod
@@ -125,7 +184,7 @@ class BankChangeParameters(BaseModel):
     @field_validator("vendor")
     @classmethod
     def _vendor(cls, value: str) -> str:
-        return sanitize_display_text(value, field="vendor")
+        return sanitize_display_text(value, field="vendor", check_confusables=True)
 
     @field_validator("account_last4")
     @classmethod

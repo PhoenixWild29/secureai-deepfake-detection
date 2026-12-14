@@ -44,6 +44,7 @@ from secureai_shared.queue import JobQueue, build_queue
 from secureai_shared.settings import Settings, assert_explicit_origins, load_settings
 from secureai_shared.storage import FileSystemStorage, S3Storage, build_storage
 from secureai_shared.store import JobStore, PostgresJobStore
+from secureai_shared.verify_callback import CallbackProvider, build_callback_provider
 from secureai_shared.verify_delivery import DeliveryProvider, build_delivery_provider
 from secureai_shared.verify_store import MemoryVerifyStore, PostgresVerifyStore, VerifyStore
 from secureai_shared.webhook_queue import WebhookQueue, build_webhook_queue
@@ -67,6 +68,7 @@ def create_app(
     api_keys: ApiKeyStore | None = None,
     verify: VerifyStore | None = None,
     verify_delivery: DeliveryProvider | None = None,
+    verify_callback: CallbackProvider | None = None,
     verify_challenges: ChallengeCache | None = None,
 ) -> FastAPI:
     """Build the API. Real Postgres, Redis, and storage are created only when omitted."""
@@ -174,6 +176,9 @@ def create_app(
             email_from=resolved.verify_email_from,
         )
     app.state.verify_delivery = verify_delivery
+    if verify_callback is None:
+        verify_callback = build_callback_provider(resolved.verify_callback_provider)
+    app.state.verify_callback = verify_callback
     if verify_challenges is None:
         verify_challenges = build_challenge_cache(
             redis_url=resolved.redis_url,
