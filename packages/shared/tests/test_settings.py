@@ -256,3 +256,34 @@ def test_dev_defaults_verify_delivery_to_console() -> None:
         role="api",
     )
     assert settings.verify_delivery_provider == "console"
+    assert settings.verify_callback_provider == "console"
+    assert settings.verify_callback_fallback_seconds == 900
+    assert settings.trusted_proxy_ips == ()
+
+
+def test_console_callback_is_dev_only() -> None:
+    with pytest.raises(RuntimeError, match="VERIFY_CALLBACK_PROVIDER=console"):
+        load_settings(
+            {
+                "DATABASE_URL": "postgresql+psycopg://db",
+                "REDIS_URL": "redis://localhost:6379/0",
+                "CLERK_ISSUER": "https://example.clerk.accounts.dev",
+                "VERIFY_CALLBACK_PROVIDER": "console",
+            },
+            role="api",
+        )
+
+
+def test_trusted_proxy_ips_parse() -> None:
+    settings = load_settings(
+        {
+            "AUTH_MODE": "dev",
+            "DATABASE_URL": "postgresql+psycopg://db",
+            "REDIS_URL": "redis://localhost:6379/0",
+            "TRUSTED_PROXY_IPS": "10.0.0.0/8,127.0.0.1",
+            "VERIFY_CALLBACK_FALLBACK_SECONDS": "600",
+        },
+        role="api",
+    )
+    assert settings.trusted_proxy_ips == ("10.0.0.0/8", "127.0.0.1")
+    assert settings.verify_callback_fallback_seconds == 600

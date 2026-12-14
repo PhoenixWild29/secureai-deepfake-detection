@@ -1,8 +1,10 @@
 # SecureAI Verify
 
-One-tap passkey approval for risky finance actions: payments and vendor bank changes. A requester starts a verification; an enrolled contact approves with Face ID or fingerprint; SecureAI issues a signed evidence record.
+One-tap passkey approval for risky finance actions: payments and vendor bank changes. A requester starts a verification; an enrolled contact approves with Face ID or fingerprint; SecureAI issues a signed compliance evidence receipt. If the passkey step is not completed within a configurable window, a callback fallback can collect a one-time code from the enrolled phone number.
 
-Later releases add Twilio callback fallback, Plaid ownership checks, and Slack/email intake. This slice ships the core loop with a console delivery provider.
+This product records verification evidence for your own compliance workflow. It does **not** claim insurer acceptance, underwriting approval, or any third-party guarantee.
+
+Later releases add Plaid ownership checks, Slack `/verify` and email-forward intake, and agent-originated action gating. Delivery remains console + `AUTH_MODE=dev` for link SMS/email; callback uses console (dev) or stub.
 
 ## Versioned action object
 
@@ -27,7 +29,37 @@ Approvals are not hardcoded to payment fields. Each request stores a versioned a
 ```
 
 `action_type` values exposed in the UI today: `payment`, `bank_change`.  
-`origin` is `human` or `agent` so a later release can gate AI-initiated actions through the same passkey receipt. The passkey challenge is bound to `sha256(canonical_json(action))`. Evidence is an Ed25519 attestation over that frozen canonical payload. `display_summary` is always derived on the server from the parameters (requesters cannot override the headline). Account numbers are stored only as last-4 plus an HMAC (`VERIFY_ACCOUNT_HMAC_SECRET`, or derived from the attestation key). Revoking a contact cancels its pending requests.
+`origin` is `human` or `agent` so a later release can gate AI-initiated actions through the same passkey receipt. The passkey challenge is bound to `sha256(canonical_json(action))`. `display_summary` is always derived on the server (requesters cannot override it). Mixed-script lookalikes (for example a Cyrillic letter inside a Latin payee name) are rejected. Account numbers are stored only as last-4 plus an HMAC (`VERIFY_ACCOUNT_HMAC_SECRET`, or derived from the attestation key). Revoking a contact cancels its pending requests.
+
+## Compliance evidence receipt
+
+Approved requests produce an Ed25519-signed receipt (`secureai.verify.evidence` version 2) that embeds:
+
+- Workspace **procedure** key and version (written verification procedure stored with the workspace)
+- **Contact source** (vendor master, prior invoice, manual entry, or other), who enrolled the contact record, and when
+- **Vendor confirmation** (contact id, channel `passkey` or `callback`, timestamp)
+- **Step timestamps** (request created, enrolled, challenge issued, approved, callback triggered/completed)
+- **Passkey audit material** when channel is passkey: `credential_id`, WebAuthn **challenge nonce** (`challenge_b64`), `authenticator_data_sha256`, `client_data_json_sha256`, `rp_id`, `origin`
+- Optional **callback_fallback** record when the voice path was used
+- Signature over the canonical JSON payload
+
+Verify a receipt without a session:
+
+```bash
+curl -s -X POST http://localhost:8000/v1/verify/receipts/verify \
+  -H 'content-type: application/json' \
+  -d '{"payload":"<exact payload string>","signature":"<base64>","key_id":"v1"}'
+```
+
+Or with the CLI (public key from `GET /v1/attestations/keys`):
+
+```bash
+PYTHONPATH=apps/api python -m app.verify_receipt_cli \
+  --payload-file evidence.payload.txt \
+  --signature "$SIG" \
+  --public-key-file attestation.pub.pem \
+  --key-id v1
+```
 
 ## Local setup
 
@@ -45,6 +77,10 @@ export MEDIA_ROOT=/var/lib/secureai/media
 export CORS_ORIGINS=http://localhost:3000
 export PUBLIC_APP_URL=http://localhost:3000
 export VERIFY_DELIVERY_PROVIDER=console
+export VERIFY_CALLBACK_PROVIDER=console
+export VERIFY_CALLBACK_FALLBACK_SECONDS=900
+# Optional behind Railway / a reverse proxy so public rate limits key on the real client:
+# export TRUSTED_PROXY_IPS=10.0.0.0/8
 export ATTESTATION_PRIVATE_KEY="$(python -c 'from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey; from cryptography.hazmat.primitives import serialization; print(Ed25519PrivateKey.generate().private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode())')"
 mkdir -p "$MEDIA_ROOT"
 cd apps/api
@@ -63,7 +99,7 @@ NEXT_PUBLIC_AUTH_MODE=dev NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
 ### Enroll a contact
 
 1. Open `http://localhost:3000/verify` and select a workspace (create one under Billing if needed).
-2. Create a contact. The console provider returns a copyable `/enroll/{token}` link.
+2. Create a contact (optionally set `contact_source`). The console provider returns a copyable `/enroll/{token}` link.
 3. Open the link on a device with a platform authenticator (or a browser virtual authenticator) and tap **Create passkey**.
 
 ### Request and approve
@@ -73,34 +109,54 @@ NEXT_PUBLIC_AUTH_MODE=dev NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
 3. Open it and tap **Approve with passkey**, or **Deny** / **Report fraud**.
 4. Back on `/verify`, open **Evidence** or download the PDF once status is `approved`.
 
+### Callback fallback
+
+If passkey approval is not completed within `VERIFY_CALLBACK_FALLBACK_SECONDS` (default 900):
+
+1. `POST /v1/verify/approve/{token}/callback/trigger` (also attempted lazily on public status GET), or run `PYTHONPATH=apps/api python -m app.verify_callback_cli --once`.
+2. The enrolled phone is called via the configured provider. This slice ships **console** (`AUTH_MODE=dev` only; returns the code in the API body, never logs it) and **stub** (no dial, no code).
+3. `POST /v1/verify/approve/{token}/callback` with `{"code":"……"}` completes approval and records the fallback on the evidence receipt.
+
 ## API surface
 
 Authenticated (Clerk / `Bearer dev` / API key), workspace via `X-Org-Id`:
 
 - `POST/GET /v1/verify/contacts`, `GET/DELETE /v1/verify/contacts/{id}`
+- `PUT/GET /v1/verify/procedures` (active procedure; `PUT` bumps version)
 - `POST/GET /v1/verify/requests`, `GET /v1/verify/requests/{id}`
 - `GET /v1/verify/requests/{id}/evidence` and `…/evidence.pdf`
 
-Public, rate-limited:
+Public, rate-limited (client IP behind `TRUSTED_PROXY_IPS`, plus token-hash prefix):
 
 - `GET/POST /v1/verify/enroll/{token}`, `POST …/options`
 - `GET/POST /v1/verify/approve/{token}`, `POST …/options`, `POST …/deny`
+- `POST /v1/verify/approve/{token}/callback/trigger`, `POST …/callback`
+- `POST /v1/verify/receipts/verify`
 
-Tokens are single-use hashed secrets. Replay after approve/deny returns 404/409. A challenge whose payload digest does not match the stored action is rejected.
+Tokens are single-use hashed secrets. Replay after approve/deny returns 404/409. A challenge whose payload digest does not match the stored action is rejected. WebAuthn `rpId` / origin come from `PUBLIC_APP_URL` only (not from `CORS_ORIGINS`).
 
-## Delivery providers
+## Delivery and callback providers
 
-| `VERIFY_DELIVERY_PROVIDER` | Behavior |
-| --- | --- |
-| `console` | **Dev only** (`AUTH_MODE=dev`). Returns a copyable link in the API body. Logs a correlation id, never the URL or token. |
-| `twilio` | Stub; needs `VERIFY_TWILIO_*` later. Never returns a link. |
-| `email` | Stub (clerk-mode default). Needs `VERIFY_EMAIL_FROM` later. Never returns a link. |
+| Env | Values | Behavior |
+| --- | --- | --- |
+| `VERIFY_DELIVERY_PROVIDER` | `console` / `twilio` / `email` | Link delivery. `console` is **dev only**. |
+| `VERIFY_CALLBACK_PROVIDER` | `console` / `stub` | Voice fallback. `console` is **dev only** and may return the OTP in the API body. Never logs codes or links. |
+| `VERIFY_CALLBACK_FALLBACK_SECONDS` | default `900` | Passkey window before callback is allowed. |
+| `TRUSTED_PROXY_IPS` | CIDRs / IPs | When the TCP peer matches, public limits use leftmost `X-Forwarded-For`. Empty keeps peer-only keys. |
 
-Clerk / production mode refuses `console` at boot. Until a real provider ships, `POST /v1/verify/contacts` and `POST /v1/verify/requests` return **503** outside `AUTH_MODE=dev` + `console`.
+Clerk / production mode refuses `console` delivery and callback at boot. Until a real provider ships, `POST /v1/verify/contacts` and `POST /v1/verify/requests` return **503** outside `AUTH_MODE=dev` + console delivery.
+
+## Migrations
+
+- `20261214_0011` — Verify contacts, requests, approval events
+- `20261214_0012` — Procedures, contact source, challenge issued-at, callback columns (head)
 
 ## Tests
 
 ```bash
 PYTHONPATH=apps/api python -m pytest \
-  apps/api/tests/test_verify.py packages/shared/tests/test_verify_action.py -q
+  apps/api/tests/test_verify.py \
+  packages/shared/tests/test_verify_action.py \
+  packages/shared/tests/test_verify_evidence.py \
+  packages/shared/tests/test_proxy.py -q
 ```

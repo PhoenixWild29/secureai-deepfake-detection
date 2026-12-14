@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from secureai_shared.attestation import AttestationKeyError, load_attestation_key, normalize_pem, validate_key_id
+from secureai_shared.proxy import parse_trusted_proxies
 
 
 def _csv(value: str) -> tuple[str, ...]:
@@ -65,6 +66,9 @@ class Settings:
     verify_twilio_from_number: str = ""
     verify_email_from: str = ""
     verify_account_hmac_secret: str = ""
+    verify_callback_provider: str = "stub"
+    verify_callback_fallback_seconds: int = 900
+    trusted_proxy_ips: tuple[str, ...] = ()
     sentry_dsn: str = ""
     sentry_environment: str = ""
     admin_user_ids: tuple[str, ...] = ()
@@ -223,6 +227,9 @@ def load_settings(
             auth_mode=auth_mode,
             attestation_pem=attestation_pem,
         ),
+        verify_callback_provider=_verify_callback_provider(env, auth_mode=auth_mode),
+        verify_callback_fallback_seconds=_positive_int(env, "VERIFY_CALLBACK_FALLBACK_SECONDS", 900),
+        trusted_proxy_ips=_trusted_proxy_ips(env),
         sentry_dsn=env.get("SENTRY_DSN", "").strip(),
         sentry_environment=env.get("SENTRY_ENVIRONMENT", "").strip(),
         admin_user_ids=_csv(env.get("ADMIN_USER_IDS", "")),
@@ -247,6 +254,34 @@ def _verify_delivery_provider(env: Mapping[str, str], *, auth_mode: str) -> str:
             "Set twilio or email (stubs) for clerk mode until a production provider ships."
         )
     return value
+
+
+def _verify_callback_provider(env: Mapping[str, str], *, auth_mode: str) -> str:
+    """Resolve voice callback fallback provider.
+
+    ``console`` returns the one-time code to the API in ``AUTH_MODE=dev`` only.
+    Clerk / production defaults to ``stub`` (never dials, never returns a code).
+    """
+
+    default = "console" if auth_mode == "dev" else "stub"
+    value = env.get("VERIFY_CALLBACK_PROVIDER", default).strip().lower() or default
+    if value not in {"console", "stub"}:
+        raise RuntimeError("VERIFY_CALLBACK_PROVIDER must be 'console' or 'stub'")
+    if value == "console" and auth_mode != "dev":
+        raise RuntimeError(
+            "VERIFY_CALLBACK_PROVIDER=console is only allowed when AUTH_MODE=dev. "
+            "Use stub until a production voice provider ships."
+        )
+    return value
+
+
+def _trusted_proxy_ips(env: Mapping[str, str]) -> tuple[str, ...]:
+    raw = env.get("TRUSTED_PROXY_IPS", "").strip()
+    if not raw:
+        return ()
+    # Validate parse at boot; store the original tokens for Settings.
+    parse_trusted_proxies(raw)
+    return _csv(raw)
 
 
 def _verify_account_hmac_secret(

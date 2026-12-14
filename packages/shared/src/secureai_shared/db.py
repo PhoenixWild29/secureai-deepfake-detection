@@ -232,6 +232,33 @@ class JobAttestationRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class VerifyProcedureRow(Base):
+    """Versioned written verification procedure for a workspace."""
+
+    __tablename__ = "verify_procedures"
+    __table_args__ = (
+        Index("ix_verify_procedures_org_key_created", "org_id", "procedure_key", "created_at"),
+        UniqueConstraint(
+            "org_id",
+            "procedure_key",
+            "version",
+            name="uq_verify_procedures_org_key_version",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    procedure_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    created_by: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class VerifyContactRow(Base):
     """Workspace contact who can approve Verify requests with a passkey."""
 
@@ -251,6 +278,9 @@ class VerifyContactRow(Base):
     email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False)
+    contact_source: Mapped[str] = mapped_column(
+        String(32), nullable=False, server_default="manual_entry"
+    )
     enroll_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     enroll_token_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -300,11 +330,29 @@ class VerifyRequestRow(Base):
     approve_token_used_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    procedure_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    procedure_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    procedure_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     challenge_b64: Mapped[str | None] = mapped_column(String(128), nullable=True)
     challenge_payload_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    challenge_issued_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     challenge_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    callback_status: Mapped[str] = mapped_column(
+        String(16), nullable=False, server_default="none"
+    )
+    callback_provider: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    callback_triggered_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    callback_completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    callback_code_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    callback_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     evidence_payload: Mapped[str | None] = mapped_column(Text, nullable=True)
     evidence_signature: Mapped[str | None] = mapped_column(Text, nullable=True)
     evidence_key_id: Mapped[str | None] = mapped_column(String(64), nullable=True)

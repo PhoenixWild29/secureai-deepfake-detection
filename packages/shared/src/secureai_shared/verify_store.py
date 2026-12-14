@@ -18,7 +18,12 @@ from uuid import uuid4
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from secureai_shared.db import VerifyApprovalEventRow, VerifyContactRow, VerifyRequestRow
+from secureai_shared.db import (
+    VerifyApprovalEventRow,
+    VerifyContactRow,
+    VerifyProcedureRow,
+    VerifyRequestRow,
+)
 from secureai_shared.verify_action import (
     ActionOrigin,
     ActionType,
@@ -33,6 +38,13 @@ TOKEN_BYTES = 32
 DEFAULT_ENROLL_TTL = timedelta(days=7)
 DEFAULT_APPROVE_TTL = timedelta(hours=24)
 DEFAULT_CHALLENGE_TTL = timedelta(minutes=5)
+DEFAULT_PROCEDURE_KEY = "default"
+DEFAULT_PROCEDURE_TITLE = "Vendor payment verification"
+DEFAULT_PROCEDURE_BODY = (
+    "Confirm the payee, amount, and account with the enrolled contact via passkey. "
+    "If the passkey step is not completed within the configured window, place an "
+    "automated callback that reads the amount and payee and collects a one-time code."
+)
 
 
 class ContactStatus(str, Enum):
@@ -41,12 +53,27 @@ class ContactStatus(str, Enum):
     revoked = "revoked"
 
 
+class ContactSource(str, Enum):
+    vendor_master = "vendor_master"
+    prior_invoice = "prior_invoice"
+    manual_entry = "manual_entry"
+    other = "other"
+
+
 class RequestStatus(str, Enum):
     pending = "pending"
     approved = "approved"
     denied = "denied"
     expired = "expired"
     cancelled = "cancelled"
+
+
+class CallbackStatus(str, Enum):
+    none = "none"
+    triggered = "triggered"
+    completed = "completed"
+    failed = "failed"
+    skipped = "skipped"
 
 
 class Decision(str, Enum):
@@ -76,6 +103,7 @@ class VerifyContact:
     email: str | None
     phone: str | None
     status: ContactStatus
+    contact_source: ContactSource
     enroll_token_expires_at: datetime | None
     credential_id: str | None
     public_key: str | None
@@ -86,6 +114,18 @@ class VerifyContact:
     enrolled_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+@dataclass(frozen=True)
+class VerifyProcedure:
+    id: str
+    org_id: str
+    procedure_key: str
+    version: int
+    title: str
+    body: str
+    created_by: str
+    created_at: datetime
 
 
 @dataclass(frozen=True)
@@ -100,9 +140,19 @@ class VerifyRequest:
     payload_sha256: str
     approve_token_expires_at: datetime
     approve_token_used_at: datetime | None
+    procedure_key: str | None
+    procedure_version: int | None
+    procedure_id: str | None
     challenge_b64: str | None
     challenge_payload_sha256: str | None
+    challenge_issued_at: datetime | None
     challenge_expires_at: datetime | None
+    callback_status: CallbackStatus
+    callback_provider: str | None
+    callback_triggered_at: datetime | None
+    callback_completed_at: datetime | None
+    callback_code_hash: str | None
+    callback_attempts: int
     evidence_payload: str | None
     evidence_signature: str | None
     evidence_key_id: str | None
@@ -141,6 +191,10 @@ def new_event_id() -> str:
     return "vae_" + uuid4().hex[:12]
 
 
+def new_procedure_id() -> str:
+    return "vpr_" + uuid4().hex[:12]
+
+
 def mint_token() -> str:
     return secrets.token_urlsafe(TOKEN_BYTES)
 
@@ -166,6 +220,7 @@ class VerifyStore(Protocol):
         email: str | None,
         phone: str | None,
         created_by: str,
+        contact_source: ContactSource = ContactSource.manual_entry,
         enroll_ttl: timedelta = DEFAULT_ENROLL_TTL,
         now: datetime | None = None,
     ) -> tuple[VerifyContact, str]: ...
@@ -191,6 +246,25 @@ class VerifyStore(Protocol):
     def revoke_contact(
         self, contact_id: str, *, org_id: str, now: datetime | None = None
     ) -> tuple[VerifyContact, int]: ...
+
+    def upsert_procedure(
+        self,
+        *,
+        org_id: str,
+        created_by: str,
+        title: str,
+        body: str,
+        procedure_key: str = DEFAULT_PROCEDURE_KEY,
+        now: datetime | None = None,
+    ) -> VerifyProcedure: ...
+
+    def get_active_procedure(
+        self, org_id: str, *, procedure_key: str = DEFAULT_PROCEDURE_KEY
+    ) -> VerifyProcedure | None: ...
+
+    def ensure_default_procedure(
+        self, *, org_id: str, created_by: str, now: datetime | None = None
+    ) -> VerifyProcedure: ...
 
     def create_request(
         self,
@@ -224,6 +298,34 @@ class VerifyStore(Protocol):
     def clear_challenge(self, request_id: str) -> None: ...
 
     def update_sign_count(self, contact_id: str, sign_count: int) -> None: ...
+
+    def mark_callback_triggered(
+        self,
+        request_id: str,
+        *,
+        provider: str,
+        code_hash: str,
+        now: datetime | None = None,
+    ) -> VerifyRequest: ...
+
+    def complete_callback_approval(
+        self,
+        request_id: str,
+        *,
+        code_hash: str,
+        evidence_payload: str,
+        evidence_signature: str,
+        evidence_key_id: str,
+        evidence_algorithm: str,
+        now: datetime | None = None,
+    ) -> tuple[VerifyRequest, ApprovalEvent]: ...
+
+    def list_callback_due(
+        self,
+        *,
+        older_than: datetime,
+        limit: int = 50,
+    ) -> list[VerifyRequest]: ...
 
     def approve_request(
         self,
@@ -272,6 +374,7 @@ def _contact_from_parts(
     email: str | None,
     phone: str | None,
     status: str,
+    contact_source: str,
     enroll_token_expires_at: datetime | None,
     credential_id: str | None,
     public_key: str | None,
@@ -290,6 +393,7 @@ def _contact_from_parts(
         email=email,
         phone=phone,
         status=ContactStatus(status),
+        contact_source=ContactSource(contact_source),
         enroll_token_expires_at=enroll_token_expires_at,
         credential_id=credential_id,
         public_key=public_key,
@@ -320,9 +424,19 @@ def _request_from_parts(
     payload_sha256_value: str,
     approve_token_expires_at: datetime,
     approve_token_used_at: datetime | None,
+    procedure_key: str | None,
+    procedure_version: int | None,
+    procedure_id: str | None,
     challenge_b64: str | None,
     challenge_payload_sha256: str | None,
+    challenge_issued_at: datetime | None,
     challenge_expires_at: datetime | None,
+    callback_status: str,
+    callback_provider: str | None,
+    callback_triggered_at: datetime | None,
+    callback_completed_at: datetime | None,
+    callback_code_hash: str | None,
+    callback_attempts: int,
     evidence_payload: str | None,
     evidence_signature: str | None,
     evidence_key_id: str | None,
@@ -354,9 +468,19 @@ def _request_from_parts(
         payload_sha256=payload_sha256_value,
         approve_token_expires_at=approve_token_expires_at,
         approve_token_used_at=approve_token_used_at,
+        procedure_key=procedure_key,
+        procedure_version=procedure_version,
+        procedure_id=procedure_id,
         challenge_b64=challenge_b64,
         challenge_payload_sha256=challenge_payload_sha256,
+        challenge_issued_at=challenge_issued_at,
         challenge_expires_at=challenge_expires_at,
+        callback_status=CallbackStatus(callback_status),
+        callback_provider=callback_provider,
+        callback_triggered_at=callback_triggered_at,
+        callback_completed_at=callback_completed_at,
+        callback_code_hash=callback_code_hash,
+        callback_attempts=callback_attempts,
         evidence_payload=evidence_payload,
         evidence_signature=evidence_signature,
         evidence_key_id=evidence_key_id,
@@ -372,6 +496,7 @@ class MemoryVerifyStore:
         self._contacts: dict[str, _ContactInternal] = {}
         self._requests: dict[str, tuple[VerifyRequest, str | None]] = {}
         self._events: dict[str, list[ApprovalEvent]] = {}
+        self._procedures: dict[str, VerifyProcedure] = {}
         self._lock = threading.Lock()
 
     def create_contact(
@@ -382,6 +507,7 @@ class MemoryVerifyStore:
         email: str | None,
         phone: str | None,
         created_by: str,
+        contact_source: ContactSource = ContactSource.manual_entry,
         enroll_ttl: timedelta = DEFAULT_ENROLL_TTL,
         now: datetime | None = None,
     ) -> tuple[VerifyContact, str]:
@@ -394,6 +520,7 @@ class MemoryVerifyStore:
             email=email.strip() if email else None,
             phone=phone.strip() if phone else None,
             status=ContactStatus.pending.value,
+            contact_source=contact_source.value,
             enroll_token_expires_at=stamp + enroll_ttl,
             credential_id=None,
             public_key=None,
@@ -482,9 +609,31 @@ class MemoryVerifyStore:
         stamp = now or utcnow()
         cancelled = 0
         with self._lock:
+            # Lock order matches Postgres approve/revoke: pending requests, then contact.
+            pending_ids = [
+                request_id
+                for request_id, (request, _token) in self._requests.items()
+                if request.contact_id == contact_id
+                and request.org_id == org_id
+                and request.status is RequestStatus.pending
+            ]
             item = self._contacts.get(contact_id)
             if item is None or item.contact.org_id != org_id:
                 raise VerifyNotFound("Contact not found")
+            for request_id in pending_ids:
+                request, _token = self._requests[request_id]
+                cancelled_row = replace(
+                    request,
+                    status=RequestStatus.cancelled,
+                    approve_token_used_at=stamp,
+                    challenge_b64=None,
+                    challenge_payload_sha256=None,
+                    challenge_issued_at=None,
+                    challenge_expires_at=None,
+                    updated_at=stamp,
+                )
+                self._requests[request_id] = (cancelled_row, None)
+                cancelled += 1
             updated = replace(
                 item.contact,
                 status=ContactStatus.revoked,
@@ -492,23 +641,64 @@ class MemoryVerifyStore:
                 updated_at=stamp,
             )
             self._contacts[contact_id] = _ContactInternal(updated, None)
-            for request_id, (request, token_hash) in list(self._requests.items()):
-                if request.contact_id != contact_id or request.org_id != org_id:
-                    continue
-                if request.status is not RequestStatus.pending:
-                    continue
-                cancelled_row = replace(
-                    request,
-                    status=RequestStatus.cancelled,
-                    approve_token_used_at=stamp,
-                    challenge_b64=None,
-                    challenge_payload_sha256=None,
-                    challenge_expires_at=None,
-                    updated_at=stamp,
-                )
-                self._requests[request_id] = (cancelled_row, None)
-                cancelled += 1
             return updated, cancelled
+
+    def upsert_procedure(
+        self,
+        *,
+        org_id: str,
+        created_by: str,
+        title: str,
+        body: str,
+        procedure_key: str = DEFAULT_PROCEDURE_KEY,
+        now: datetime | None = None,
+    ) -> VerifyProcedure:
+        stamp = now or utcnow()
+        with self._lock:
+            current = self._active_procedure_locked(org_id, procedure_key)
+            version = 1 if current is None else current.version + 1
+            procedure = VerifyProcedure(
+                id=new_procedure_id(),
+                org_id=org_id,
+                procedure_key=procedure_key,
+                version=version,
+                title=title.strip(),
+                body=body.strip(),
+                created_by=created_by,
+                created_at=stamp,
+            )
+            self._procedures[procedure.id] = procedure
+            return procedure
+
+    def get_active_procedure(
+        self, org_id: str, *, procedure_key: str = DEFAULT_PROCEDURE_KEY
+    ) -> VerifyProcedure | None:
+        with self._lock:
+            return self._active_procedure_locked(org_id, procedure_key)
+
+    def ensure_default_procedure(
+        self, *, org_id: str, created_by: str, now: datetime | None = None
+    ) -> VerifyProcedure:
+        existing = self.get_active_procedure(org_id)
+        if existing is not None:
+            return existing
+        return self.upsert_procedure(
+            org_id=org_id,
+            created_by=created_by,
+            title=DEFAULT_PROCEDURE_TITLE,
+            body=DEFAULT_PROCEDURE_BODY,
+            now=now,
+        )
+
+    def _active_procedure_locked(self, org_id: str, procedure_key: str) -> VerifyProcedure | None:
+        rows = [
+            row
+            for row in self._procedures.values()
+            if row.org_id == org_id and row.procedure_key == procedure_key
+        ]
+        if not rows:
+            return None
+        return max(rows, key=lambda row: (row.version, row.created_at, row.id))
 
     def create_request(
         self,
@@ -526,6 +716,7 @@ class MemoryVerifyStore:
             raise VerifyNotFound("Contact not found")
         if contact.status is not ContactStatus.enrolled:
             raise VerifyConflict("Contact has not enrolled a passkey")
+        procedure = self.ensure_default_procedure(org_id=org_id, created_by=requester_user_id, now=stamp)
         token = mint_token()
         payload = canonical_action_payload(action)
         digest = payload_sha256(payload)
@@ -545,9 +736,19 @@ class MemoryVerifyStore:
             payload_sha256_value=digest,
             approve_token_expires_at=stamp + approve_ttl,
             approve_token_used_at=None,
+            procedure_key=procedure.procedure_key,
+            procedure_version=procedure.version,
+            procedure_id=procedure.id,
             challenge_b64=None,
             challenge_payload_sha256=None,
+            challenge_issued_at=None,
             challenge_expires_at=None,
+            callback_status=CallbackStatus.none.value,
+            callback_provider=None,
+            callback_triggered_at=None,
+            callback_completed_at=None,
+            callback_code_hash=None,
+            callback_attempts=0,
             evidence_payload=None,
             evidence_signature=None,
             evidence_key_id=None,
@@ -620,6 +821,7 @@ class MemoryVerifyStore:
                 request,
                 challenge_b64=challenge_b64,
                 challenge_payload_sha256=payload_sha256,
+                challenge_issued_at=stamp,
                 challenge_expires_at=stamp + ttl,
                 updated_at=stamp,
             )
@@ -636,6 +838,7 @@ class MemoryVerifyStore:
                 request,
                 challenge_b64=None,
                 challenge_payload_sha256=None,
+                challenge_issued_at=None,
                 challenge_expires_at=None,
             )
             self._requests[request_id] = (updated, token_hash)
@@ -647,6 +850,112 @@ class MemoryVerifyStore:
                 raise VerifyNotFound("Contact not found")
             updated = replace(item.contact, sign_count=sign_count, updated_at=utcnow())
             self._contacts[contact_id] = _ContactInternal(updated, item.enroll_token_hash)
+
+    def mark_callback_triggered(
+        self,
+        request_id: str,
+        *,
+        provider: str,
+        code_hash: str,
+        now: datetime | None = None,
+    ) -> VerifyRequest:
+        stamp = now or utcnow()
+        with self._lock:
+            item = self._requests.get(request_id)
+            if item is None:
+                raise VerifyNotFound("Request not found")
+            request, token_hash = item
+            if request.status is not RequestStatus.pending:
+                raise VerifyConflict("Request is not pending")
+            if request.callback_status is CallbackStatus.triggered:
+                return request
+            if request.callback_status is CallbackStatus.completed:
+                raise VerifyConflict("Callback already completed")
+            updated = replace(
+                request,
+                callback_status=CallbackStatus.triggered,
+                callback_provider=provider,
+                callback_triggered_at=stamp,
+                callback_code_hash=code_hash,
+                callback_attempts=request.callback_attempts + 1,
+                updated_at=stamp,
+            )
+            self._requests[request_id] = (updated, token_hash)
+            return updated
+
+    def complete_callback_approval(
+        self,
+        request_id: str,
+        *,
+        code_hash: str,
+        evidence_payload: str,
+        evidence_signature: str,
+        evidence_key_id: str,
+        evidence_algorithm: str,
+        now: datetime | None = None,
+    ) -> tuple[VerifyRequest, ApprovalEvent]:
+        stamp = now or utcnow()
+        with self._lock:
+            item = self._requests.get(request_id)
+            if item is None:
+                raise VerifyNotFound("Request not found")
+            request, _token_hash = item
+            if request.status is not RequestStatus.pending:
+                raise VerifyConflict("Request is not pending")
+            if request.callback_status is not CallbackStatus.triggered:
+                raise VerifyConflict("Callback has not been triggered")
+            if not request.callback_code_hash or not tokens_equal(request.callback_code_hash, code_hash):
+                raise VerifyConflict("Callback code is invalid")
+            contact_item = self._contacts.get(request.contact_id)
+            if contact_item is None or contact_item.contact.status is not ContactStatus.enrolled:
+                raise VerifyConflict("Contact passkey is not enrolled")
+            event = ApprovalEvent(
+                id=new_event_id(),
+                request_id=request_id,
+                decision=Decision.approved,
+                payload_sha256=request.payload_sha256,
+                assertion_json=None,
+                note="callback_fallback",
+                created_at=stamp,
+            )
+            updated = replace(
+                request,
+                status=RequestStatus.approved,
+                approve_token_used_at=stamp,
+                challenge_b64=None,
+                challenge_payload_sha256=None,
+                challenge_issued_at=None,
+                challenge_expires_at=None,
+                callback_status=CallbackStatus.completed,
+                callback_completed_at=stamp,
+                callback_code_hash=None,
+                evidence_payload=evidence_payload,
+                evidence_signature=evidence_signature,
+                evidence_key_id=evidence_key_id,
+                evidence_algorithm=evidence_algorithm,
+                decided_at=stamp,
+                updated_at=stamp,
+            )
+            self._requests[request_id] = (updated, None)
+            self._events.setdefault(request_id, []).append(event)
+            return updated, event
+
+    def list_callback_due(
+        self,
+        *,
+        older_than: datetime,
+        limit: int = 50,
+    ) -> list[VerifyRequest]:
+        with self._lock:
+            rows = [
+                request
+                for request, _token in self._requests.values()
+                if request.status is RequestStatus.pending
+                and request.callback_status is CallbackStatus.none
+                and request.created_at <= older_than
+            ]
+        rows.sort(key=lambda row: (row.created_at, row.id))
+        return rows[:limit]
 
     def approve_request(
         self,
@@ -693,7 +1002,13 @@ class MemoryVerifyStore:
                 approve_token_used_at=stamp,
                 challenge_b64=None,
                 challenge_payload_sha256=None,
+                challenge_issued_at=None,
                 challenge_expires_at=None,
+                callback_status=(
+                    CallbackStatus.skipped
+                    if request.callback_status is CallbackStatus.none
+                    else request.callback_status
+                ),
                 evidence_payload=evidence_payload,
                 evidence_signature=evidence_signature,
                 evidence_key_id=evidence_key_id,
@@ -743,6 +1058,7 @@ class MemoryVerifyStore:
                 approve_token_used_at=stamp,
                 challenge_b64=None,
                 challenge_payload_sha256=None,
+                challenge_issued_at=None,
                 challenge_expires_at=None,
                 decided_at=stamp,
                 updated_at=stamp,
@@ -807,6 +1123,7 @@ class PostgresVerifyStore:
         email: str | None,
         phone: str | None,
         created_by: str,
+        contact_source: ContactSource = ContactSource.manual_entry,
         enroll_ttl: timedelta = DEFAULT_ENROLL_TTL,
         now: datetime | None = None,
     ) -> tuple[VerifyContact, str]:
@@ -821,6 +1138,7 @@ class PostgresVerifyStore:
                 email=email.strip() if email else None,
                 phone=phone.strip() if phone else None,
                 status=ContactStatus.pending.value,
+                contact_source=contact_source.value,
                 enroll_token_hash=hash_token(token),
                 enroll_token_expires_at=stamp + enroll_ttl,
                 credential_id=None,
@@ -914,13 +1232,8 @@ class PostgresVerifyStore:
     ) -> tuple[VerifyContact, int]:
         stamp = now or utcnow()
         with self._session() as session:
-            row = session.get(VerifyContactRow, contact_id)
-            if row is None or row.org_id != org_id:
-                raise VerifyNotFound("Contact not found")
-            row.status = ContactStatus.revoked.value
-            row.enroll_token_hash = None
-            row.enroll_token_expires_at = None
-            row.updated_at = stamp
+            # Same lock order as approve_request: pending requests first, then contact.
+            # Avoid mutating the contact before the request FOR UPDATE (autoflush deadlock).
             pending = session.scalars(
                 select(VerifyRequestRow)
                 .where(
@@ -928,18 +1241,97 @@ class PostgresVerifyStore:
                     VerifyRequestRow.org_id == org_id,
                     VerifyRequestRow.status == RequestStatus.pending.value,
                 )
+                .order_by(VerifyRequestRow.id.asc())
                 .with_for_update()
             ).all()
+            row = session.scalars(
+                select(VerifyContactRow)
+                .where(VerifyContactRow.id == contact_id, VerifyContactRow.org_id == org_id)
+                .with_for_update()
+            ).first()
+            if row is None:
+                raise VerifyNotFound("Contact not found")
             for request_row in pending:
                 request_row.status = RequestStatus.cancelled.value
                 request_row.approve_token_hash = None
                 request_row.approve_token_used_at = stamp
                 request_row.challenge_b64 = None
                 request_row.challenge_payload_sha256 = None
+                request_row.challenge_issued_at = None
                 request_row.challenge_expires_at = None
                 request_row.updated_at = stamp
+            row.status = ContactStatus.revoked.value
+            row.enroll_token_hash = None
+            row.enroll_token_expires_at = None
+            row.updated_at = stamp
             session.flush()
             return _contact_from_row(row), len(pending)
+
+    def upsert_procedure(
+        self,
+        *,
+        org_id: str,
+        created_by: str,
+        title: str,
+        body: str,
+        procedure_key: str = DEFAULT_PROCEDURE_KEY,
+        now: datetime | None = None,
+    ) -> VerifyProcedure:
+        stamp = now or utcnow()
+        with self._session() as session:
+            current = session.scalars(
+                select(VerifyProcedureRow)
+                .where(
+                    VerifyProcedureRow.org_id == org_id,
+                    VerifyProcedureRow.procedure_key == procedure_key,
+                )
+                .order_by(VerifyProcedureRow.version.desc())
+                .limit(1)
+                .with_for_update()
+            ).first()
+            version = 1 if current is None else int(current.version) + 1
+            row = VerifyProcedureRow(
+                id=new_procedure_id(),
+                org_id=org_id,
+                procedure_key=procedure_key,
+                version=version,
+                title=title.strip(),
+                body=body.strip(),
+                created_by=created_by,
+                created_at=stamp,
+            )
+            session.add(row)
+            session.flush()
+            return _procedure_from_row(row)
+
+    def get_active_procedure(
+        self, org_id: str, *, procedure_key: str = DEFAULT_PROCEDURE_KEY
+    ) -> VerifyProcedure | None:
+        with self._session() as session:
+            row = session.scalars(
+                select(VerifyProcedureRow)
+                .where(
+                    VerifyProcedureRow.org_id == org_id,
+                    VerifyProcedureRow.procedure_key == procedure_key,
+                )
+                .order_by(VerifyProcedureRow.version.desc())
+                .limit(1)
+            ).first()
+            return None if row is None else _procedure_from_row(row)
+
+    def ensure_default_procedure(
+        self, *, org_id: str, created_by: str, now: datetime | None = None
+    ) -> VerifyProcedure:
+        existing = self.get_active_procedure(org_id)
+        if existing is not None:
+            return existing
+        return self.upsert_procedure(
+            org_id=org_id,
+            created_by=created_by,
+            title=DEFAULT_PROCEDURE_TITLE,
+            body=DEFAULT_PROCEDURE_BODY,
+            now=now,
+        )
 
     def create_request(
         self,
@@ -955,6 +1347,9 @@ class PostgresVerifyStore:
         token = mint_token()
         payload = canonical_action_payload(action)
         digest = payload_sha256(payload)
+        procedure = self.ensure_default_procedure(
+            org_id=org_id, created_by=requester_user_id, now=stamp
+        )
         with self._session() as session:
             contact = session.get(VerifyContactRow, contact_id)
             if contact is None or contact.org_id != org_id:
@@ -978,6 +1373,11 @@ class PostgresVerifyStore:
                 approve_token_hash=hash_token(token),
                 approve_token_expires_at=stamp + approve_ttl,
                 approve_token_used_at=None,
+                procedure_key=procedure.procedure_key,
+                procedure_version=procedure.version,
+                procedure_id=procedure.id,
+                callback_status=CallbackStatus.none.value,
+                callback_attempts=0,
                 created_at=stamp,
                 updated_at=stamp,
             )
@@ -1043,6 +1443,7 @@ class PostgresVerifyStore:
                 raise VerifyConflict("Challenge payload does not match the request")
             row.challenge_b64 = challenge_b64
             row.challenge_payload_sha256 = payload_sha256
+            row.challenge_issued_at = stamp
             row.challenge_expires_at = stamp + ttl
             row.updated_at = stamp
             session.flush()
@@ -1055,6 +1456,7 @@ class PostgresVerifyStore:
                 return
             row.challenge_b64 = None
             row.challenge_payload_sha256 = None
+            row.challenge_issued_at = None
             row.challenge_expires_at = None
 
     def update_sign_count(self, contact_id: str, sign_count: int) -> None:
@@ -1064,6 +1466,115 @@ class PostgresVerifyStore:
                 raise VerifyNotFound("Contact not found")
             row.sign_count = sign_count
             row.updated_at = utcnow()
+
+    def mark_callback_triggered(
+        self,
+        request_id: str,
+        *,
+        provider: str,
+        code_hash: str,
+        now: datetime | None = None,
+    ) -> VerifyRequest:
+        stamp = now or utcnow()
+        with self._session() as session:
+            row = session.scalars(
+                select(VerifyRequestRow).where(VerifyRequestRow.id == request_id).with_for_update()
+            ).first()
+            if row is None:
+                raise VerifyNotFound("Request not found")
+            if row.status != RequestStatus.pending.value:
+                raise VerifyConflict("Request is not pending")
+            if row.callback_status == CallbackStatus.triggered.value:
+                return _request_from_row(row)
+            if row.callback_status == CallbackStatus.completed.value:
+                raise VerifyConflict("Callback already completed")
+            row.callback_status = CallbackStatus.triggered.value
+            row.callback_provider = provider
+            row.callback_triggered_at = stamp
+            row.callback_code_hash = code_hash
+            row.callback_attempts = int(row.callback_attempts or 0) + 1
+            row.updated_at = stamp
+            session.flush()
+            return _request_from_row(row)
+
+    def complete_callback_approval(
+        self,
+        request_id: str,
+        *,
+        code_hash: str,
+        evidence_payload: str,
+        evidence_signature: str,
+        evidence_key_id: str,
+        evidence_algorithm: str,
+        now: datetime | None = None,
+    ) -> tuple[VerifyRequest, ApprovalEvent]:
+        stamp = now or utcnow()
+        with self._session() as session:
+            row = session.scalars(
+                select(VerifyRequestRow).where(VerifyRequestRow.id == request_id).with_for_update()
+            ).first()
+            if row is None:
+                raise VerifyNotFound("Request not found")
+            if row.status != RequestStatus.pending.value:
+                raise VerifyConflict("Request is not pending")
+            if row.callback_status != CallbackStatus.triggered.value:
+                raise VerifyConflict("Callback has not been triggered")
+            if not row.callback_code_hash or not tokens_equal(row.callback_code_hash, code_hash):
+                raise VerifyConflict("Callback code is invalid")
+            contact = session.scalars(
+                select(VerifyContactRow)
+                .where(VerifyContactRow.id == row.contact_id)
+                .with_for_update()
+            ).first()
+            if contact is None or contact.status != ContactStatus.enrolled.value:
+                raise VerifyConflict("Contact passkey is not enrolled")
+            event_row = VerifyApprovalEventRow(
+                id=new_event_id(),
+                request_id=request_id,
+                decision=Decision.approved.value,
+                payload_sha256=row.payload_sha256,
+                assertion_json=None,
+                note="callback_fallback",
+                created_at=stamp,
+            )
+            row.status = RequestStatus.approved.value
+            row.approve_token_hash = None
+            row.approve_token_used_at = stamp
+            row.challenge_b64 = None
+            row.challenge_payload_sha256 = None
+            row.challenge_issued_at = None
+            row.challenge_expires_at = None
+            row.callback_status = CallbackStatus.completed.value
+            row.callback_completed_at = stamp
+            row.callback_code_hash = None
+            row.evidence_payload = evidence_payload
+            row.evidence_signature = evidence_signature
+            row.evidence_key_id = evidence_key_id
+            row.evidence_algorithm = evidence_algorithm
+            row.decided_at = stamp
+            row.updated_at = stamp
+            session.add(event_row)
+            session.flush()
+            return _request_from_row(row), _event_from_row(event_row)
+
+    def list_callback_due(
+        self,
+        *,
+        older_than: datetime,
+        limit: int = 50,
+    ) -> list[VerifyRequest]:
+        with self._session() as session:
+            rows = session.scalars(
+                select(VerifyRequestRow)
+                .where(
+                    VerifyRequestRow.status == RequestStatus.pending.value,
+                    VerifyRequestRow.callback_status == CallbackStatus.none.value,
+                    VerifyRequestRow.created_at <= older_than,
+                )
+                .order_by(VerifyRequestRow.created_at.asc(), VerifyRequestRow.id.asc())
+                .limit(limit)
+            ).all()
+            return [_request_from_row(row) for row in rows]
 
     def approve_request(
         self,
@@ -1114,7 +1625,10 @@ class PostgresVerifyStore:
             row.approve_token_used_at = stamp
             row.challenge_b64 = None
             row.challenge_payload_sha256 = None
+            row.challenge_issued_at = None
             row.challenge_expires_at = None
+            if row.callback_status == CallbackStatus.none.value:
+                row.callback_status = CallbackStatus.skipped.value
             row.evidence_payload = evidence_payload
             row.evidence_signature = evidence_signature
             row.evidence_key_id = evidence_key_id
@@ -1161,6 +1675,7 @@ class PostgresVerifyStore:
             row.approve_token_used_at = stamp
             row.challenge_b64 = None
             row.challenge_payload_sha256 = None
+            row.challenge_issued_at = None
             row.challenge_expires_at = None
             row.decided_at = stamp
             row.updated_at = stamp
@@ -1179,6 +1694,7 @@ class PostgresVerifyStore:
             row.status = RequestStatus.expired.value
             row.challenge_b64 = None
             row.challenge_payload_sha256 = None
+            row.challenge_issued_at = None
             row.challenge_expires_at = None
             row.updated_at = stamp
             session.flush()
@@ -1202,6 +1718,7 @@ def _contact_from_row(row: VerifyContactRow) -> VerifyContact:
         email=row.email,
         phone=row.phone,
         status=row.status,
+        contact_source=getattr(row, "contact_source", None) or ContactSource.manual_entry.value,
         enroll_token_expires_at=row.enroll_token_expires_at,
         credential_id=row.credential_id,
         public_key=row.public_key,
@@ -1212,6 +1729,19 @@ def _contact_from_row(row: VerifyContactRow) -> VerifyContact:
         enrolled_at=row.enrolled_at,
         created_at=row.created_at,
         updated_at=row.updated_at,
+    )
+
+
+def _procedure_from_row(row: VerifyProcedureRow) -> VerifyProcedure:
+    return VerifyProcedure(
+        id=row.id,
+        org_id=row.org_id,
+        procedure_key=row.procedure_key,
+        version=row.version,
+        title=row.title,
+        body=row.body,
+        created_by=row.created_by,
+        created_at=row.created_at,
     )
 
 
@@ -1232,9 +1762,19 @@ def _request_from_row(row: VerifyRequestRow) -> VerifyRequest:
         payload_sha256_value=row.payload_sha256,
         approve_token_expires_at=row.approve_token_expires_at,
         approve_token_used_at=row.approve_token_used_at,
+        procedure_key=getattr(row, "procedure_key", None),
+        procedure_version=getattr(row, "procedure_version", None),
+        procedure_id=getattr(row, "procedure_id", None),
         challenge_b64=row.challenge_b64,
         challenge_payload_sha256=row.challenge_payload_sha256,
+        challenge_issued_at=getattr(row, "challenge_issued_at", None),
         challenge_expires_at=row.challenge_expires_at,
+        callback_status=getattr(row, "callback_status", None) or CallbackStatus.none.value,
+        callback_provider=getattr(row, "callback_provider", None),
+        callback_triggered_at=getattr(row, "callback_triggered_at", None),
+        callback_completed_at=getattr(row, "callback_completed_at", None),
+        callback_code_hash=getattr(row, "callback_code_hash", None),
+        callback_attempts=int(getattr(row, "callback_attempts", 0) or 0),
         evidence_payload=row.evidence_payload,
         evidence_signature=row.evidence_signature,
         evidence_key_id=row.evidence_key_id,

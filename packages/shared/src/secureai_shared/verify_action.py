@@ -26,8 +26,46 @@ CURRENCY = re.compile(r"^[A-Z]{3}$")
 _HASH_HEX = re.compile(r"^[a-f0-9]{64}$")
 
 
+def _script_bucket(char: str) -> str | None:
+    """Coarse script bucket for mixed-script / lookalike detection.
+
+    Latin stays Latin. Cyrillic, Greek, and a few other alphabetic ranges that
+    commonly supply lookalike letters are tracked separately. Digits,
+    punctuation, and Common/Inherited marks are ignored.
+    """
+
+    code = ord(char)
+    if (0x0041 <= code <= 0x005A) or (0x0061 <= code <= 0x007A) or (0x00C0 <= code <= 0x024F):
+        return "latin"
+    if 0x0370 <= code <= 0x03FF or 0x1F00 <= code <= 0x1FFF:
+        return "greek"
+    if 0x0400 <= code <= 0x04FF or 0x0500 <= code <= 0x052F:
+        return "cyrillic"
+    if 0x0530 <= code <= 0x058F:
+        return "armenian"
+    category = unicodedata.category(char)
+    if category.startswith("L"):
+        return f"other:{category}"
+    return None
+
+
+def has_mixed_script_confusables(value: str) -> bool:
+    """True when Latin letters are mixed with another alphabetic script."""
+
+    buckets: set[str] = set()
+    for char in value:
+        bucket = _script_bucket(char)
+        if bucket is not None:
+            buckets.add(bucket.split(":", 1)[0])
+    if "latin" in buckets and len(buckets) > 1:
+        return True
+    # Non-Latin alphabetic scripts mixed with each other (e.g. Greek + Cyrillic).
+    alphabetic = {item for item in buckets if item != "other"}
+    return len(alphabetic) > 1
+
+
 def sanitize_display_text(value: str, *, field: str = "text") -> str:
-    """NFC-normalize and reject control / format (Cf) characters used for spoofing."""
+    """NFC-normalize and reject control / format / mixed-script confusables."""
 
     normalized = unicodedata.normalize("NFC", value.strip())
     if not normalized:
@@ -36,6 +74,8 @@ def sanitize_display_text(value: str, *, field: str = "text") -> str:
         category = unicodedata.category(char)
         if category == "Cf" or ord(char) < 32 or ord(char) == 127:
             raise ValueError(f"{field} contains disallowed characters")
+    if has_mixed_script_confusables(normalized):
+        raise ValueError(f"{field} mixes scripts in a way that can spoof lookalike letters")
     return normalized
 
 

@@ -89,3 +89,26 @@ def test_sanitize_rejects_bidi_and_zero_width() -> None:
     with pytest.raises(ValueError, match="disallowed"):
         sanitize_display_text("ACME\u200bCorp", field="payee")
     assert sanitize_display_text("  ACME Corp  ", field="payee") == "ACME Corp"
+
+
+def test_sanitize_rejects_cyrillic_lookalike_mixed_with_latin() -> None:
+    # Cyrillic "а" (U+0430) looks like Latin "a".
+    with pytest.raises(ValueError, match="mixes scripts|spoof"):
+        sanitize_display_text("ACME Cоrp", field="payee")  # о is Cyrillic
+    with pytest.raises(ValueError, match="mixes scripts|spoof"):
+        sanitize_display_text("Payее", field="payee")  # е is Cyrillic
+    assert sanitize_display_text("ACME Corp", field="payee") == "ACME Corp"
+
+
+def test_build_payment_rejects_confusable_payee() -> None:
+    with pytest.raises(Exception, match="mixes scripts|spoof|payee"):
+        build_payment_action(
+            request_id="vrf_dddddddddddd",
+            initiator_id="user_dev",
+            origin=ActionOrigin.human,
+            amount="10",
+            currency="USD",
+            payee="АCME",  # Cyrillic А
+            account_number="1111222233334444",
+            account_pepper=PEPPER,
+        )

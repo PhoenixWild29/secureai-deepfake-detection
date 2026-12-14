@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -27,12 +27,11 @@ from secureai_shared.attestation import (
     ALGORITHM,
     NOT_CONFIGURED,
     AttestationKey,
-    canonical_json,
-    iso_utc,
     may_issue_attestation,
 )
 from secureai_shared.billing import effective_plan
 from secureai_shared.models import AuthContext
+from secureai_shared.proxy import client_ip_from_headers, parse_trusted_proxies
 from secureai_shared.verify_action import (
     ActionOrigin,
     ActionType,
@@ -43,11 +42,20 @@ from secureai_shared.verify_action import (
     parse_action,
     payload_sha256,
 )
+from secureai_shared.verify_callback import mint_callback_code
+from secureai_shared.verify_evidence import (
+    assertion_material,
+    build_compliance_evidence,
+    verify_evidence_signature,
+)
 from secureai_shared.verify_store import (
+    CallbackStatus,
+    ContactSource,
     ContactStatus,
     RequestStatus,
     VerifyConflict,
     VerifyNotFound,
+    hash_token,
     new_request_id,
     public_action,
     utcnow,
@@ -74,6 +82,7 @@ class ContactCreate(BaseModel):
     display_name: str = Field(min_length=1, max_length=120)
     email: str | None = Field(default=None, max_length=255)
     phone: str | None = Field(default=None, max_length=32)
+    contact_source: Literal["vendor_master", "prior_invoice", "manual_entry", "other"] = "manual_entry"
 
 
 class ContactView(BaseModel):
@@ -83,10 +92,55 @@ class ContactView(BaseModel):
     email: str | None
     phone: str | None
     status: str
+    contact_source: str
     enrolled_at: datetime | None
     created_at: datetime
     updated_at: datetime
     delivery: DeliveryView | None = None
+
+
+class ProcedureUpsert(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    body: str = Field(min_length=1, max_length=20_000)
+    procedure_key: str = Field(default="default", min_length=1, max_length=64)
+
+
+class ProcedureView(BaseModel):
+    id: str
+    org_id: str
+    procedure_key: str
+    version: int
+    title: str
+    body: str
+    created_by: str
+    created_at: datetime
+
+
+class ReceiptVerifyBody(BaseModel):
+    payload: str = Field(min_length=1, max_length=200_000)
+    signature: str = Field(min_length=1, max_length=512)
+    key_id: str | None = Field(default=None, max_length=64)
+
+
+class ReceiptVerifyResult(BaseModel):
+    valid: bool
+    key_id: str | None = None
+    algorithm: str | None = None
+    public_key: str | None = None
+
+
+class CallbackTriggerView(BaseModel):
+    request_id: str
+    status: str
+    callback_status: str
+    provider: str | None = None
+    detail: str | None = None
+    # Dev console only.
+    code: str | None = None
+
+
+class CallbackCompleteBody(BaseModel):
+    code: str = Field(min_length=4, max_length=12)
 
 
 class RequestCreate(BaseModel):
@@ -173,15 +227,34 @@ class CredentialBody(BaseModel):
     credential: dict[str, Any]
 
 
-def _client_host(request: Request) -> str:
+def _peer_host(request: Request) -> str:
     client = request.client
     if client is None or not client.host:
         return "unknown"
     return client.host
 
 
-def _limit_public(request: Request) -> None:
-    if not request.app.state.limiter.allow("verify_public", _client_host(request)):
+def _client_host(request: Request) -> str:
+    """Public rate-limit identity: real client IP behind a trusted proxy."""
+
+    settings = request.app.state.settings
+    trusted = parse_trusted_proxies(settings.trusted_proxy_ips)
+    return client_ip_from_headers(
+        peer=_peer_host(request),
+        forwarded_for=request.headers.get("x-forwarded-for"),
+        trusted_proxies=trusted,
+    )
+
+
+def _public_rate_key(request: Request, token: str | None = None) -> str:
+    ip = _client_host(request)
+    if token:
+        return f"{ip}:{hash_token(token)[:12]}"
+    return ip
+
+
+def _limit_public(request: Request, token: str | None = None) -> None:
+    if not request.app.state.limiter.allow("verify_public", _public_rate_key(request, token)):
         raise HTTPException(status_code=429, detail="Too many requests")
 
 
@@ -232,10 +305,7 @@ def _clean_phone(value: str | None) -> str | None:
 def _rp(request: Request):
     settings = request.app.state.settings
     try:
-        return relying_party_from_settings(
-            public_app_url=settings.public_app_url,
-            cors_origins=settings.cors_origins,
-        )
+        return relying_party_from_settings(public_app_url=settings.public_app_url)
     except WebAuthnError as exc:
         raise HTTPException(status_code=503, detail=exc.detail) from exc
 
@@ -284,6 +354,8 @@ def _assert_payload_integrity(row: object, *, require_challenge: bool = False) -
 
 
 def _contact_view(contact: object, delivery: DeliveryView | None = None) -> ContactView:
+    source = getattr(contact, "contact_source", ContactSource.manual_entry)
+    source_value = source.value if hasattr(source, "value") else str(source)
     return ContactView(
         id=contact.id,  # type: ignore[attr-defined]
         org_id=contact.org_id,  # type: ignore[attr-defined]
@@ -291,10 +363,24 @@ def _contact_view(contact: object, delivery: DeliveryView | None = None) -> Cont
         email=contact.email,  # type: ignore[attr-defined]
         phone=contact.phone,  # type: ignore[attr-defined]
         status=contact.status.value,  # type: ignore[attr-defined]
+        contact_source=source_value,
         enrolled_at=contact.enrolled_at,  # type: ignore[attr-defined]
         created_at=contact.created_at,  # type: ignore[attr-defined]
         updated_at=contact.updated_at,  # type: ignore[attr-defined]
         delivery=delivery,
+    )
+
+
+def _procedure_view(row: object) -> ProcedureView:
+    return ProcedureView(
+        id=row.id,  # type: ignore[attr-defined]
+        org_id=row.org_id,  # type: ignore[attr-defined]
+        procedure_key=row.procedure_key,  # type: ignore[attr-defined]
+        version=row.version,  # type: ignore[attr-defined]
+        title=row.title,  # type: ignore[attr-defined]
+        body=row.body,  # type: ignore[attr-defined]
+        created_by=row.created_by,  # type: ignore[attr-defined]
+        created_at=row.created_at,  # type: ignore[attr-defined]
     )
 
 
@@ -360,30 +446,97 @@ def _require_evidence_plan(request: Request, user: AuthContext, org_id: str) -> 
     raise HTTPException(status_code=402, detail="Verify evidence requires a Pro or Team plan.")
 
 
-def _evidence_payload(*, request_row: object, decided_at: datetime) -> str:
-    # Evidence is built from the frozen canonical payload, not re-parsed columns.
-    action = parse_action(json.loads(request_row.canonical_payload))  # type: ignore[attr-defined]
-    digest = payload_sha256(request_row.canonical_payload)  # type: ignore[attr-defined]
-    body = {
-        "type": "secureai.verify.evidence",
-        "version": 1,
-        "request_id": request_row.id,  # type: ignore[attr-defined]
-        "org_id": request_row.org_id,  # type: ignore[attr-defined]
-        "contact_id": request_row.contact_id,  # type: ignore[attr-defined]
-        "status": "approved",
-        "action": {
-            "version": action.version,
-            "action_type": action.action_type.value,
-            "origin": action.origin.value,
-            "initiator_id": action.initiator_id,
-            "request_id": action.request_id,
-            "parameters": action.parameters,
-            "display_summary": action.display_summary,
-        },
-        "action_payload_sha256": digest,
-        "approved_at": iso_utc(decided_at),
+def _callback_fallback_dict(request_row: object) -> dict[str, Any] | None:
+    status = getattr(request_row, "callback_status", CallbackStatus.none)
+    status_value = status.value if hasattr(status, "value") else str(status)
+    if status_value in {CallbackStatus.none.value, CallbackStatus.skipped.value}:
+        return None
+    from secureai_shared.attestation import iso_utc as _iso
+
+    triggered = getattr(request_row, "callback_triggered_at", None)
+    completed = getattr(request_row, "callback_completed_at", None)
+    return {
+        "provider": getattr(request_row, "callback_provider", None),
+        "status": status_value,
+        "triggered_at": _iso(triggered) if triggered else None,
+        "completed_at": _iso(completed) if completed else None,
+        "attempts": int(getattr(request_row, "callback_attempts", 0) or 0),
     }
-    return canonical_json(body)
+
+
+def _evidence_payload(
+    *,
+    request_row: object,
+    contact: object,
+    decided_at: datetime,
+    confirmation_channel: str,
+    passkey: dict[str, Any] | None,
+    rp_id: str | None,
+    origin: str | None,
+    challenge_b64: str | None = None,
+) -> str:
+    action = parse_action(json.loads(request_row.canonical_payload))  # type: ignore[attr-defined]
+    source = getattr(contact, "contact_source", ContactSource.manual_entry)
+    source_value = source.value if hasattr(source, "value") else str(source)
+    return build_compliance_evidence(
+        request_id=request_row.id,  # type: ignore[attr-defined]
+        org_id=request_row.org_id,  # type: ignore[attr-defined]
+        contact_id=request_row.contact_id,  # type: ignore[attr-defined]
+        action=action,
+        action_payload=request_row.canonical_payload,  # type: ignore[attr-defined]
+        decided_at=decided_at,
+        procedure_key=getattr(request_row, "procedure_key", None),
+        procedure_version=getattr(request_row, "procedure_version", None),
+        contact_source=source_value,
+        contact_created_by=contact.created_by,  # type: ignore[attr-defined]
+        contact_created_at=contact.created_at,  # type: ignore[attr-defined]
+        contact_enrolled_at=contact.enrolled_at,  # type: ignore[attr-defined]
+        confirmation_channel=confirmation_channel,
+        request_created_at=request_row.created_at,  # type: ignore[attr-defined]
+        challenge_issued_at=getattr(request_row, "challenge_issued_at", None),
+        callback_fallback=_callback_fallback_dict(request_row),
+        passkey=passkey,
+        rp_id=rp_id,
+        origin=origin,
+        challenge_b64=challenge_b64,
+    )
+
+
+def _maybe_trigger_callback(request: Request, row: object) -> object:
+    """Trigger voice callback when the passkey window elapses and the request is still pending."""
+
+    if row.status is not RequestStatus.pending:  # type: ignore[attr-defined]
+        return row
+    callback_status = getattr(row, "callback_status", CallbackStatus.none)
+    if callback_status is not CallbackStatus.none:
+        return row
+    settings = request.app.state.settings
+    window = timedelta(seconds=settings.verify_callback_fallback_seconds)
+    if row.created_at + window > utcnow():  # type: ignore[attr-defined]
+        return row
+    store = request.app.state.verify
+    contact = store.get_contact(row.contact_id)  # type: ignore[attr-defined]
+    params = row.action.parameters  # type: ignore[attr-defined]
+    code = mint_callback_code()
+    result = request.app.state.verify_callback.place_callback(
+        to=None if contact is None else contact.phone,
+        amount=params.get("amount") if isinstance(params, dict) else None,
+        payee=params.get("payee") or params.get("vendor") if isinstance(params, dict) else None,
+        correlation_id=row.id,  # type: ignore[attr-defined]
+        code=code,
+        auth_mode=settings.auth_mode,
+    )
+    if result.status not in {"triggered", "stubbed"}:
+        return row
+    try:
+        return store.mark_callback_triggered(
+            row.id,  # type: ignore[attr-defined]
+            provider=result.provider,
+            code_hash=hash_token(code),
+        )
+    except VerifyConflict:
+        refreshed = store.get_request(row.id)  # type: ignore[attr-defined]
+        return refreshed or row
 
 
 def _maybe_expire(store: object, row: object) -> object:
@@ -412,6 +565,7 @@ def create_contact(
         email=_clean_email(body.email),
         phone=_clean_phone(body.phone),
         created_by=user.subject,
+        contact_source=ContactSource(body.contact_source),
     )
     link = f"{request.app.state.settings.public_app_url.rstrip('/')}/enroll/{token}"
     destination = contact.email or contact.phone
@@ -473,9 +627,68 @@ def revoke_contact(
     return _contact_view(contact)
 
 
+@router.get("/v1/verify/procedures/active", response_model=ProcedureView)
+def get_active_procedure(
+    request: Request,
+    user: Annotated[AuthContext, Depends(require_user)],
+) -> ProcedureView:
+    _limit_authed(request, user)
+    org_id, _role = _require_workspace(request, user)
+    store = request.app.state.verify
+    procedure = store.ensure_default_procedure(org_id=org_id, created_by=user.subject)
+    return _procedure_view(procedure)
+
+
+@router.put("/v1/verify/procedures", response_model=ProcedureView)
+def upsert_procedure(
+    body: ProcedureUpsert,
+    request: Request,
+    user: Annotated[AuthContext, Depends(require_user)],
+) -> ProcedureView:
+    _limit_authed(request, user)
+    org_id, role = _require_workspace(request, user)
+    if role not in _MANAGERS:
+        raise HTTPException(status_code=403, detail="Only owners and admins can update verification procedures")
+    key = body.procedure_key.strip().lower()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", key):
+        raise HTTPException(status_code=400, detail="procedure_key is invalid")
+    procedure = request.app.state.verify.upsert_procedure(
+        org_id=org_id,
+        created_by=user.subject,
+        title=body.title.strip(),
+        body=body.body.strip(),
+        procedure_key=key,
+    )
+    return _procedure_view(procedure)
+
+
+@router.post("/v1/verify/receipts/verify", response_model=ReceiptVerifyResult)
+def verify_receipt(body: ReceiptVerifyBody, request: Request) -> ReceiptVerifyResult:
+    """Check an evidence receipt signature. Public; rate-limited by client IP."""
+
+    _limit_public(request)
+    key = request.app.state.attestation_key
+    if not isinstance(key, AttestationKey):
+        raise HTTPException(status_code=503, detail=NOT_CONFIGURED)
+    valid = verify_evidence_signature(
+        key=key,
+        payload=body.payload,
+        signature=body.signature,
+        key_id=body.key_id,
+    )
+    if not valid:
+        return ReceiptVerifyResult(valid=False)
+    return ReceiptVerifyResult(
+        valid=True,
+        key_id=key.key_id,
+        algorithm=ALGORITHM,
+        public_key=key.public_pem,
+    )
+
+
 @router.get("/v1/verify/enroll/{token}", response_model=PublicEnrollView)
 def public_enroll_status(token: str, request: Request) -> PublicEnrollView:
-    _limit_public(request)
+    _limit_public(request, token)
     contact = request.app.state.verify.get_contact_by_enroll_token(token)
     if contact is None:
         raise HTTPException(status_code=404, detail="Enrollment link is invalid or expired")
@@ -489,7 +702,7 @@ def public_enroll_status(token: str, request: Request) -> PublicEnrollView:
 
 @router.post("/v1/verify/enroll/{token}/options")
 def public_enroll_options(token: str, request: Request) -> dict[str, Any]:
-    _limit_public(request)
+    _limit_public(request, token)
     contact = request.app.state.verify.get_contact_by_enroll_token(token)
     if contact is None:
         raise HTTPException(status_code=404, detail="Enrollment link is invalid or expired")
@@ -509,7 +722,7 @@ def public_enroll_options(token: str, request: Request) -> dict[str, Any]:
 
 @router.post("/v1/verify/enroll/{token}", response_model=PublicEnrollView)
 def public_enroll_complete(token: str, body: CredentialBody, request: Request) -> PublicEnrollView:
-    _limit_public(request)
+    _limit_public(request, token)
     contact = request.app.state.verify.get_contact_by_enroll_token(token)
     if contact is None:
         raise HTTPException(status_code=404, detail="Enrollment link is invalid or expired")
@@ -717,7 +930,7 @@ def get_evidence_pdf(
 
 @router.get("/v1/verify/approve/{token}", response_model=PublicApproveView)
 def public_approve_status(token: str, request: Request) -> PublicApproveView:
-    _limit_public(request)
+    _limit_public(request, token)
     store = request.app.state.verify
     row = store.get_request_by_approve_token(token)
     if row is None:
@@ -726,6 +939,7 @@ def public_approve_status(token: str, request: Request) -> PublicApproveView:
     row = _maybe_expire(store, row)
     if row.status is not RequestStatus.pending:
         raise HTTPException(status_code=409, detail=f"Request is {row.status.value}")
+    row = _maybe_trigger_callback(request, row)
     contact = store.get_contact(row.contact_id)
     return PublicApproveView(
         request_id=row.id,
@@ -738,7 +952,7 @@ def public_approve_status(token: str, request: Request) -> PublicApproveView:
 
 @router.post("/v1/verify/approve/{token}/options")
 def public_approve_options(token: str, request: Request) -> dict[str, Any]:
-    _limit_public(request)
+    _limit_public(request, token)
     store = request.app.state.verify
     row = store.get_request_by_approve_token(token)
     if row is None:
@@ -768,7 +982,7 @@ def public_approve_options(token: str, request: Request) -> dict[str, Any]:
 
 @router.post("/v1/verify/approve/{token}", response_model=PublicDecisionView)
 def public_approve(token: str, body: CredentialBody, request: Request) -> PublicDecisionView:
-    _limit_public(request)
+    _limit_public(request, token)
     store = request.app.state.verify
     row = store.get_request_by_approve_token(token)
     if row is None:
@@ -797,9 +1011,10 @@ def public_approve(token: str, body: CredentialBody, request: Request) -> Public
         raise HTTPException(status_code=409, detail="Contact passkey is not enrolled")
 
     challenge_b64 = row.challenge_b64
+    rp = _rp(request)
     try:
         new_sign_count = verify_authentication(
-            rp=_rp(request),
+            rp=rp,
             credential=body.credential,
             expected_challenge_b64=challenge_b64,
             credential_public_key_b64=contact.public_key,
@@ -810,7 +1025,20 @@ def public_approve(token: str, body: CredentialBody, request: Request) -> Public
 
     key = _attestation_key(request)
     decided_at = utcnow()
-    evidence = _evidence_payload(request_row=row, decided_at=decided_at)
+    passkey = assertion_material(body.credential)
+    if not passkey.get("credential_id"):
+        passkey["credential_id"] = contact.credential_id
+    passkey["challenge_b64"] = challenge_b64
+    evidence = _evidence_payload(
+        request_row=row,
+        contact=contact,
+        decided_at=decided_at,
+        confirmation_channel="passkey",
+        passkey=passkey,
+        rp_id=rp.id,
+        origin=rp.origins[0] if rp.origins else None,
+        challenge_b64=challenge_b64,
+    )
     signature = key.sign(evidence)
     try:
         updated, _event = store.approve_request(
@@ -830,9 +1058,125 @@ def public_approve(token: str, body: CredentialBody, request: Request) -> Public
     return _public_decision_view(updated)
 
 
+@router.post("/v1/verify/approve/{token}/callback/trigger", response_model=CallbackTriggerView)
+def public_callback_trigger(token: str, request: Request) -> CallbackTriggerView:
+    """Trigger callback fallback when the passkey window has elapsed."""
+
+    _limit_public(request, token)
+    store = request.app.state.verify
+    settings = request.app.state.settings
+    row = store.get_request_by_approve_token(token)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Approval link is invalid, used, or expired")
+    row = _maybe_expire(store, row)
+    if row.status is not RequestStatus.pending:
+        raise HTTPException(status_code=409, detail=f"Request is {row.status.value}")
+    if row.callback_status is CallbackStatus.triggered:
+        return CallbackTriggerView(
+            request_id=row.id,
+            status=row.status.value,
+            callback_status=row.callback_status.value,
+            provider=row.callback_provider,
+            detail="Callback already triggered",
+        )
+    window = timedelta(seconds=settings.verify_callback_fallback_seconds)
+    if row.created_at + window > utcnow():
+        raise HTTPException(
+            status_code=409,
+            detail="Callback fallback is not available until the passkey window elapses",
+        )
+    contact = store.get_contact(row.contact_id)
+    params = row.action.parameters
+    code = mint_callback_code()
+    result = request.app.state.verify_callback.place_callback(
+        to=None if contact is None else contact.phone,
+        amount=params.get("amount") if isinstance(params, dict) else None,
+        payee=params.get("payee") or params.get("vendor") if isinstance(params, dict) else None,
+        correlation_id=row.id,
+        code=code,
+        auth_mode=settings.auth_mode,
+    )
+    if result.status == "refused":
+        raise HTTPException(status_code=503, detail=result.detail or "Callback provider refused")
+    try:
+        updated = store.mark_callback_triggered(
+            row.id,
+            provider=result.provider,
+            code_hash=hash_token(code),
+        )
+    except VerifyConflict as exc:
+        raise HTTPException(status_code=409, detail=exc.detail) from exc
+    allow_code = settings.auth_mode == "dev" and result.provider == "console"
+    return CallbackTriggerView(
+        request_id=updated.id,
+        status=updated.status.value,
+        callback_status=updated.callback_status.value,
+        provider=updated.callback_provider,
+        detail=result.detail,
+        code=result.code if allow_code else None,
+    )
+
+
+@router.post("/v1/verify/approve/{token}/callback", response_model=PublicDecisionView)
+def public_callback_complete(
+    token: str, body: CallbackCompleteBody, request: Request
+) -> PublicDecisionView:
+    _limit_public(request, token)
+    store = request.app.state.verify
+    row = store.get_request_by_approve_token(token)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Approval link is invalid, used, or expired")
+    row = _maybe_expire(store, row)
+    if row.status is not RequestStatus.pending:
+        raise HTTPException(status_code=409, detail=f"Request is {row.status.value}")
+    if row.callback_status is not CallbackStatus.triggered:
+        raise HTTPException(status_code=409, detail="Callback has not been triggered")
+    contact = store.get_contact(row.contact_id)
+    if contact is None or contact.status is not ContactStatus.enrolled:
+        raise HTTPException(status_code=409, detail="Contact passkey is not enrolled")
+    try:
+        _assert_payload_integrity(row)
+    except HTTPException:
+        raise
+    key = _attestation_key(request)
+    decided_at = utcnow()
+    # Mark completed fields onto a copy used for evidence before the store clears the code hash.
+    from dataclasses import replace as _replace
+
+    evidence_row = _replace(
+        row,
+        callback_status=CallbackStatus.completed,
+        callback_completed_at=decided_at,
+    )
+    evidence = _evidence_payload(
+        request_row=evidence_row,
+        contact=contact,
+        decided_at=decided_at,
+        confirmation_channel="callback",
+        passkey=None,
+        rp_id=None,
+        origin=None,
+    )
+    signature = key.sign(evidence)
+    try:
+        updated, _event = store.complete_callback_approval(
+            row.id,
+            code_hash=hash_token(body.code.strip()),
+            evidence_payload=evidence,
+            evidence_signature=signature,
+            evidence_key_id=key.key_id,
+            evidence_algorithm=ALGORITHM,
+            now=decided_at,
+        )
+    except VerifyConflict as exc:
+        raise HTTPException(status_code=409, detail=exc.detail) from exc
+    logger.info("verify request approved via callback id=%s", updated.id)
+    return _public_decision_view(updated)
+
+
 @router.post("/v1/verify/approve/{token}/deny", response_model=PublicDecisionView)
 def public_deny(token: str, body: DenyBody, request: Request) -> PublicDecisionView:
-    _limit_public(request)
+    _limit_public(request, token)
     store = request.app.state.verify
     row = store.get_request_by_approve_token(token)
     if row is None:
