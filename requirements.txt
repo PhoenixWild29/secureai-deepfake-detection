@@ -94,7 +94,7 @@ tf_keras>=2.0.0
 yt-dlp>=2023.12.30
 
 # Solana blockchain integration
-solana>=0.30.0
+solana>=0.42.0
 solders>=0.29.0
 base58>=2.1.0
 
