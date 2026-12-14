@@ -6,10 +6,11 @@ python-multipart==0.0.33
 sqlalchemy==2.1.6
 alembic==1.20.1
 psycopg[binary]==3.3.6
+# Keep redis-py aligned with apps/worker/requirements.txt.
 redis==8.1.0
 PyJWT[crypto]==2.15.1
-cryptography==46.0.7
-boto3==1.43.123
+cryptography==50.0.2
+boto3==1.44.23
 stripe==16.1.0
 fpdf2==2.9.0
 # WebAuthn for SecureAI Verify passkeys. Pinned 2026-12-14.

@@ -7,6 +7,7 @@ on:
     branches: [ main, master, develop ]
 
 env:
+  # Production / legacy Flask tree target. Rebuild CI uses 3.12 in rebuild.yml.
   PYTHON_VERSION: '3.11'
   NODE_VERSION: '18'
 
@@ -29,24 +30,23 @@ jobs:
     - name: Install system dependencies
       run: |
         sudo apt-get update
-        sudo apt-get install -y libgl1 libglib2.0-0 || true
+        sudo apt-get install -y libgl1 libglib2.0-0
     
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip setuptools wheel
         pip install flake8 black isort mypy pylint bandit safety
-        if [ -f requirements.txt ]; then 
-          pip install -r requirements.txt || echo "Some dependencies failed, continuing..."
+        pip install torch torchvision
+        if [ -f requirements.txt ]; then
+          pip install -r requirements.txt
         fi
     
     - name: Check code formatting with Black
-      run: |
-        black --check --diff . || echo "Black formatting issues found"
+      run: black --check --diff .
       continue-on-error: true
     
     - name: Check import ordering with isort
-      run: |
-        isort --check-only --diff . || echo "Import ordering issues found"
+      run: isort --check-only --diff .
       continue-on-error: true
     
     - name: Lint with flake8
@@ -57,31 +57,30 @@ jobs:
         flake8 api.py database/ storage/ monitoring/ performance/ utils/ --count --max-complexity=10 --max-line-length=127 --extend-ignore=E501,E128,E301,E302,E305,E306,E402,E722,W291,W292,W293,W391,F401,F541,C901 --statistics --exclude=tests,integration,external,ai_model
     
     - name: Type checking with mypy
-      run: |
-        mypy . --ignore-missing-imports || echo "Type checking issues found"
+      run: mypy . --ignore-missing-imports
       continue-on-error: true
     
     - name: Security scan with Bandit
       run: |
-        bandit -r . -f json -o bandit-report.json || true
-        bandit -r . -ll || echo "Security issues found"
+        bandit -r . -f json -o bandit-report.json
+        bandit -r . -ll
       continue-on-error: true
     
     - name: Dependency security check
-      run: |
-        safety check --json || echo "Dependency vulnerabilities found"
+      run: safety check --json
       continue-on-error: true
 
   # Python Unit Tests
   python-tests:
     name: Python Unit Tests
-    # Pin 24.04: ubuntu-latest (26.04) no longer ships Python 3.9 for setup-python.
     runs-on: ubuntu-24.04
     
     strategy:
       fail-fast: false
       matrix:
-        python-version: ['3.9', '3.10', '3.11']
+        # Production target is 3.11. 3.9/3.10 dropped: solana>=0.30 requires
+        # Python >=3.11, and masked installs previously hid that failure.
+        python-version: ['3.11']
     
     steps:
     - name: Checkout code
@@ -96,28 +95,22 @@ jobs:
     - name: Install system dependencies
       run: |
         sudo apt-get update
-        sudo apt-get install -y libgl1 libglib2.0-0 || true
+        sudo apt-get install -y libgl1 libglib2.0-0
     
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip setuptools wheel
         pip install pytest pytest-cov pytest-asyncio pytest-mock
-        # Install core dependencies first
-        pip install torch torchvision || echo "PyTorch install issue"
-        # Install optional dependencies with error handling
-        pip install open-clip-torch>=2.20.0 || echo "open-clip-torch optional, continuing"
-        if [ -f requirements.txt ]; then 
-          pip install -r requirements.txt || echo "Some requirements failed, continuing..."
-        fi
+        # CPU PyTorch (not pinned in requirements.txt — see that file).
+        pip install torch torchvision
+        pip install -r requirements.txt
     
     - name: Run Python tests
       run: |
-        if [ -d "tests" ]; then
-          pytest tests/ -v --cov=. --cov-report=xml --cov-report=html --cov-report=term
-        else
-          echo "No tests directory found, skipping tests"
-        fi
-      continue-on-error: true
+        # Offline Flask unit suite via test_client. Live-server MLOps suites
+        # (functional/adversarial/bias/performance) need a running API on :5000
+        # and are not part of this job.
+        pytest tests/test_api_endpoints.py -v --cov=. --cov-report=xml --cov-report=html --cov-report=term
     
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v3
@@ -152,31 +145,27 @@ jobs:
           echo "No package.json found, skipping frontend tests"
           exit 0
         fi
-      continue-on-error: true
     
     - name: Run linting
       working-directory: secureai-guardian
       run: |
         if [ -f "package.json" ]; then
-          npm run lint || echo "Linting issues found"
+          npm run lint
         fi
-      continue-on-error: true
     
     - name: Run tests
       working-directory: secureai-guardian
       run: |
         if [ -f "package.json" ]; then
-          npm test || echo "Tests failed or not configured"
+          npm test
         fi
-      continue-on-error: true
     
     - name: Build frontend
       working-directory: secureai-guardian
       run: |
         if [ -f "package.json" ]; then
-          npm run build || echo "Build failed or not configured"
+          npm run build
         fi
-      continue-on-error: true
 
   # Integration Tests
   integration-tests:
@@ -221,15 +210,14 @@ jobs:
     - name: Install system dependencies
       run: |
         sudo apt-get update
-        sudo apt-get install -y libgl1 libglib2.0-0 || true
+        sudo apt-get install -y libgl1 libglib2.0-0
     
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip setuptools wheel
         pip install pytest pytest-asyncio
-        if [ -f requirements.txt ]; then 
-          pip install -r requirements.txt || echo "Some requirements failed, continuing..."
-        fi
+        pip install torch torchvision
+        pip install -r requirements.txt
     
     - name: Run integration tests
       env:
@@ -241,7 +229,6 @@ jobs:
         else
           echo "No integration tests found"
         fi
-      continue-on-error: true
 
   # Build Summary
   build-summary:
@@ -262,10 +249,12 @@ jobs:
         echo ""
         
         if [[ "${{ needs.code-quality.result }}" == "success" ]] && \
-           [[ "${{ needs.python-tests.result }}" == "success" ]]; then
+           [[ "${{ needs.python-tests.result }}" == "success" ]] && \
+           [[ "${{ needs.frontend-tests.result }}" == "success" ]] && \
+           [[ "${{ needs.integration-tests.result }}" == "success" ]]; then
           echo "✅ Build PASSED - Ready for deployment"
           exit 0
         else
-          echo "⚠️ Build completed with warnings - Review required"
-          exit 0
+          echo "❌ Build FAILED - required jobs did not succeed"
+          exit 1
         fi
