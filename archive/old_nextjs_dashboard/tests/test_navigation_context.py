@@ -95,8 +95,6 @@ class TestNavigationContextAPI:
                             icon="bar-chart",
                             description="Analytics and insights",
                             required_permission=NavigationPermission.READ,
-                        badge=None,
-                        metadata=None,
                             badge=None,
                             metadata=None
                         )

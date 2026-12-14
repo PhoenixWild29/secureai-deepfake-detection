@@ -48,8 +48,8 @@ class APITestCase(unittest.TestCase):
         response = self.app.get('/api/health')
         self.assertEqual(response.status_code, 200)
         data = json.loads(response.data)
-        self.assertIn('healthy', data)
-        self.assertTrue(data['healthy'])
+        self.assertEqual(data.get('status'), 'healthy')
+        self.assertIn('version', data)
     
     def test_analyze_endpoint_no_file(self):
         """Test analyze endpoint without file"""
@@ -69,12 +69,13 @@ class APITestCase(unittest.TestCase):
         self.assertIsInstance(data['total_analyses'], int)
     
     def test_security_audit_endpoint(self):
-        """Test security audit endpoint"""
-        # Note: This requires authentication in production
-        # For testing, we'll check if endpoint exists
-        response = self.app.get('/api/security/audit')
-        # Should return 401 (unauthorized) or 200 (if auth disabled)
-        self.assertIn(response.status_code, [200, 401])
+        """Test security audit endpoint (POST-only)."""
+        # Route is registered as POST; GET must be method-not-allowed.
+        get_response = self.app.get('/api/security/audit')
+        self.assertEqual(get_response.status_code, 405)
+        # POST without auth body should still reach the handler (not 404).
+        post_response = self.app.post('/api/security/audit', json={})
+        self.assertIn(post_response.status_code, [200, 400, 401, 422])
 
 
 class DatabaseTestCase(unittest.TestCase):

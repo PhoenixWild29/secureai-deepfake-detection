@@ -1,14 +1,30 @@
-# Keep rebuild Python and web dependencies current, including the
-# publicsuffixlist PSL snapshot used for Verify DKIM alignment.
+# Weekly dependency updates. Minor+patch are grouped per ecosystem/directory so
+# one directory does not open 20+ PRs. Majors stay ungrouped (separate PRs).
+# publicsuffixlist is grouped across apps/api and packages/shared so the exact
+# PSL pins move together. boto3 and botocore stay in one aws-sdk group.
 version: 2
 updates:
+  # Legacy Flask tree (root requirements.txt)
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    groups:
+      aws-sdk:
+        patterns:
+          - "boto3"
+          - "botocore"
+      python-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Rebuild API + shared: same update block so publicsuffixlist can move in one PR
   - package-ecosystem: "pip"
     directories:
       - "/apps/api"
-      - "/apps/worker"
       - "/packages/shared"
-      - "/packages/detector"
-      - "/"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
@@ -16,15 +32,77 @@ updates:
       publicsuffixlist:
         patterns:
           - "publicsuffixlist"
+        update-types:
+          - "major"
+          - "minor"
+          - "patch"
+      aws-sdk:
+        patterns:
+          - "boto3"
+          - "botocore"
+      python-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "pip"
+    directory: "/apps/worker"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    groups:
+      aws-sdk:
+        patterns:
+          - "boto3"
+          - "botocore"
+      python-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "pip"
+    directory: "/packages/detector"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      python-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: "npm"
     directory: "/apps/web"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+    # Stay on TypeScript 5.x (^5.9.3): typescript-eslint 8 does not support TS 7.
+    # Stay on ESLint 9 majors with the Next eslint stack. Keep @types/node on the
+    # Node 22 line so types for Node 23–26-only APIs cannot pass the build.
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript-eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@typescript-eslint/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      npm-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    groups:
+      actions-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
