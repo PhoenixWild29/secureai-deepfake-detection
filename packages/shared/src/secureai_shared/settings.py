@@ -81,6 +81,7 @@ class Settings:
     email_inbound_sender_contact_map: str = ""
     email_inbound_org_secrets: str = ""
     verify_member_identities: str = ""
+    clerk_secret_key: str = ""
     trusted_proxy_ips: tuple[str, ...] = ()
     sentry_dsn: str = ""
     sentry_environment: str = ""
@@ -259,6 +260,7 @@ def load_settings(
         ).strip(),
         email_inbound_org_secrets=env.get("EMAIL_INBOUND_ORG_SECRETS", "").strip(),
         verify_member_identities=env.get("VERIFY_MEMBER_IDENTITIES", "").strip(),
+        clerk_secret_key=env.get("CLERK_SECRET_KEY", "").strip(),
         trusted_proxy_ips=_trusted_proxy_ips(env),
         sentry_dsn=env.get("SENTRY_DSN", "").strip(),
         sentry_environment=env.get("SENTRY_ENVIRONMENT", "").strip(),

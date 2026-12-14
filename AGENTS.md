@@ -130,7 +130,7 @@ docker build -f apps/worker/Dockerfile -t secureai-worker .
 
 ### Migrations
 
-Alembic scripts are `apps/api/alembic/versions/`. `apps/api/alembic.ini` is the config file; startup sets `script_location` to `apps/api/alembic`. Head revision is `20261214_0014` (Verify challenge nonce + Plaid ownership columns; `20261214_0013` is callback guess-failure counter; `20261214_0012` is compliance receipt / callback columns; `20261214_0011` is Verify contacts/requests/events; `20261101_0010` is `job_tombstones` so a deleted job still counts toward quota; `20261101_0009` is the job-list keyset indexes). Chain: `20261031_0001` through `20261214_0014`.
+Alembic scripts are `apps/api/alembic/versions/`. `apps/api/alembic.ini` is the config file; startup sets `script_location` to `apps/api/alembic`. Head revision is `20261214_0015` (Verify requester identity snapshot for fail-closed self-approval; `20261214_0014` is challenge nonce + Plaid ownership columns; `20261214_0013` is callback guess-failure counter; `20261214_0012` is compliance receipt / callback columns; `20261214_0011` is Verify contacts/requests/events; `20261101_0010` is `job_tombstones` so a deleted job still counts toward quota; `20261101_0009` is the job-list keyset indexes). Chain: `20261031_0001` through `20261214_0015`.
 
 From `apps/api`, with Postgres up:
 
@@ -144,7 +144,7 @@ Start the API before the worker the first time. The worker reads rows; it does n
 
 Values stay out of git. The names in this section are non-exhaustive. `apps/api/.env.example` is the source of truth for API variables, including quota, seat, rate-limit, timeout, and attempt keys. Web placeholders are in `apps/web/.env.example`.
 
-Clerk, API: `AUTH_MODE` (default `clerk`; `dev` accepts only `Authorization: Bearer dev` and is a private-workstation bypass), `CLERK_ISSUER`, `CLERK_JWKS_URL` (optional), `CLERK_AUTHORIZED_PARTIES`, `DEV_AUTH_SUBJECT`. The API refuses to start in clerk mode until `CLERK_ISSUER` is set. An empty `CLERK_AUTHORIZED_PARTIES` skips the `azp` check and is only for local Clerk.
+Clerk, API: `AUTH_MODE` (default `clerk`; `dev` accepts only `Authorization: Bearer dev` and is a private-workstation bypass), `CLERK_ISSUER`, `CLERK_JWKS_URL` (optional), `CLERK_AUTHORIZED_PARTIES`, `CLERK_SECRET_KEY` (Backend API; Verify create resolves verified emails/phones and snapshots them), `DEV_AUTH_SUBJECT`. The API refuses to start in clerk mode until `CLERK_ISSUER` is set. An empty `CLERK_AUTHORIZED_PARTIES` skips the `azp` check and is only for local Clerk. `VERIFY_MEMBER_IDENTITIES` is a dev/test override for Verify self-approval and is ignored in clerk mode.
 
 Clerk, web: `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_SIGN_IN_URL`, `NEXT_PUBLIC_CLERK_SIGN_UP_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_AUTH_MODE` (leave unset on any public host).
 

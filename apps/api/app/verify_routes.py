@@ -188,34 +188,55 @@ def _member_identity_map(request: Request) -> dict:
         ) from exc
 
 
-def _requester_identities(
-    request: Request, *, subject: str, user: AuthContext | None = None
+def _resolve_identities_for_create(
+    request: Request, *, subject: str
 ):
-    from secureai_shared.verify_identity import resolve_requester_identities
+    """Fail-closed identity resolution at request create (Clerk or AUTH_MODE=dev)."""
 
-    session_emails = tuple(user.emails) if user is not None else ()
-    session_phones = tuple(user.phones) if user is not None else ()
-    return resolve_requester_identities(
-        subject=subject,
-        configured=_member_identity_map(request),
-        session_emails=session_emails,
-        session_phones=session_phones,
+    from secureai_shared.verify_identity import (
+        IdentityResolutionError,
+        resolve_requester_identities_for_create,
     )
+
+    settings = request.app.state.settings
+    try:
+        return resolve_requester_identities_for_create(
+            subject=subject,
+            auth_mode=settings.auth_mode,
+            clerk_secret_key=getattr(settings, "clerk_secret_key", "") or "",
+            configured=_member_identity_map(request),
+        )
+    except IdentityResolutionError as exc:
+        raise HTTPException(status_code=503, detail=exc.detail) from exc
+
+
+def _identities_from_request_snapshot(row: object):
+    from secureai_shared.verify_identity import MemberIdentities
+
+    raw = getattr(row, "requester_identities_json", None)
+    identities = MemberIdentities.from_json(raw if isinstance(raw, str) else None)
+    if identities.is_empty():
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "This request has no requester identity snapshot; "
+                "self-approval cannot be checked fail-closed"
+            ),
+        )
+    return identities
 
 
 def _refuse_self_approve(
     request: Request,
     *,
     contact: object,
-    requester_user_id: str,
-    user: AuthContext | None = None,
+    identities: object,
     org_id: str | None = None,
 ) -> None:
-    """Refuse when the contact's identity belongs to the requester."""
+    """Refuse when the contact's identity belongs to the requester snapshot."""
 
     from secureai_shared.verify_identity import contact_matches_requester
 
-    identities = _requester_identities(request, subject=requester_user_id, user=user)
     org_contacts = None
     if org_id:
         org_contacts = request.app.state.verify.list_contacts(org_id)
@@ -907,11 +928,11 @@ def create_request(
     contact = store.get_contact(body.contact_id, org_id=org_id)
     if contact is None:
         raise HTTPException(status_code=404, detail="Contact not found")
+    identities = _resolve_identities_for_create(request, subject=user.subject)
     _refuse_self_approve(
         request,
         contact=contact,
-        requester_user_id=user.subject,
-        user=user,
+        identities=identities,
         org_id=org_id,
     )
     request_id = new_request_id()
@@ -1000,6 +1021,7 @@ def create_request(
             contact_id=body.contact_id,
             requester_user_id=user.subject,
             action=action,
+            requester_identities_json=identities.to_json(),
         )
     except VerifyNotFound as exc:
         raise HTTPException(status_code=404, detail=exc.detail) from exc
@@ -1227,7 +1249,7 @@ def public_approve(token: str, body: CredentialBody, request: Request) -> Public
     _refuse_self_approve(
         request,
         contact=contact,
-        requester_user_id=row.requester_user_id,
+        identities=_identities_from_request_snapshot(row),
         org_id=row.org_id,
     )
 
@@ -1396,7 +1418,7 @@ def public_callback_complete(
     _refuse_self_approve(
         request,
         contact=contact,
-        requester_user_id=row.requester_user_id,
+        identities=_identities_from_request_snapshot(row),
         org_id=row.org_id,
     )
     try:
@@ -1480,10 +1502,11 @@ def _create_from_intake(
     contact = store.get_contact(contact_id, org_id=org_id)
     if contact is None:
         raise HTTPException(status_code=404, detail="Contact not found")
+    identities = _resolve_identities_for_create(request, subject=requester_user_id)
     _refuse_self_approve(
         request,
         contact=contact,
-        requester_user_id=requester_user_id,
+        identities=identities,
         org_id=org_id,
     )
     pepper = _account_pepper(request)
@@ -1531,6 +1554,7 @@ def _create_from_intake(
             contact_id=contact_id,
             requester_user_id=requester_user_id,
             action=action,
+            requester_identities_json=identities.to_json(),
         )
     except VerifyNotFound as exc:
         raise HTTPException(status_code=404, detail=exc.detail) from exc
@@ -1641,42 +1665,47 @@ async def slack_slash_verify(request: Request) -> JSONResponse:
         return _slack_text_response("Verify request is already being created. Try again shortly.")
 
     try:
-        parsed = parse_slack_command_text(text)
-    except ValueError as exc:
-        return _slack_error(str(exc))
-    contact_id = parsed.contact_id or contact_map.get(user_id, "")
-    if not contact_id:
-        return _slack_error(
-            "contact is required (contact:vct_… in text, or SLACK_USER_CONTACT_MAP)"
+        try:
+            parsed = parse_slack_command_text(text)
+        except ValueError as exc:
+            return _slack_error(str(exc))
+        contact_id = parsed.contact_id or contact_map.get(user_id, "")
+        if not contact_id:
+            return _slack_error(
+                "contact is required (contact:vct_… in text, or SLACK_USER_CONTACT_MAP)"
+            )
+        intake_log_safe(
+            {
+                "channel": "slack",
+                "org_id": org_id,
+                "contact_id": contact_id,
+                "team_id": team_id,
+                "slack_user_id": user_id,
+            }
         )
-    intake_log_safe(
-        {
-            "channel": "slack",
-            "org_id": org_id,
-            "contact_id": contact_id,
-            "team_id": team_id,
-            "slack_user_id": user_id,
-        }
-    )
-    try:
-        view = _create_from_intake(
-            request,
-            org_id=org_id,
-            contact_id=contact_id,
-            requester_user_id=requester,
-            parsed=parsed,
-            origin=ActionOrigin.agent,
+        try:
+            view = _create_from_intake(
+                request,
+                org_id=org_id,
+                contact_id=contact_id,
+                requester_user_id=requester,
+                parsed=parsed,
+                origin=ActionOrigin.agent,
+            )
+        except HTTPException as exc:
+            detail = exc.detail if isinstance(exc.detail, str) else "request failed"
+            if exc.status_code in {400, 403, 404, 409, 503}:
+                return _slack_error(detail)
+            raise
+        cache.put(dedupe_key, view.id, ttl_seconds=60 * 5)
+        return _slack_text_response(
+            f"Verify request {view.id} created ({view.action.display_summary}). "
+            "Approver link delivered to the enrolled contact."
         )
-    except HTTPException as exc:
-        detail = exc.detail if isinstance(exc.detail, str) else "request failed"
-        if exc.status_code in {400, 403, 404, 409}:
-            return _slack_error(detail)
-        raise
-    cache.put(dedupe_key, view.id, ttl_seconds=60 * 5)
-    return _slack_text_response(
-        f"Verify request {view.id} created ({view.action.display_summary}). "
-        "Approver link delivered to the enrolled contact."
-    )
+    finally:
+        # Release the pending reservation when create did not finish successfully.
+        if cache.get(dedupe_key) == "pending":
+            cache.pop(dedupe_key)
 
 
 @router.post("/v1/verify/integrations/email/inbound", response_model=RequestView, status_code=201)
@@ -1812,35 +1841,39 @@ async def email_inbound_verify(request: Request) -> RequestView:
         raise HTTPException(status_code=409, detail="Duplicate Message-ID; request is being created")
 
     try:
-        parsed = parse_inbound_email(
-            subject=str(payload.get("subject") or ""),
-            text_body=str(payload.get("text") or payload.get("body") or ""),
+        try:
+            parsed = parse_inbound_email(
+                subject=str(payload.get("subject") or ""),
+                text_body=str(payload.get("text") or payload.get("body") or ""),
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        contact_id = parsed.contact_id or sender_contact_map.get(sender, "")
+        if not contact_id:
+            raise HTTPException(
+                status_code=400,
+                detail="contact is required (contact:vct_… in body, or EMAIL_INBOUND_SENDER_CONTACT_MAP)",
+            )
+        intake_log_safe(
+            {
+                "channel": "email",
+                "org_id": org_id,
+                "contact_id": contact_id,
+                "recipient": recipient,
+                "sender": sender,
+            }
         )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    contact_id = parsed.contact_id or sender_contact_map.get(sender, "")
-    if not contact_id:
-        raise HTTPException(
-            status_code=400,
-            detail="contact is required (contact:vct_… in body, or EMAIL_INBOUND_SENDER_CONTACT_MAP)",
+        view = _create_from_intake(
+            request,
+            org_id=org_id,
+            contact_id=contact_id,
+            requester_user_id=requester,
+            parsed=parsed,
+            origin=ActionOrigin.agent,
         )
-    intake_log_safe(
-        {
-            "channel": "email",
-            "org_id": org_id,
-            "contact_id": contact_id,
-            "recipient": recipient,
-            "sender": sender,
-        }
-    )
-    view = _create_from_intake(
-        request,
-        org_id=org_id,
-        contact_id=contact_id,
-        requester_user_id=requester,
-        parsed=parsed,
-        origin=ActionOrigin.agent,
-    )
-    cache.put(dedupe_key, view.id, ttl_seconds=60 * 60 * 24)
-    return view
+        cache.put(dedupe_key, view.id, ttl_seconds=60 * 60 * 24)
+        return view
+    finally:
+        if cache.get(dedupe_key) == "pending":
+            cache.pop(dedupe_key)
 

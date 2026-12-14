@@ -1,10 +1,18 @@
-"""Member identity matching and DKIM alignment."""
+"""Member identity matching, email normalize, and DKIM PSL alignment."""
+
+from unittest.mock import patch
+
+import pytest
 
 from secureai_shared.verify_identity import (
+    IdentityResolutionError,
+    MemberIdentities,
     contact_matches_requester,
     dkim_aligned_with_from,
+    normalize_email,
+    organizational_domain,
     parse_member_identities,
-    resolve_requester_identities,
+    resolve_requester_identities_for_create,
 )
 
 
@@ -23,15 +31,29 @@ class _Contact:
         self.id = id
 
 
+def test_normalize_email_variants() -> None:
+    assert normalize_email("Sam+vendor@Acme.Example.") == "sam@acme.example"
+    assert normalize_email("s.am@gmail.com") == "sam@gmail.com"
+    assert normalize_email("s.am+tag@googlemail.com") == "sam@gmail.com"
+    assert normalize_email("USER@Example.COM.") == "user@example.com"
+    assert normalize_email("Name <a.b+x@Gmail.com>") == "ab@gmail.com"
+
+
 def test_parse_and_match_email_phone_credential() -> None:
     configured = parse_member_identities(
         '{"user_dev":["user_dev@acme.example","+1 (555) 000-1111","cred_mine"]}'
     )
-    identities = resolve_requester_identities(
-        subject="user_dev", configured=configured
+    identities = resolve_requester_identities_for_create(
+        subject="user_dev",
+        auth_mode="dev",
+        clerk_secret_key="",
+        configured=configured,
     )
     assert contact_matches_requester(
         contact=_Contact(email="user_dev@acme.example"), identities=identities
+    )
+    assert contact_matches_requester(
+        contact=_Contact(email="User_Dev+alias@Acme.Example."), identities=identities
     )
     assert contact_matches_requester(
         contact=_Contact(phone="+15550001111"), identities=identities
@@ -44,11 +66,128 @@ def test_parse_and_match_email_phone_credential() -> None:
     )
 
 
-def test_dkim_requires_alignment_or_dmarc() -> None:
+def test_dev_unset_map_uses_localhost_identity() -> None:
+    identities = resolve_requester_identities_for_create(
+        subject="user_dev",
+        auth_mode="dev",
+        clerk_secret_key="",
+        configured={},
+    )
+    assert normalize_email("user_dev@localhost") in identities.emails
+    assert not contact_matches_requester(
+        contact=_Contact(email="other@acme.example"), identities=identities
+    )
+
+
+def test_dev_missing_entry_does_not_use_other_users_map() -> None:
+    configured = parse_member_identities(
+        '{"user_other":["other@acme.example","+15551112222"]}'
+    )
+    identities = resolve_requester_identities_for_create(
+        subject="user_dev",
+        auth_mode="dev",
+        clerk_secret_key="",
+        configured=configured,
+    )
+    assert "other@acme.example" not in identities.emails
+    assert normalize_email("user_dev@localhost") in identities.emails
+
+
+def test_clerk_mode_ignores_member_map_and_fail_closed_without_secret() -> None:
+    configured = parse_member_identities(
+        '{"user_clerk":["widen@evil.example","+15559999999"]}'
+    )
+    with pytest.raises(IdentityResolutionError, match="Clerk"):
+        resolve_requester_identities_for_create(
+            subject="user_clerk",
+            auth_mode="clerk",
+            clerk_secret_key="",
+            configured=configured,
+        )
+
+
+def test_clerk_failure_fail_closed() -> None:
+    with patch(
+        "secureai_shared.verify_identity.fetch_clerk_user_identities",
+        return_value=None,
+    ):
+        with pytest.raises(IdentityResolutionError, match="Clerk"):
+            resolve_requester_identities_for_create(
+                subject="user_clerk",
+                auth_mode="clerk",
+                clerk_secret_key="sk_test",
+                configured={},
+            )
+
+
+def test_clerk_empty_verified_fail_closed() -> None:
+    with patch(
+        "secureai_shared.verify_identity.fetch_clerk_user_identities",
+        return_value=MemberIdentities(frozenset(), frozenset()),
+    ):
+        with pytest.raises(IdentityResolutionError, match="no verified"):
+            resolve_requester_identities_for_create(
+                subject="user_clerk",
+                auth_mode="clerk",
+                clerk_secret_key="sk_test",
+                configured={},
+            )
+
+
+def test_clerk_success_uses_verified_only() -> None:
+    fetched = MemberIdentities(
+        frozenset({normalize_email("Sam+x@Gmail.com")}),
+        frozenset({"+15550001111"}),
+    )
+    with patch(
+        "secureai_shared.verify_identity.fetch_clerk_user_identities",
+        return_value=fetched,
+    ):
+        identities = resolve_requester_identities_for_create(
+            subject="user_clerk",
+            auth_mode="clerk",
+            clerk_secret_key="sk_test",
+            configured=parse_member_identities(
+                '{"user_clerk":["widen@evil.example"]}'
+            ),
+        )
+    assert identities.emails == frozenset({"sam@gmail.com"})
+    assert "widen@evil.example" not in identities.emails
+
+
+def test_dkim_relaxed_alignment_via_psl() -> None:
+    assert organizational_domain("mail.acme.com") == "acme.com"
+    assert organizational_domain("acme.com") == "acme.com"
+    assert organizational_domain("mail.acme.example") == "acme.example"
+    assert organizational_domain("acme.example") == "acme.example"
+    assert organizational_domain("co.uk") == ""
+    assert organizational_domain("com") == ""
+
+    assert dkim_aligned_with_from(
+        from_address="ap@acme.com",
+        dkim_result="pass",
+        dkim_domain="acme.com",
+    )
+    # Subdomain signer → same org domain.
+    assert dkim_aligned_with_from(
+        from_address="ap@acme.com",
+        dkim_result="pass",
+        dkim_domain="mail.acme.com",
+    )
+    assert dkim_aligned_with_from(
+        from_address="ap@mail.acme.com",
+        dkim_result="pass",
+        dkim_domain="acme.com",
+    )
     assert dkim_aligned_with_from(
         from_address="ap@acme.example",
         dkim_result="pass",
-        dkim_domain="acme.example",
+        dkim_domain="mail.acme.example",
+    )
+    assert not dkim_aligned_with_from(
+        from_address="ap@acme.com",
+        dkim_result="pass",
+        dkim_domain="evil.com",
     )
     assert not dkim_aligned_with_from(
         from_address="ap@acme.example",
@@ -56,13 +195,34 @@ def test_dkim_requires_alignment_or_dmarc() -> None:
         dkim_domain="evil.example",
     )
     assert not dkim_aligned_with_from(
-        from_address="ap@acme.example",
+        from_address="ap@acme.com",
         dkim_result="pass",
         dkim_domain=None,
     )
+    # Bare public suffix never aligns.
+    assert not dkim_aligned_with_from(
+        from_address="ap@acme.com",
+        dkim_result="pass",
+        dkim_domain="com",
+    )
+    assert not dkim_aligned_with_from(
+        from_address="ap@foo.co.uk",
+        dkim_result="pass",
+        dkim_domain="co.uk",
+    )
     assert dkim_aligned_with_from(
-        from_address="ap@acme.example",
+        from_address="ap@acme.com",
         dkim_result="fail",
-        dkim_domain="evil.example",
+        dkim_domain="evil.com",
         dmarc_result="pass",
     )
+
+
+def test_snapshot_roundtrip() -> None:
+    original = MemberIdentities(
+        frozenset({"sam@gmail.com"}),
+        frozenset({"+15550001111"}),
+        frozenset({"cred_1"}),
+    )
+    restored = MemberIdentities.from_json(original.to_json())
+    assert restored == original

@@ -168,6 +168,7 @@ class VerifyRequest:
     decided_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    requester_identities_json: str | None = None
 
 
 @dataclass(frozen=True)
@@ -281,6 +282,7 @@ class VerifyStore(Protocol):
         contact_id: str,
         requester_user_id: str,
         action: VerifyAction,
+        requester_identities_json: str | None = None,
         approve_ttl: timedelta = DEFAULT_APPROVE_TTL,
         now: datetime | None = None,
     ) -> tuple[VerifyRequest, str]: ...
@@ -473,6 +475,7 @@ def _request_from_parts(
     decided_at: datetime | None,
     created_at: datetime,
     updated_at: datetime,
+    requester_identities_json: str | None = None,
 ) -> VerifyRequest:
     parameters = json.loads(action_parameters)
     action = parse_action(
@@ -521,6 +524,7 @@ def _request_from_parts(
         decided_at=decided_at,
         created_at=created_at,
         updated_at=updated_at,
+        requester_identities_json=requester_identities_json,
     )
 
 
@@ -747,6 +751,7 @@ class MemoryVerifyStore:
         contact_id: str,
         requester_user_id: str,
         action: VerifyAction,
+        requester_identities_json: str | None = None,
         approve_ttl: timedelta = DEFAULT_APPROVE_TTL,
         now: datetime | None = None,
     ) -> tuple[VerifyRequest, str]:
@@ -800,6 +805,7 @@ class MemoryVerifyStore:
             decided_at=None,
             created_at=stamp,
             updated_at=stamp,
+            requester_identities_json=requester_identities_json,
         )
         with self._lock:
             if request.id in self._requests:
@@ -1475,6 +1481,7 @@ class PostgresVerifyStore:
         contact_id: str,
         requester_user_id: str,
         action: VerifyAction,
+        requester_identities_json: str | None = None,
         approve_ttl: timedelta = DEFAULT_APPROVE_TTL,
         now: datetime | None = None,
     ) -> tuple[VerifyRequest, str]:
@@ -1514,6 +1521,7 @@ class PostgresVerifyStore:
                 callback_status=CallbackStatus.none.value,
                 callback_attempts=0,
                 callback_guess_failures=0,
+                requester_identities_json=requester_identities_json,
                 created_at=stamp,
                 updated_at=stamp,
             )
@@ -1999,6 +2007,7 @@ def _request_from_row(row: VerifyRequestRow) -> VerifyRequest:
         decided_at=row.decided_at,
         created_at=row.created_at,
         updated_at=row.updated_at,
+        requester_identities_json=getattr(row, "requester_identities_json", None),
     )
 
 

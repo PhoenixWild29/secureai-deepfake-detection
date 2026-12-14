@@ -29,7 +29,7 @@ Approvals are not hardcoded to payment fields. Each request stores a versioned a
 ```
 
 `action_type` values exposed in the UI today: `payment`, `bank_change`.  
-`origin` is `human` or `agent` so a later release can gate AI-initiated actions through the same passkey receipt. The passkey challenge is bound to `sha256(canonical_json(action))`. `display_summary` is always derived on the server (requesters cannot override it). Mixed-script lookalikes (for example a Cyrillic letter inside a Latin payee name) and all-lookalike skeletons like `аррӏе` are rejected; real names such as `ООО Ромашка` are allowed. Self-approval is refused when the contact's email, phone, or passkey belongs to the requester (`VERIFY_MEMBER_IDENTITIES` and Clerk session emails/phones). Account numbers are stored only as last-4 plus an HMAC (`VERIFY_ACCOUNT_HMAC_SECRET`, or derived from the attestation key). Revoking a contact cancels its pending requests.
+`origin` is `human` or `agent` so a later release can gate AI-initiated actions through the same passkey receipt. The passkey challenge is bound to `sha256(canonical_json(action))`. `display_summary` is always derived on the server (requesters cannot override it). Mixed-script lookalikes (for example a Cyrillic letter inside a Latin payee name) and brand-skeleton whole-script spoofs like `аррӏе` (Apple) are rejected; genuine names such as `ООО Ромашка`, `КОМАР`, and `ΤΑΧΙ` are allowed. Self-approval is fail-closed: at create the API resolves the requester's verified emails/phones from the Clerk Backend API (`CLERK_SECRET_KEY`, verified addresses only) or the `AUTH_MODE=dev` identity, refuses to create when resolution fails, snapshots the normalized identities on the request, and checks approval against that snapshot. `VERIFY_MEMBER_IDENTITIES` is a dev/test override only and is ignored in Clerk mode. Emails are normalized (lowercase, `+tag` stripped, Gmail dots, trailing-dot / IDNA domain); phones are E.164. Account numbers are stored only as last-4 plus an HMAC (`VERIFY_ACCOUNT_HMAC_SECRET`, or derived from the attestation key). Revoking a contact cancels its pending requests.
 
 ## Compliance evidence receipt
 
@@ -149,7 +149,9 @@ Tokens are single-use hashed secrets. Replay after approve/deny returns 404/409.
 | `PLAID_CLIENT_ID` / `PLAID_SECRET` | sandbox keys | Bank-change ownership. Empty → stub (fail-closed unless `plaid_override`). |
 | `PLAID_ENV` | `sandbox` / `development` / `production` | Stand-in only for sandbox/development + `AUTH_MODE=dev`; status is `simulated`, never `matched`. |
 | `SLACK_SIGNING_SECRET` + `SLACK_TEAM_ORG_MAP` / `SLACK_USER_MEMBER_MAP` / `SLACK_USER_CONTACT_MAP` | Slack | `/verify` slash command. Maps `team_id`/`user_id`; empty secret → stub, `AUTH_MODE=dev` only. Returns Slack `text` (200). |
-| `EMAIL_INBOUND_*` | HMAC + address/sender maps | Per-org intake address, DKIM pass, sender allow-list, Message-ID dedupe, timestamped HMAC. |
+| `EMAIL_INBOUND_*` | HMAC + address/sender maps | Per-org intake address, DKIM pass with PSL organizational-domain alignment (or DMARC pass), sender allow-list, Message-ID dedupe, timestamped HMAC. Failed creates release the dedupe key. |
+| `CLERK_SECRET_KEY` | Clerk Backend API | Required in `AUTH_MODE=clerk` to resolve verified emails/phones at Verify create. |
+| `VERIFY_MEMBER_IDENTITIES` | JSON map | `AUTH_MODE=dev` / tests only. Ignored in Clerk mode. |
 | `TRUSTED_PROXY_IPS` | CIDRs / IPs | When the TCP peer matches, public limits walk `X-Forwarded-For` right-to-left and use the first untrusted hop. Empty keeps peer-only keys. |
 
 Clerk / production mode refuses `console` delivery and callback at boot. Until a real provider ships, `POST /v1/verify/contacts` and `POST /v1/verify/requests` return **503** outside `AUTH_MODE=dev` + console delivery.
@@ -159,7 +161,8 @@ Clerk / production mode refuses `console` delivery and callback at boot. Until a
 - `20261214_0011` — Verify contacts, requests, approval events
 - `20261214_0012` — Procedures, contact source, challenge issued-at, callback columns
 - `20261214_0013` — `callback_guess_failures` for OTP lockout
-- `20261214_0014` — `challenge_nonce_b64` + Plaid ownership columns (head)
+- `20261214_0014` — `challenge_nonce_b64` + Plaid ownership columns
+- `20261214_0015` — `requester_identities_json` snapshot for fail-closed self-approval (head)
 
 ## Tests
 
