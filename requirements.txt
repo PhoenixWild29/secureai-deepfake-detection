@@ -69,7 +69,7 @@ imageio>=2.31.0
 imageio-ffmpeg>=0.4.9
 
 # Utilities
-tqdm>=4.66.0
+tqdm>=4.70.1
 requests>=2.32.0
 pyyaml>=6.0.1
 brotli>=1.2.1  # Fixed: DoS vulnerability (CVE-2025-6176)
