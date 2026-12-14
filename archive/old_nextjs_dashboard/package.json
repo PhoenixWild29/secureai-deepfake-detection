@@ -46,7 +46,7 @@
     "framer-motion": "^10.16.16",
     "react-hook-form": "^7.48.2",
     "@hookform/resolvers": "^3.3.2",
-    "zod": "^3.22.4",
+    "zod": "^4.6.7",
     "date-fns": "^3.0.6",
     "recharts": "^2.8.0",
     "react-query": "^3.39.3",
