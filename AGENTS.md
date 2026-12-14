@@ -130,7 +130,7 @@ docker build -f apps/worker/Dockerfile -t secureai-worker .
 
 ### Migrations
 
-Alembic scripts are `apps/api/alembic/versions/`. `apps/api/alembic.ini` is the config file; startup sets `script_location` to `apps/api/alembic`. Head revision is `20261214_0012` (Verify compliance receipt columns, procedures, callback fallback; `20261214_0011` is Verify contacts/requests/events; `20261101_0010` is `job_tombstones` so a deleted job still counts toward quota; `20261101_0009` is the job-list keyset indexes). Chain: `20261031_0001` through `20261214_0012`.
+Alembic scripts are `apps/api/alembic/versions/`. `apps/api/alembic.ini` is the config file; startup sets `script_location` to `apps/api/alembic`. Head revision is `20261214_0013` (Verify callback guess-failure counter; `20261214_0012` is compliance receipt / callback columns; `20261214_0011` is Verify contacts/requests/events; `20261101_0010` is `job_tombstones` so a deleted job still counts toward quota; `20261101_0009` is the job-list keyset indexes). Chain: `20261031_0001` through `20261214_0013`.
 
 From `apps/api`, with Postgres up:
 

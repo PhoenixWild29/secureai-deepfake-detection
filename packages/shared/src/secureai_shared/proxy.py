@@ -1,9 +1,10 @@
 """Trusted-proxy client IP extraction for public rate limits.
 
 Behind Railway (or any reverse proxy) ``request.client.host`` is the proxy.
-When the peer is in ``TRUSTED_PROXY_IPS``, the leftmost ``X-Forwarded-For``
-hop is treated as the client. An empty allow-list keeps the previous
-behavior (TCP peer only) so untrusted clients cannot pick a fresh bucket.
+When the peer is in ``TRUSTED_PROXY_IPS``, walk ``X-Forwarded-For`` from
+right to left, skip trusted proxy hops, and use the first untrusted address
+as the client. An empty allow-list keeps TCP-peer-only keys so untrusted
+clients cannot pick a fresh bucket by forging the header.
 """
 
 from __future__ import annotations

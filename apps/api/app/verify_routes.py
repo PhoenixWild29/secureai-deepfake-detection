@@ -165,6 +165,15 @@ class ActionView(BaseModel):
     display_summary: str
 
 
+class CallbackFallbackView(BaseModel):
+    provider: str | None = None
+    status: str
+    triggered_at: datetime | None = None
+    completed_at: datetime | None = None
+    attempts: int = 0
+    guess_failures: int = 0
+
+
 class RequestView(BaseModel):
     id: str
     org_id: str
@@ -179,6 +188,7 @@ class RequestView(BaseModel):
     updated_at: datetime
     delivery: DeliveryView | None = None
     has_evidence: bool = False
+    callback_fallback: CallbackFallbackView | None = None
 
 
 class EvidenceView(BaseModel):
@@ -201,6 +211,8 @@ class PublicApproveView(BaseModel):
     action: ActionView
     expires_at: datetime
     contact_name: str
+    callback_status: str = CallbackStatus.none.value
+    callback_provider: str | None = None
 
 
 class PublicEnrollView(BaseModel):
@@ -412,6 +424,7 @@ def _request_view(row: object, delivery: DeliveryView | None = None) -> RequestV
         updated_at=row.updated_at,  # type: ignore[attr-defined]
         delivery=delivery,
         has_evidence=bool(row.evidence_signature),  # type: ignore[attr-defined]
+        callback_fallback=_callback_fallback_view(row),
     )
 
 
@@ -446,21 +459,34 @@ def _require_evidence_plan(request: Request, user: AuthContext, org_id: str) -> 
     raise HTTPException(status_code=402, detail="Verify evidence requires a Pro or Team plan.")
 
 
-def _callback_fallback_dict(request_row: object) -> dict[str, Any] | None:
+def _callback_fallback_view(request_row: object) -> CallbackFallbackView | None:
     status = getattr(request_row, "callback_status", CallbackStatus.none)
     status_value = status.value if hasattr(status, "value") else str(status)
-    if status_value in {CallbackStatus.none.value, CallbackStatus.skipped.value}:
+    if status_value == CallbackStatus.none.value:
+        return None
+    return CallbackFallbackView(
+        provider=getattr(request_row, "callback_provider", None),
+        status=status_value,
+        triggered_at=getattr(request_row, "callback_triggered_at", None),
+        completed_at=getattr(request_row, "callback_completed_at", None),
+        attempts=int(getattr(request_row, "callback_attempts", 0) or 0),
+        guess_failures=int(getattr(request_row, "callback_guess_failures", 0) or 0),
+    )
+
+
+def _callback_fallback_dict(request_row: object) -> dict[str, Any] | None:
+    view = _callback_fallback_view(request_row)
+    if view is None:
         return None
     from secureai_shared.attestation import iso_utc as _iso
 
-    triggered = getattr(request_row, "callback_triggered_at", None)
-    completed = getattr(request_row, "callback_completed_at", None)
     return {
-        "provider": getattr(request_row, "callback_provider", None),
-        "status": status_value,
-        "triggered_at": _iso(triggered) if triggered else None,
-        "completed_at": _iso(completed) if completed else None,
-        "attempts": int(getattr(request_row, "callback_attempts", 0) or 0),
+        "provider": view.provider,
+        "status": view.status,
+        "triggered_at": _iso(view.triggered_at) if view.triggered_at else None,
+        "completed_at": _iso(view.completed_at) if view.completed_at else None,
+        "attempts": view.attempts,
+        "guess_failures": view.guess_failures,
     }
 
 
@@ -500,51 +526,6 @@ def _evidence_payload(
         origin=origin,
         challenge_b64=challenge_b64,
     )
-
-
-def _maybe_trigger_callback(request: Request, row: object) -> object:
-    """Trigger stub/production callback when the passkey window elapses.
-
-    Console (dev) delivery is never started from a status GET: that path would
-    mint a one-time code, store only its hash, and leave no way to complete the
-    fallback. Use ``POST …/callback/trigger`` for console, which returns the
-    code once in AUTH_MODE=dev.
-    """
-
-    if row.status is not RequestStatus.pending:  # type: ignore[attr-defined]
-        return row
-    callback_status = getattr(row, "callback_status", CallbackStatus.none)
-    if callback_status is not CallbackStatus.none:
-        return row
-    settings = request.app.state.settings
-    if settings.verify_callback_provider == "console":
-        return row
-    window = timedelta(seconds=settings.verify_callback_fallback_seconds)
-    if row.created_at + window > utcnow():  # type: ignore[attr-defined]
-        return row
-    store = request.app.state.verify
-    contact = store.get_contact(row.contact_id)  # type: ignore[attr-defined]
-    params = row.action.parameters  # type: ignore[attr-defined]
-    code = mint_callback_code()
-    result = request.app.state.verify_callback.place_callback(
-        to=None if contact is None else contact.phone,
-        amount=params.get("amount") if isinstance(params, dict) else None,
-        payee=params.get("payee") or params.get("vendor") if isinstance(params, dict) else None,
-        correlation_id=row.id,  # type: ignore[attr-defined]
-        code=code,
-        auth_mode=settings.auth_mode,
-    )
-    if result.status not in {"triggered", "stubbed"}:
-        return row
-    try:
-        return store.mark_callback_triggered(
-            row.id,  # type: ignore[attr-defined]
-            provider=result.provider,
-            code_hash=hash_token(code),
-        )
-    except VerifyConflict:
-        refreshed = store.get_request(row.id)  # type: ignore[attr-defined]
-        return refreshed or row
 
 
 def _maybe_expire(store: object, row: object) -> object:
@@ -938,6 +919,13 @@ def get_evidence_pdf(
 
 @router.get("/v1/verify/approve/{token}", response_model=PublicApproveView)
 def public_approve_status(token: str, request: Request) -> PublicApproveView:
+    """Read-only approve page status. Does not arm callback fallback.
+
+    Callbacks are started by ``POST …/callback/trigger``, the scheduled
+    ``verify_callback_cli`` / ``worker --verify-callbacks-once`` sweep, or a
+    future production dialer — never as a side effect of this GET.
+    """
+
     _limit_public(request, token)
     store = request.app.state.verify
     row = store.get_request_by_approve_token(token)
@@ -947,14 +935,17 @@ def public_approve_status(token: str, request: Request) -> PublicApproveView:
     row = _maybe_expire(store, row)
     if row.status is not RequestStatus.pending:
         raise HTTPException(status_code=409, detail=f"Request is {row.status.value}")
-    row = _maybe_trigger_callback(request, row)
     contact = store.get_contact(row.contact_id)
+    callback_status = getattr(row, "callback_status", CallbackStatus.none)
+    status_value = callback_status.value if hasattr(callback_status, "value") else str(callback_status)
     return PublicApproveView(
         request_id=row.id,
         status=row.status.value,
         action=_action_view(row.action, public=True),
         expires_at=row.approve_token_expires_at,
         contact_name=contact.display_name if contact else "Contact",
+        callback_status=status_value,
+        callback_provider=getattr(row, "callback_provider", None),
     )
 
 
@@ -1087,6 +1078,14 @@ def public_callback_trigger(token: str, request: Request) -> CallbackTriggerView
             provider=row.callback_provider,
             detail="Callback already triggered",
         )
+    if row.callback_status is CallbackStatus.skipped:
+        return CallbackTriggerView(
+            request_id=row.id,
+            status=row.status.value,
+            callback_status=row.callback_status.value,
+            provider=row.callback_provider,
+            detail="Callback provider is stubbed; no code was issued",
+        )
     window = timedelta(seconds=settings.verify_callback_fallback_seconds)
     if row.created_at + window > utcnow():
         raise HTTPException(
@@ -1106,6 +1105,21 @@ def public_callback_trigger(token: str, request: Request) -> CallbackTriggerView
     )
     if result.status == "refused":
         raise HTTPException(status_code=503, detail=result.detail or "Callback provider refused")
+    if result.status == "stubbed":
+        try:
+            updated = store.mark_callback_skipped(row.id, provider=result.provider)
+        except VerifyConflict as exc:
+            raise HTTPException(status_code=409, detail=exc.detail) from exc
+        return CallbackTriggerView(
+            request_id=updated.id,
+            status=updated.status.value,
+            callback_status=updated.callback_status.value,
+            provider=updated.callback_provider,
+            detail=result.detail,
+            code=None,
+        )
+    if result.status != "triggered":
+        raise HTTPException(status_code=503, detail=result.detail or "Callback provider did not trigger")
     try:
         updated = store.mark_callback_triggered(
             row.id,

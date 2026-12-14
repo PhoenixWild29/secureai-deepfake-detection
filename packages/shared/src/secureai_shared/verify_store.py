@@ -45,6 +45,10 @@ DEFAULT_PROCEDURE_BODY = (
     "If the passkey step is not completed within the configured window, place an "
     "automated callback that reads the amount and payee and collects a one-time code."
 )
+# Wrong OTP guesses before the armed code is burned (callback_status → failed).
+MAX_CALLBACK_CODE_GUESSES = 5
+# Max times a pending request may arm a new callback code (including re-triggers).
+MAX_CALLBACK_TRIGGERS = 3
 
 
 class ContactStatus(str, Enum):
@@ -153,6 +157,7 @@ class VerifyRequest:
     callback_completed_at: datetime | None
     callback_code_hash: str | None
     callback_attempts: int
+    callback_guess_failures: int
     evidence_payload: str | None
     evidence_signature: str | None
     evidence_key_id: str | None
@@ -308,6 +313,14 @@ class VerifyStore(Protocol):
         now: datetime | None = None,
     ) -> VerifyRequest: ...
 
+    def mark_callback_skipped(
+        self,
+        request_id: str,
+        *,
+        provider: str,
+        now: datetime | None = None,
+    ) -> VerifyRequest: ...
+
     def complete_callback_approval(
         self,
         request_id: str,
@@ -437,6 +450,7 @@ def _request_from_parts(
     callback_completed_at: datetime | None,
     callback_code_hash: str | None,
     callback_attempts: int,
+    callback_guess_failures: int,
     evidence_payload: str | None,
     evidence_signature: str | None,
     evidence_key_id: str | None,
@@ -481,6 +495,7 @@ def _request_from_parts(
         callback_completed_at=callback_completed_at,
         callback_code_hash=callback_code_hash,
         callback_attempts=callback_attempts,
+        callback_guess_failures=callback_guess_failures,
         evidence_payload=evidence_payload,
         evidence_signature=evidence_signature,
         evidence_key_id=evidence_key_id,
@@ -749,6 +764,7 @@ class MemoryVerifyStore:
             callback_completed_at=None,
             callback_code_hash=None,
             callback_attempts=0,
+            callback_guess_failures=0,
             evidence_payload=None,
             evidence_signature=None,
             evidence_key_id=None,
@@ -871,6 +887,8 @@ class MemoryVerifyStore:
                 return request
             if request.callback_status is CallbackStatus.completed:
                 raise VerifyConflict("Callback already completed")
+            if request.callback_attempts >= MAX_CALLBACK_TRIGGERS:
+                raise VerifyConflict("Callback re-trigger limit reached")
             updated = replace(
                 request,
                 callback_status=CallbackStatus.triggered,
@@ -878,6 +896,38 @@ class MemoryVerifyStore:
                 callback_triggered_at=stamp,
                 callback_code_hash=code_hash,
                 callback_attempts=request.callback_attempts + 1,
+                callback_guess_failures=0,
+                updated_at=stamp,
+            )
+            self._requests[request_id] = (updated, token_hash)
+            return updated
+
+    def mark_callback_skipped(
+        self,
+        request_id: str,
+        *,
+        provider: str,
+        now: datetime | None = None,
+    ) -> VerifyRequest:
+        stamp = now or utcnow()
+        with self._lock:
+            item = self._requests.get(request_id)
+            if item is None:
+                raise VerifyNotFound("Request not found")
+            request, token_hash = item
+            if request.status is not RequestStatus.pending:
+                raise VerifyConflict("Request is not pending")
+            if request.callback_status is CallbackStatus.triggered:
+                raise VerifyConflict("Callback already triggered")
+            if request.callback_status is CallbackStatus.completed:
+                raise VerifyConflict("Callback already completed")
+            if request.callback_status is CallbackStatus.skipped:
+                return request
+            updated = replace(
+                request,
+                callback_status=CallbackStatus.skipped,
+                callback_provider=provider,
+                callback_code_hash=None,
                 updated_at=stamp,
             )
             self._requests[request_id] = (updated, token_hash)
@@ -899,12 +949,29 @@ class MemoryVerifyStore:
             item = self._requests.get(request_id)
             if item is None:
                 raise VerifyNotFound("Request not found")
-            request, _token_hash = item
+            request, token_hash = item
             if request.status is not RequestStatus.pending:
                 raise VerifyConflict("Request is not pending")
             if request.callback_status is not CallbackStatus.triggered:
                 raise VerifyConflict("Callback has not been triggered")
             if not request.callback_code_hash or not tokens_equal(request.callback_code_hash, code_hash):
+                failures = request.callback_guess_failures + 1
+                if failures >= MAX_CALLBACK_CODE_GUESSES:
+                    locked = replace(
+                        request,
+                        callback_status=CallbackStatus.failed,
+                        callback_code_hash=None,
+                        callback_guess_failures=failures,
+                        updated_at=stamp,
+                    )
+                    self._requests[request_id] = (locked, token_hash)
+                    raise VerifyConflict("Callback code locked after too many attempts")
+                updated = replace(
+                    request,
+                    callback_guess_failures=failures,
+                    updated_at=stamp,
+                )
+                self._requests[request_id] = (updated, token_hash)
                 raise VerifyConflict("Callback code is invalid")
             contact_item = self._contacts.get(request.contact_id)
             if contact_item is None or contact_item.contact.status is not ContactStatus.enrolled:
@@ -929,6 +996,7 @@ class MemoryVerifyStore:
                 callback_status=CallbackStatus.completed,
                 callback_completed_at=stamp,
                 callback_code_hash=None,
+                callback_guess_failures=0,
                 evidence_payload=evidence_payload,
                 evidence_signature=evidence_signature,
                 evidence_key_id=evidence_key_id,
@@ -946,12 +1014,14 @@ class MemoryVerifyStore:
         older_than: datetime,
         limit: int = 50,
     ) -> list[VerifyRequest]:
+        due_statuses = {CallbackStatus.none, CallbackStatus.failed}
         with self._lock:
             rows = [
                 request
                 for request, _token in self._requests.values()
                 if request.status is RequestStatus.pending
-                and request.callback_status is CallbackStatus.none
+                and request.callback_status in due_statuses
+                and request.callback_attempts < MAX_CALLBACK_TRIGGERS
                 and request.created_at <= older_than
             ]
         rows.sort(key=lambda row: (row.created_at, row.id))
@@ -1378,6 +1448,7 @@ class PostgresVerifyStore:
                 procedure_id=procedure.id,
                 callback_status=CallbackStatus.none.value,
                 callback_attempts=0,
+                callback_guess_failures=0,
                 created_at=stamp,
                 updated_at=stamp,
             )
@@ -1488,11 +1559,43 @@ class PostgresVerifyStore:
                 return _request_from_row(row)
             if row.callback_status == CallbackStatus.completed.value:
                 raise VerifyConflict("Callback already completed")
+            if int(row.callback_attempts or 0) >= MAX_CALLBACK_TRIGGERS:
+                raise VerifyConflict("Callback re-trigger limit reached")
             row.callback_status = CallbackStatus.triggered.value
             row.callback_provider = provider
             row.callback_triggered_at = stamp
             row.callback_code_hash = code_hash
             row.callback_attempts = int(row.callback_attempts or 0) + 1
+            row.callback_guess_failures = 0
+            row.updated_at = stamp
+            session.flush()
+            return _request_from_row(row)
+
+    def mark_callback_skipped(
+        self,
+        request_id: str,
+        *,
+        provider: str,
+        now: datetime | None = None,
+    ) -> VerifyRequest:
+        stamp = now or utcnow()
+        with self._session() as session:
+            row = session.scalars(
+                select(VerifyRequestRow).where(VerifyRequestRow.id == request_id).with_for_update()
+            ).first()
+            if row is None:
+                raise VerifyNotFound("Request not found")
+            if row.status != RequestStatus.pending.value:
+                raise VerifyConflict("Request is not pending")
+            if row.callback_status == CallbackStatus.triggered.value:
+                raise VerifyConflict("Callback already triggered")
+            if row.callback_status == CallbackStatus.completed.value:
+                raise VerifyConflict("Callback already completed")
+            if row.callback_status == CallbackStatus.skipped.value:
+                return _request_from_row(row)
+            row.callback_status = CallbackStatus.skipped.value
+            row.callback_provider = provider
+            row.callback_code_hash = None
             row.updated_at = stamp
             session.flush()
             return _request_from_row(row)
@@ -1509,6 +1612,10 @@ class PostgresVerifyStore:
         now: datetime | None = None,
     ) -> tuple[VerifyRequest, ApprovalEvent]:
         stamp = now or utcnow()
+        conflict: str | None = None
+        result: tuple[VerifyRequest, ApprovalEvent] | None = None
+        # Wrong-guess counters must commit before raising, so raise after the
+        # session context exits (``_session`` rolls back on exception).
         with self._session() as session:
             row = session.scalars(
                 select(VerifyRequestRow).where(VerifyRequestRow.id == request_id).with_for_update()
@@ -1520,42 +1627,57 @@ class PostgresVerifyStore:
             if row.callback_status != CallbackStatus.triggered.value:
                 raise VerifyConflict("Callback has not been triggered")
             if not row.callback_code_hash or not tokens_equal(row.callback_code_hash, code_hash):
-                raise VerifyConflict("Callback code is invalid")
-            contact = session.scalars(
-                select(VerifyContactRow)
-                .where(VerifyContactRow.id == row.contact_id)
-                .with_for_update()
-            ).first()
-            if contact is None or contact.status != ContactStatus.enrolled.value:
-                raise VerifyConflict("Contact passkey is not enrolled")
-            event_row = VerifyApprovalEventRow(
-                id=new_event_id(),
-                request_id=request_id,
-                decision=Decision.approved.value,
-                payload_sha256=row.payload_sha256,
-                assertion_json=None,
-                note="callback_fallback",
-                created_at=stamp,
-            )
-            row.status = RequestStatus.approved.value
-            row.approve_token_hash = None
-            row.approve_token_used_at = stamp
-            row.challenge_b64 = None
-            row.challenge_payload_sha256 = None
-            row.challenge_issued_at = None
-            row.challenge_expires_at = None
-            row.callback_status = CallbackStatus.completed.value
-            row.callback_completed_at = stamp
-            row.callback_code_hash = None
-            row.evidence_payload = evidence_payload
-            row.evidence_signature = evidence_signature
-            row.evidence_key_id = evidence_key_id
-            row.evidence_algorithm = evidence_algorithm
-            row.decided_at = stamp
-            row.updated_at = stamp
-            session.add(event_row)
-            session.flush()
-            return _request_from_row(row), _event_from_row(event_row)
+                failures = int(getattr(row, "callback_guess_failures", 0) or 0) + 1
+                row.callback_guess_failures = failures
+                row.updated_at = stamp
+                if failures >= MAX_CALLBACK_CODE_GUESSES:
+                    row.callback_status = CallbackStatus.failed.value
+                    row.callback_code_hash = None
+                    conflict = "Callback code locked after too many attempts"
+                else:
+                    conflict = "Callback code is invalid"
+                session.flush()
+            else:
+                contact = session.scalars(
+                    select(VerifyContactRow)
+                    .where(VerifyContactRow.id == row.contact_id)
+                    .with_for_update()
+                ).first()
+                if contact is None or contact.status != ContactStatus.enrolled.value:
+                    raise VerifyConflict("Contact passkey is not enrolled")
+                event_row = VerifyApprovalEventRow(
+                    id=new_event_id(),
+                    request_id=request_id,
+                    decision=Decision.approved.value,
+                    payload_sha256=row.payload_sha256,
+                    assertion_json=None,
+                    note="callback_fallback",
+                    created_at=stamp,
+                )
+                row.status = RequestStatus.approved.value
+                row.approve_token_hash = None
+                row.approve_token_used_at = stamp
+                row.challenge_b64 = None
+                row.challenge_payload_sha256 = None
+                row.challenge_issued_at = None
+                row.challenge_expires_at = None
+                row.callback_status = CallbackStatus.completed.value
+                row.callback_completed_at = stamp
+                row.callback_code_hash = None
+                row.callback_guess_failures = 0
+                row.evidence_payload = evidence_payload
+                row.evidence_signature = evidence_signature
+                row.evidence_key_id = evidence_key_id
+                row.evidence_algorithm = evidence_algorithm
+                row.decided_at = stamp
+                row.updated_at = stamp
+                session.add(event_row)
+                session.flush()
+                result = (_request_from_row(row), _event_from_row(event_row))
+        if conflict is not None:
+            raise VerifyConflict(conflict)
+        assert result is not None
+        return result
 
     def list_callback_due(
         self,
@@ -1568,7 +1690,10 @@ class PostgresVerifyStore:
                 select(VerifyRequestRow)
                 .where(
                     VerifyRequestRow.status == RequestStatus.pending.value,
-                    VerifyRequestRow.callback_status == CallbackStatus.none.value,
+                    VerifyRequestRow.callback_status.in_(
+                        (CallbackStatus.none.value, CallbackStatus.failed.value)
+                    ),
+                    VerifyRequestRow.callback_attempts < MAX_CALLBACK_TRIGGERS,
                     VerifyRequestRow.created_at <= older_than,
                 )
                 .order_by(VerifyRequestRow.created_at.asc(), VerifyRequestRow.id.asc())
@@ -1775,6 +1900,7 @@ def _request_from_row(row: VerifyRequestRow) -> VerifyRequest:
         callback_completed_at=getattr(row, "callback_completed_at", None),
         callback_code_hash=getattr(row, "callback_code_hash", None),
         callback_attempts=int(getattr(row, "callback_attempts", 0) or 0),
+        callback_guess_failures=int(getattr(row, "callback_guess_failures", 0) or 0),
         evidence_payload=row.evidence_payload,
         evidence_signature=row.evidence_signature,
         evidence_key_id=row.evidence_key_id,

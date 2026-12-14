@@ -10,7 +10,14 @@ from __future__ import annotations
 import logging
 import secrets
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Protocol
+
+from secureai_shared.verify_store import (
+    CallbackStatus,
+    hash_token,
+    utcnow,
+)
 
 logger = logging.getLogger("secureai.verify.callback")
 
@@ -126,3 +133,50 @@ def build_callback_provider(name: str) -> CallbackProvider:
     if cleaned == "stub":
         return StubCallbackProvider()
     raise RuntimeError("VERIFY_CALLBACK_PROVIDER must be 'console' or 'stub'")
+
+
+def sweep_due_callbacks(
+    store: object,
+    provider: CallbackProvider,
+    *,
+    auth_mode: str,
+    fallback_seconds: int,
+    limit: int = 50,
+) -> dict[str, int]:
+    """Arm due callback fallbacks for the worker / cron entry.
+
+    Stub providers mark the request ``skipped`` and never store a code.
+    Console (and future production) providers mark ``triggered`` with a hash.
+    """
+
+    older_than = utcnow() - timedelta(seconds=fallback_seconds)
+    due = store.list_callback_due(older_than=older_than, limit=limit)  # type: ignore[attr-defined]
+    counts = {"triggered": 0, "skipped": 0}
+    for row in due:
+        if row.callback_status not in {CallbackStatus.none, CallbackStatus.failed}:
+            continue
+        contact = store.get_contact(row.contact_id)  # type: ignore[attr-defined]
+        params = row.action.parameters
+        code = mint_callback_code()
+        result = provider.place_callback(
+            to=None if contact is None else contact.phone,
+            amount=params.get("amount") if isinstance(params, dict) else None,
+            payee=params.get("payee") or params.get("vendor") if isinstance(params, dict) else None,
+            correlation_id=row.id,
+            code=code,
+            auth_mode=auth_mode,
+        )
+        if result.status == "stubbed":
+            store.mark_callback_skipped(row.id, provider=result.provider)  # type: ignore[attr-defined]
+            counts["skipped"] += 1
+            logger.info("callback skipped id=%s provider=%s", row.id, result.provider)
+            continue
+        if result.status != "triggered":
+            logger.warning("callback not placed id=%s status=%s", row.id, result.status)
+            continue
+        store.mark_callback_triggered(  # type: ignore[attr-defined]
+            row.id, provider=result.provider, code_hash=hash_token(code)
+        )
+        counts["triggered"] += 1
+        logger.info("callback triggered id=%s provider=%s", row.id, result.provider)
+    return counts

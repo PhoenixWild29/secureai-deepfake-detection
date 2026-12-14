@@ -113,9 +113,12 @@ NEXT_PUBLIC_AUTH_MODE=dev NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
 
 If passkey approval is not completed within `VERIFY_CALLBACK_FALLBACK_SECONDS` (default 900):
 
-1. `POST /v1/verify/approve/{token}/callback/trigger` (also attempted lazily on public status GET), or run `PYTHONPATH=apps/api python -m app.verify_callback_cli --once`.
-2. The enrolled phone is called via the configured provider. This slice ships **console** (`AUTH_MODE=dev` only; returns the code in the API body, never logs it) and **stub** (no dial, no code).
-3. `POST /v1/verify/approve/{token}/callback` with `{"code":"……"}` completes approval and records the fallback on the evidence receipt.
+1. Arm the fallback explicitly — never from `GET /v1/verify/approve/{token}`:
+   - `POST /v1/verify/approve/{token}/callback/trigger`, or
+   - cron / worker: `PYTHONPATH=apps/api python -m app.verify_callback_cli --once`, or
+   - `python -m worker --verify-callbacks-once` (same sweep; schedule separately from the detection poll).
+2. The enrolled phone is called via the configured provider. This slice ships **console** (`AUTH_MODE=dev` only; returns the code in the API body, never logs it) and **stub** (marks `callback_status=skipped`, stores no code).
+3. `POST /v1/verify/approve/{token}/callback` with `{"code":"……"}` completes approval and records the fallback on the evidence receipt. Five wrong guesses burn the code (`failed`); at most three trigger/re-trigger arms per request.
 
 ## API surface
 
@@ -142,14 +145,15 @@ Tokens are single-use hashed secrets. Replay after approve/deny returns 404/409.
 | `VERIFY_DELIVERY_PROVIDER` | `console` / `twilio` / `email` | Link delivery. `console` is **dev only**. |
 | `VERIFY_CALLBACK_PROVIDER` | `console` / `stub` | Voice fallback. `console` is **dev only** and may return the OTP in the API body. Never logs codes or links. |
 | `VERIFY_CALLBACK_FALLBACK_SECONDS` | default `900` | Passkey window before callback is allowed. |
-| `TRUSTED_PROXY_IPS` | CIDRs / IPs | When the TCP peer matches, public limits use leftmost `X-Forwarded-For`. Empty keeps peer-only keys. |
+| `TRUSTED_PROXY_IPS` | CIDRs / IPs | When the TCP peer matches, public limits walk `X-Forwarded-For` right-to-left and use the first untrusted hop. Empty keeps peer-only keys. |
 
 Clerk / production mode refuses `console` delivery and callback at boot. Until a real provider ships, `POST /v1/verify/contacts` and `POST /v1/verify/requests` return **503** outside `AUTH_MODE=dev` + console delivery.
 
 ## Migrations
 
 - `20261214_0011` — Verify contacts, requests, approval events
-- `20261214_0012` — Procedures, contact source, challenge issued-at, callback columns (head)
+- `20261214_0012` — Procedures, contact source, challenge issued-at, callback columns
+- `20261214_0013` — `callback_guess_failures` for OTP lockout (head)
 
 ## Tests
 

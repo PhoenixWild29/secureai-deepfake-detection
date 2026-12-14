@@ -98,6 +98,11 @@ def test_sanitize_rejects_cyrillic_lookalike_mixed_with_latin() -> None:
     with pytest.raises(ValueError, match="mixes scripts|spoof"):
         sanitize_display_text("Payее", field="payee", check_confusables=True)  # е is Cyrillic
     assert sanitize_display_text("ACME Corp", field="payee", check_confusables=True) == "ACME Corp"
+    # Legitimate Latin + CJK company names are not confusable lookalikes.
+    assert (
+        sanitize_display_text("Acme 株式会社", field="payee", check_confusables=True)
+        == "Acme 株式会社"
+    )
     # Derived English summaries keep mixed scripts when check_confusables is off.
     assert "東京" in sanitize_display_text("Pay 東京商事 10 USD to account ending 4444")
 

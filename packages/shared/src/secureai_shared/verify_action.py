@@ -49,19 +49,28 @@ def _script_bucket(char: str) -> str | None:
     return None
 
 
+# Scripts that commonly supply Latin lookalike letters. CJK / Arabic / Hangul
+# etc. stay in the ``other:*`` bucket and are allowed next to Latin names
+# (e.g. "Acme 株式会社").
+_LOOKALIKE_SCRIPTS = frozenset({"cyrillic", "greek", "armenian"})
+
+
 def has_mixed_script_confusables(value: str) -> bool:
-    """True when Latin letters are mixed with another alphabetic script."""
+    """True when Latin is mixed with Cyrillic/Greek/Armenian lookalikes.
+
+    Legitimate mixed-script display names (Latin + CJK, etc.) are allowed.
+    Mixing lookalike alphabets with each other is also rejected.
+    """
 
     buckets: set[str] = set()
     for char in value:
         bucket = _script_bucket(char)
-        if bucket is not None:
-            buckets.add(bucket.split(":", 1)[0])
-    if "latin" in buckets and len(buckets) > 1:
+        if bucket is None or bucket.startswith("other:"):
+            continue
+        buckets.add(bucket)
+    if "latin" in buckets and (buckets & _LOOKALIKE_SCRIPTS):
         return True
-    # Non-Latin alphabetic scripts mixed with each other (e.g. Greek + Cyrillic).
-    alphabetic = {item for item in buckets if item != "other"}
-    return len(alphabetic) > 1
+    return len(buckets & _LOOKALIKE_SCRIPTS) > 1
 
 
 def sanitize_display_text(

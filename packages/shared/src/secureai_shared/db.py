@@ -353,6 +353,9 @@ class VerifyRequestRow(Base):
     )
     callback_code_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     callback_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    callback_guess_failures: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="0"
+    )
     evidence_payload: Mapped[str | None] = mapped_column(Text, nullable=True)
     evidence_signature: Mapped[str | None] = mapped_column(Text, nullable=True)
     evidence_key_id: Mapped[str | None] = mapped_column(String(64), nullable=True)

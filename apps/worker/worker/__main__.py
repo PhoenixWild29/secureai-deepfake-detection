@@ -3,9 +3,15 @@
     python -m worker
     python -m worker --once
     python -m worker --demo --once
+    python -m worker --verify-callbacks-once
 
 Start the API first so Alembic has created the jobs table. --demo writes a
 short clip, stores it, and publishes one job for user_demo.
+
+``--verify-callbacks-once`` sweeps SecureAI Verify requests past the passkey
+window and arms (or stubs) callback fallback — same work as
+``python -m app.verify_callback_cli --once``. Schedule it from cron or a
+Railway cron service; the detection poll loop does not run it automatically.
 """
 
 from __future__ import annotations
@@ -141,6 +147,39 @@ def warn_if_detector_timeout_exceeds_drain(timeout_seconds: float) -> None:
     )
 
 
+def _run_verify_callback_sweep(*, limit: int = 50) -> int:
+    """Arm due Verify callback fallbacks once, then exit.
+
+    Uses the same settings names as the API (``VERIFY_CALLBACK_*``,
+    ``DATABASE_URL``, ``AUTH_MODE``). Safe to schedule on a cron cadence.
+    """
+
+    from secureai_shared.verify_callback import build_callback_provider, sweep_due_callbacks
+    from secureai_shared.verify_store import PostgresVerifyStore
+
+    try:
+        settings = load_settings(role="worker")
+        init_error_reporting(settings, service="secureai-worker-callbacks")
+        verify = PostgresVerifyStore(settings.database_url)
+        provider = build_callback_provider(settings.verify_callback_provider)
+        counts = sweep_due_callbacks(
+            verify,
+            provider,
+            auth_mode=settings.auth_mode,
+            fallback_seconds=settings.verify_callback_fallback_seconds,
+            limit=limit,
+        )
+    except Exception:
+        logger.exception("verify callback sweep failed")
+        return 2
+    logger.info(
+        "verify callback sweep triggered=%s skipped=%s",
+        counts["triggered"],
+        counts["skipped"],
+    )
+    return 0
+
+
 def run(argv: list[str] | None = None, *, install_signal_handlers: bool = False) -> int:
     parser = argparse.ArgumentParser(description="SecureAI CPU detection worker")
     parser.add_argument("--once", action="store_true", help="Process at most one job, then exit")
@@ -148,6 +187,17 @@ def run(argv: list[str] | None = None, *, install_signal_handlers: bool = False)
         "--demo",
         action="store_true",
         help="Store a tiny generated clip and publish it before polling",
+    )
+    parser.add_argument(
+        "--verify-callbacks-once",
+        action="store_true",
+        help="Sweep due Verify callback fallbacks once and exit (cron entry)",
+    )
+    parser.add_argument(
+        "--verify-callback-limit",
+        type=int,
+        default=50,
+        help="Max requests to consider with --verify-callbacks-once",
     )
     parser.add_argument(
         "--poll-seconds",
@@ -161,6 +211,9 @@ def run(argv: list[str] | None = None, *, install_signal_handlers: bool = False)
     # the root handler, including a presigned URL inside a storage exception.
     # Logger filters do not run for those propagated records.
     install_error_log_redaction(logging.getLogger())
+
+    if args.verify_callbacks_once:
+        return _run_verify_callback_sweep(limit=args.verify_callback_limit)
 
     try:
         settings = load_settings(role="worker")
