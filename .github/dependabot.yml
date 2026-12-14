@@ -76,6 +76,20 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+    # Stay on TypeScript 5.x (^5.9.3): typescript-eslint 8 does not support TS 7.
+    # Stay on ESLint 9 majors with the Next eslint stack. Keep @types/node on the
+    # Node 22 line so types for Node 23–26-only APIs cannot pass the build.
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript-eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@typescript-eslint/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       npm-minor-and-patch:
         update-types:
