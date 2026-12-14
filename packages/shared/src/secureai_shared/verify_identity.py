@@ -12,6 +12,7 @@ import logging
 import re
 from dataclasses import dataclass
 from typing import Any, Mapping
+import http.client
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -192,7 +193,15 @@ def fetch_clerk_user_identities(
     try:
         with urlopen(req, timeout=timeout_seconds) as resp:  # noqa: S310
             payload = json.loads(resp.read().decode("utf-8"))
-    except (HTTPError, URLError, TimeoutError, json.JSONDecodeError, ValueError) as exc:
+    except (
+        HTTPError,
+        URLError,
+        TimeoutError,
+        OSError,
+        http.client.HTTPException,
+        json.JSONDecodeError,
+        ValueError,
+    ) as exc:
         logger.warning(
             "clerk user identity fetch failed user_id=%s err=%s",
             user_id,
@@ -253,7 +262,14 @@ def resolve_requester_identities_for_create(
                 phones.add(normalize_phone_e164(phone))
         # Sensible local default so workstation create works without env.
         if not emails and not phones and not creds:
-            emails.add(normalize_email(f"{subject}@localhost"))
+            fallback = normalize_email(f"{subject}@localhost")
+            logger.warning(
+                "VERIFY_MEMBER_IDENTITIES unset/missing for subject=%s; "
+                "using fail-soft localhost identity %s (AUTH_MODE=dev only)",
+                subject,
+                fallback,
+            )
+            emails.add(fallback)
         result = MemberIdentities(frozenset(emails), frozenset(phones), frozenset(creds))
         if result.is_empty():
             raise IdentityResolutionError(
@@ -331,10 +347,8 @@ def organizational_domain(hostname: str) -> str:
         sld = (get_sld(host) or "").lower()
         tld = (get_tld(host) or "").lower()
     except Exception:
-        parts = host.split(".")
-        if len(parts) < 2:
-            return ""
-        return ".".join(parts[-2:])
+        # Fail closed: never guess org domains without the PSL (e.g. co.uk).
+        return ""
     if host == tld or not tld:
         return ""
     if sld and sld != tld:

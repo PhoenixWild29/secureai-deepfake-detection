@@ -12,13 +12,41 @@ import hashlib
 import hmac
 import re
 import unicodedata
+from contextlib import contextmanager
+from contextvars import ContextVar
 from decimal import Decimal, InvalidOperation
 from enum import Enum
-from typing import Any, Mapping
+from typing import Any, Iterator, Mapping
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from secureai_shared.attestation import canonical_json
+
+_known_latin_names: ContextVar[frozenset[str] | None] = ContextVar(
+    "verify_known_latin_names", default=None
+)
+
+
+@contextmanager
+def known_latin_names(names: frozenset[str] | None) -> Iterator[None]:
+    """Temporarily widen the brand-skeleton denylist (org payees/vendors)."""
+
+    token = _known_latin_names.set(names)
+    try:
+        yield
+    finally:
+        _known_latin_names.reset(token)
+
+
+def latin_name_tokens(value: str) -> frozenset[str]:
+    """Lowercase Latin alphabetic tokens suitable for the brand-skeleton denylist."""
+
+    out: set[str] = set()
+    for token in re.findall(r"[A-Za-z]+", value or ""):
+        cleaned = token.lower()
+        if len(cleaned) >= 3:
+            out.add(cleaned)
+    return frozenset(out)
 
 ACTION_SCHEMA_VERSION = 1
 ACCOUNT_LAST4 = re.compile(r"^\d{4}$")
@@ -195,7 +223,8 @@ def has_mixed_script_confusables(
     are not.
     """
 
-    denylist = _KNOWN_BRAND_SKELETONS | (known_names or frozenset())
+    contextual = _known_latin_names.get() or frozenset()
+    denylist = _KNOWN_BRAND_SKELETONS | contextual | (known_names or frozenset())
     for token in re.findall(r"\S+", value):
         buckets = _token_script_buckets(token)
         if not buckets:
@@ -419,33 +448,35 @@ def build_payment_action(
     payee: str,
     account_number: str,
     account_pepper: str,
+    known_names: frozenset[str] | None = None,
 ) -> VerifyAction:
     """Build a payment action. ``display_summary`` is always derived from parameters."""
 
     last4 = mask_account(account_number)
     digest = account_hash(account_number, pepper=account_pepper)
-    params = PaymentParameters(
-        amount=amount,
-        currency=currency,
-        payee=payee,
-        account_last4=last4,
-        account_hash=digest,
-    )
-    summary = (
-        f"Pay {params.payee} {params.amount} {params.currency} "
-        f"to account ending {params.account_last4}"
-    )
-    return parse_action(
-        {
-            "version": ACTION_SCHEMA_VERSION,
-            "action_type": ActionType.payment.value,
-            "origin": origin.value,
-            "initiator_id": initiator_id,
-            "request_id": request_id,
-            "parameters": params.model_dump(),
-            "display_summary": summary,
-        }
-    )
+    with known_latin_names(known_names):
+        params = PaymentParameters(
+            amount=amount,
+            currency=currency,
+            payee=payee,
+            account_last4=last4,
+            account_hash=digest,
+        )
+        summary = (
+            f"Pay {params.payee} {params.amount} {params.currency} "
+            f"to account ending {params.account_last4}"
+        )
+        return parse_action(
+            {
+                "version": ACTION_SCHEMA_VERSION,
+                "action_type": ActionType.payment.value,
+                "origin": origin.value,
+                "initiator_id": initiator_id,
+                "request_id": request_id,
+                "parameters": params.model_dump(),
+                "display_summary": summary,
+            }
+        )
 
 
 def build_bank_change_action(
@@ -457,29 +488,31 @@ def build_bank_change_action(
     account_number: str,
     account_pepper: str,
     previous_account_last4: str | None = None,
+    known_names: frozenset[str] | None = None,
 ) -> VerifyAction:
     """Build a bank-change action. ``display_summary`` is always derived from parameters."""
 
     last4 = mask_account(account_number)
     digest = account_hash(account_number, pepper=account_pepper)
-    params = BankChangeParameters(
-        vendor=vendor,
-        account_last4=last4,
-        account_hash=digest,
-        previous_account_last4=previous_account_last4,
-    )
-    summary = f"Update {params.vendor} bank account to ending {params.account_last4}"
-    return parse_action(
-        {
-            "version": ACTION_SCHEMA_VERSION,
-            "action_type": ActionType.bank_change.value,
-            "origin": origin.value,
-            "initiator_id": initiator_id,
-            "request_id": request_id,
-            "parameters": params.model_dump(exclude_none=True),
-            "display_summary": summary,
-        }
-    )
+    with known_latin_names(known_names):
+        params = BankChangeParameters(
+            vendor=vendor,
+            account_last4=last4,
+            account_hash=digest,
+            previous_account_last4=previous_account_last4,
+        )
+        summary = f"Update {params.vendor} bank account to ending {params.account_last4}"
+        return parse_action(
+            {
+                "version": ACTION_SCHEMA_VERSION,
+                "action_type": ActionType.bank_change.value,
+                "origin": origin.value,
+                "initiator_id": initiator_id,
+                "request_id": request_id,
+                "parameters": params.model_dump(exclude_none=True),
+                "display_summary": summary,
+            }
+        )
 
 
 def parse_action(raw: Mapping[str, Any] | VerifyAction) -> VerifyAction:
