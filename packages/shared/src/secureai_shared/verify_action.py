@@ -49,28 +49,164 @@ def _script_bucket(char: str) -> str | None:
     return None
 
 
-# Scripts that commonly supply Latin lookalike letters. CJK / Arabic / Hangul
-# etc. stay in the ``other:*`` bucket and are allowed next to Latin names
-# (e.g. "Acme 株式会社").
+# Scripts that commonly supply Latin lookalike letters inside a single token.
+# Whole Greek or Cyrillic *words* next to Latin (e.g. "Ελληνικά Ltd") are
+# allowed; mixing lookalikes inside one token (e.g. "pаypal") is not.
 _LOOKALIKE_SCRIPTS = frozenset({"cyrillic", "greek", "armenian"})
 
+# Code points that visually mimic Latin letters (for Latin skeleton mapping).
+_CYRILLIC_TO_LATIN = {
+    "а": "a",
+    "А": "a",
+    "В": "b",
+    "е": "e",
+    "Е": "e",
+    "К": "k",
+    "к": "k",
+    "М": "m",
+    "Н": "h",
+    "О": "o",
+    "о": "o",
+    "Р": "p",
+    "р": "p",
+    "С": "c",
+    "с": "c",
+    "Т": "t",
+    "у": "y",
+    "Х": "x",
+    "х": "x",
+    "і": "i",
+    "І": "i",
+    "ј": "j",
+    "Ј": "j",
+    "ӏ": "l",  # palochka → Latin l (аррӏе → apple)
+}
+_GREEK_TO_LATIN = {
+    "Α": "a",
+    "Β": "b",
+    "Ε": "e",
+    "Ζ": "z",
+    "Η": "h",
+    "Ι": "i",
+    "Κ": "k",
+    "Μ": "m",
+    "Ν": "n",
+    "Ο": "o",
+    "Ρ": "p",
+    "Τ": "t",
+    "Υ": "y",
+    "Χ": "x",
+    "α": "a",
+    "ε": "e",
+    "ι": "i",
+    "κ": "k",
+    "ν": "n",
+    "ο": "o",
+    "ρ": "p",
+    "τ": "t",
+    "υ": "y",
+    "χ": "x",
+}
+_CYRILLIC_LATIN_LOOKALIKES = frozenset(_CYRILLIC_TO_LATIN)
+_GREEK_LATIN_LOOKALIKES = frozenset(_GREEK_TO_LATIN)
 
-def has_mixed_script_confusables(value: str) -> bool:
-    """True when Latin is mixed with Cyrillic/Greek/Armenian lookalikes.
+# Whole-script lookalike tokens are rejected only when their Latin skeleton
+# matches a known brand (or an org vendor name passed by the caller).
+_KNOWN_BRAND_SKELETONS = frozenset(
+    {
+        "apple",
+        "paypal",
+        "google",
+        "microsoft",
+        "amazon",
+        "facebook",
+        "instagram",
+        "whatsapp",
+        "stripe",
+        "clerk",
+        "secureai",
+        "github",
+        "openai",
+        "netflix",
+        "spotify",
+        "samsung",
+        "twitter",
+        "linkedin",
+    }
+)
 
-    Legitimate mixed-script display names (Latin + CJK, etc.) are allowed.
-    Mixing lookalike alphabets with each other is also rejected.
-    """
 
+def _token_script_buckets(token: str) -> set[str]:
     buckets: set[str] = set()
-    for char in value:
+    for char in token:
         bucket = _script_bucket(char)
         if bucket is None or bucket.startswith("other:"):
             continue
         buckets.add(bucket)
-    if "latin" in buckets and (buckets & _LOOKALIKE_SCRIPTS):
-        return True
-    return len(buckets & _LOOKALIKE_SCRIPTS) > 1
+    return buckets
+
+
+def latin_skeleton(token: str) -> str:
+    """Map Cyrillic/Greek lookalike letters to a lowercase Latin skeleton."""
+
+    out: list[str] = []
+    for char in token:
+        if char in _CYRILLIC_TO_LATIN:
+            out.append(_CYRILLIC_TO_LATIN[char])
+        elif char in _GREEK_TO_LATIN:
+            out.append(_GREEK_TO_LATIN[char])
+        elif char.isalpha() and ord(char) < 128:
+            out.append(char.lower())
+        # Non-lookalike letters from other scripts break a pure Latin skeleton.
+        elif _script_bucket(char) is not None:
+            return ""
+    return "".join(out)
+
+
+def _is_brand_homograph_token(
+    token: str, buckets: set[str], *, known_names: frozenset[str]
+) -> bool:
+    """True when a whole-script lookalike skeleton matches a known brand/vendor."""
+
+    letters = [char for char in token if _script_bucket(char) is not None]
+    if not letters:
+        return False
+    if buckets == {"cyrillic"}:
+        if not all(char in _CYRILLIC_LATIN_LOOKALIKES for char in letters):
+            return False
+    elif buckets == {"greek"}:
+        if not all(char in _GREEK_LATIN_LOOKALIKES for char in letters):
+            return False
+    else:
+        return False
+    skeleton = latin_skeleton(token)
+    if not skeleton:
+        return False
+    return skeleton in known_names
+
+
+def has_mixed_script_confusables(
+    value: str, *, known_names: frozenset[str] | None = None
+) -> bool:
+    """True for mixed-script tokens or brand-skeleton whole-script lookalikes.
+
+    ``Acme 株式会社``, ``Ελληνικά Ltd``, ``ООО Ромашка``, ``КОМАР``, and
+    ``ΤΑΧΙ`` are allowed. ``pаypal`` (mixed) and ``аррӏе`` (Apple skeleton)
+    are not.
+    """
+
+    denylist = _KNOWN_BRAND_SKELETONS | (known_names or frozenset())
+    for token in re.findall(r"\S+", value):
+        buckets = _token_script_buckets(token)
+        if not buckets:
+            continue
+        if "latin" in buckets and (buckets & _LOOKALIKE_SCRIPTS):
+            return True
+        if len(buckets & _LOOKALIKE_SCRIPTS) > 1:
+            return True
+        if _is_brand_homograph_token(token, buckets, known_names=denylist):
+            return True
+    return False
 
 
 def sanitize_display_text(
@@ -78,6 +214,7 @@ def sanitize_display_text(
     *,
     field: str = "text",
     check_confusables: bool = False,
+    known_names: frozenset[str] | None = None,
 ) -> str:
     """NFC-normalize and reject control / format characters.
 
@@ -93,7 +230,9 @@ def sanitize_display_text(
         category = unicodedata.category(char)
         if category == "Cf" or ord(char) < 32 or ord(char) == 127:
             raise ValueError(f"{field} contains disallowed characters")
-    if check_confusables and has_mixed_script_confusables(normalized):
+    if check_confusables and has_mixed_script_confusables(
+        normalized, known_names=known_names
+    ):
         raise ValueError(f"{field} mixes scripts in a way that can spoof lookalike letters")
     return normalized
 

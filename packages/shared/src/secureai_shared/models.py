@@ -50,3 +50,6 @@ class AuthContext(BaseModel):
     mode: str = Field(pattern="^(clerk|dev|api_key)$")
     api_key_id: str | None = None
     api_key_org_id: str | None = None
+    # Optional verified contact points from the session JWT / member identity map.
+    emails: tuple[str, ...] = ()
+    phones: tuple[str, ...] = ()

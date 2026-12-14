@@ -334,6 +334,7 @@ class VerifyRequestRow(Base):
     procedure_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
     procedure_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     challenge_b64: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    challenge_nonce_b64: Mapped[str | None] = mapped_column(String(128), nullable=True)
     challenge_payload_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     challenge_issued_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -341,6 +342,8 @@ class VerifyRequestRow(Base):
     challenge_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    plaid_ownership_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    plaid_ownership_detail: Mapped[str | None] = mapped_column(Text, nullable=True)
     callback_status: Mapped[str] = mapped_column(
         String(16), nullable=False, server_default="none"
     )
@@ -361,6 +364,7 @@ class VerifyRequestRow(Base):
     evidence_key_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     evidence_algorithm: Mapped[str | None] = mapped_column(String(32), nullable=True)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    requester_identities_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 

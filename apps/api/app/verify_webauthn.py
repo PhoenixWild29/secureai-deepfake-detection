@@ -123,8 +123,17 @@ def authentication_options(
     rp: RelyingParty,
     credential_id_b64: str,
     payload_sha256: str,
-) -> tuple[dict[str, Any], str]:
-    challenge = bound_challenge(payload_sha256=payload_sha256, nonce=__import__("secrets").token_bytes(16))
+) -> tuple[dict[str, Any], str, str]:
+    """Return WebAuthn options, challenge_b64, and the raw nonce_b64.
+
+    The nonce is persisted so an auditor can recompute
+    ``SHA-256(payload_sha256 || ":" || nonce)`` and match ``challenge_b64``.
+    """
+
+    import secrets
+
+    nonce = secrets.token_bytes(16)
+    challenge = bound_challenge(payload_sha256=payload_sha256, nonce=nonce)
     options = generate_authentication_options(
         rp_id=rp.id,
         challenge=challenge,
@@ -134,7 +143,7 @@ def authentication_options(
         user_verification=UserVerificationRequirement.REQUIRED,
     )
     body = json.loads(options_to_json(options))
-    return body, bytes_to_base64url(options.challenge)
+    return body, bytes_to_base64url(options.challenge), bytes_to_base64url(nonce)
 
 
 def verify_authentication(

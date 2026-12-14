@@ -87,7 +87,41 @@ def verify_clerk_token(
     subject = claims.get("sub")
     if not isinstance(subject, str) or not subject:
         raise AuthError("missing subject")
-    return AuthContext(subject=subject, mode="clerk")
+    emails: list[str] = []
+    phones: list[str] = []
+    primary = claims.get("email")
+    if isinstance(primary, str) and primary.strip():
+        emails.append(primary.strip().lower())
+    raw_emails = claims.get("email_addresses") or claims.get("emails")
+    if isinstance(raw_emails, list):
+        for item in raw_emails:
+            if isinstance(item, str) and item.strip():
+                emails.append(item.strip().lower())
+            elif isinstance(item, dict):
+                addr = item.get("email_address") or item.get("email")
+                if isinstance(addr, str) and addr.strip():
+                    emails.append(addr.strip().lower())
+    phone = claims.get("phone_number") or claims.get("primary_phone_number")
+    if isinstance(phone, str) and phone.strip():
+        phones.append(phone.strip())
+    raw_phones = claims.get("phone_numbers")
+    if isinstance(raw_phones, list):
+        for item in raw_phones:
+            if isinstance(item, str) and item.strip():
+                phones.append(item.strip())
+            elif isinstance(item, dict):
+                num = item.get("phone_number") or item.get("number")
+                if isinstance(num, str) and num.strip():
+                    phones.append(num.strip())
+    # Preserve order, drop duplicates.
+    uniq_emails = tuple(dict.fromkeys(emails))
+    uniq_phones = tuple(dict.fromkeys(phones))
+    return AuthContext(
+        subject=subject,
+        mode="clerk",
+        emails=uniq_emails,
+        phones=uniq_phones,
+    )
 
 
 def require_user(

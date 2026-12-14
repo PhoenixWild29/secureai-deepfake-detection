@@ -68,6 +68,20 @@ class Settings:
     verify_account_hmac_secret: str = ""
     verify_callback_provider: str = "stub"
     verify_callback_fallback_seconds: int = 900
+    plaid_client_id: str = ""
+    plaid_secret: str = ""
+    plaid_env: str = "sandbox"
+    slack_signing_secret: str = ""
+    slack_team_org_map: str = ""
+    slack_user_member_map: str = ""
+    slack_user_contact_map: str = ""
+    email_inbound_webhook_secret: str = ""
+    email_inbound_address_org_map: str = ""
+    email_inbound_sender_member_map: str = ""
+    email_inbound_sender_contact_map: str = ""
+    email_inbound_org_secrets: str = ""
+    verify_member_identities: str = ""
+    clerk_secret_key: str = ""
     trusted_proxy_ips: tuple[str, ...] = ()
     sentry_dsn: str = ""
     sentry_environment: str = ""
@@ -229,11 +243,46 @@ def load_settings(
         ),
         verify_callback_provider=_verify_callback_provider(env, auth_mode=auth_mode),
         verify_callback_fallback_seconds=_positive_int(env, "VERIFY_CALLBACK_FALLBACK_SECONDS", 900),
+        plaid_client_id=env.get("PLAID_CLIENT_ID", "").strip(),
+        plaid_secret=env.get("PLAID_SECRET", "").strip(),
+        plaid_env=_plaid_env(env),
+        slack_signing_secret=env.get("SLACK_SIGNING_SECRET", "").strip(),
+        slack_team_org_map=env.get("SLACK_TEAM_ORG_MAP", "").strip(),
+        slack_user_member_map=env.get("SLACK_USER_MEMBER_MAP", "").strip(),
+        slack_user_contact_map=env.get("SLACK_USER_CONTACT_MAP", "").strip(),
+        email_inbound_webhook_secret=env.get("EMAIL_INBOUND_WEBHOOK_SECRET", "").strip(),
+        email_inbound_address_org_map=env.get("EMAIL_INBOUND_ADDRESS_ORG_MAP", "").strip(),
+        email_inbound_sender_member_map=env.get(
+            "EMAIL_INBOUND_SENDER_MEMBER_MAP", ""
+        ).strip(),
+        email_inbound_sender_contact_map=env.get(
+            "EMAIL_INBOUND_SENDER_CONTACT_MAP", ""
+        ).strip(),
+        email_inbound_org_secrets=env.get("EMAIL_INBOUND_ORG_SECRETS", "").strip(),
+        verify_member_identities=env.get("VERIFY_MEMBER_IDENTITIES", "").strip(),
+        clerk_secret_key=env.get("CLERK_SECRET_KEY", "").strip(),
         trusted_proxy_ips=_trusted_proxy_ips(env),
         sentry_dsn=env.get("SENTRY_DSN", "").strip(),
         sentry_environment=env.get("SENTRY_ENVIRONMENT", "").strip(),
         admin_user_ids=_csv(env.get("ADMIN_USER_IDS", "")),
     )
+
+
+def _plaid_env(env: Mapping[str, str]) -> str:
+    """Accept sandbox | development | production.
+
+    Live Auth/Identity is not shipped: ``production`` boots, but the ownership
+    provider stays on the stub until a real Plaid comparison exists.
+    """
+
+    value = env.get("PLAID_ENV", "sandbox").strip().lower() or "sandbox"
+    if value not in {"sandbox", "development", "production"}:
+        raise RuntimeError(
+            "PLAID_ENV must be 'sandbox', 'development', or 'production'. "
+            "Only sandbox/development run the local stand-in (AUTH_MODE=dev); "
+            "production uses the stub until live Plaid ownership ships."
+        )
+    return value
 
 
 def _verify_delivery_provider(env: Mapping[str, str], *, auth_mode: str) -> str:

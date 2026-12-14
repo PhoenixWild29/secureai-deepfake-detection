@@ -103,6 +103,23 @@ def test_sanitize_rejects_cyrillic_lookalike_mixed_with_latin() -> None:
         sanitize_display_text("Acme 株式会社", field="payee", check_confusables=True)
         == "Acme 株式会社"
     )
+    # Greek word + Latin Ltd is allowed (separate tokens).
+    assert (
+        sanitize_display_text("Ελληνικά Ltd", field="payee", check_confusables=True)
+        == "Ελληνικά Ltd"
+    )
+    # Genuine all-Cyrillic / short Greek names are allowed.
+    assert (
+        sanitize_display_text("ООО Ромашка", field="payee", check_confusables=True)
+        == "ООО Ромашка"
+    )
+    assert sanitize_display_text("ΚΑΙ", field="payee", check_confusables=True) == "ΚΑΙ"
+    # Genuine all-caps Cyrillic / Greek words are allowed (not brand skeletons).
+    assert sanitize_display_text("КОМАР", field="payee", check_confusables=True) == "КОМАР"
+    assert sanitize_display_text("ΤΑΧΙ", field="payee", check_confusables=True) == "ΤΑΧΙ"
+    # Brand-skeleton lookalike (аррӏе → apple) is rejected.
+    with pytest.raises(ValueError, match="mixes scripts|spoof"):
+        sanitize_display_text("аррӏе", field="payee", check_confusables=True)
     # Derived English summaries keep mixed scripts when check_confusables is off.
     assert "東京" in sanitize_display_text("Pay 東京商事 10 USD to account ending 4444")
 
