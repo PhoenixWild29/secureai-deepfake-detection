@@ -226,3 +226,30 @@ def test_snapshot_roundtrip() -> None:
     )
     restored = MemberIdentities.from_json(original.to_json())
     assert restored == original
+
+
+def test_clerk_oserror_fail_closed() -> None:
+    with patch(
+        "secureai_shared.verify_identity.urlopen",
+        side_effect=ConnectionResetError("reset"),
+    ):
+        from secureai_shared.verify_identity import fetch_clerk_user_identities
+
+        assert (
+            fetch_clerk_user_identities(secret_key="sk_test", user_id="user_x") is None
+        )
+
+
+def test_organizational_domain_fail_closed_without_psl() -> None:
+    import builtins
+
+    real_import = builtins.__import__
+
+    def _block_psl(name: str, *args: object, **kwargs: object):
+        if name == "publicsuffix2" or name.startswith("publicsuffix2."):
+            raise ImportError("blocked for test")
+        return real_import(name, *args, **kwargs)
+
+    with patch("builtins.__import__", side_effect=_block_psl):
+        assert organizational_domain("foo.co.uk") == ""
+        assert organizational_domain("acme.com") == ""
