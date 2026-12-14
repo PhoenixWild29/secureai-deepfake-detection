@@ -88,11 +88,10 @@ def test_compliance_evidence_embeds_required_fields_and_challenge_nonce() -> Non
 
 
 def test_validate_evidence_receipt_rejects_non_int_version() -> None:
-    from secureai_shared.attestation import canonical_json
     from secureai_shared.verify_evidence import validate_evidence_receipt
 
     ok, reason = validate_evidence_receipt(
-        canonical_json({"type": "secureai.verify.evidence", "version": []})
+        '{"type":"secureai.verify.evidence","version":[]}'
     )
     assert ok is False
     assert reason == "evidence version unsupported"
