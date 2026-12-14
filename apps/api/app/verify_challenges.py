@@ -1,4 +1,4 @@
-"""Short-lived WebAuthn challenge storage for enroll options."""
+"""Short-lived WebAuthn challenge storage and intake replay dedupe."""
 
 from __future__ import annotations
 
@@ -12,6 +12,13 @@ class ChallengeCache(Protocol):
 
     def pop(self, key: str) -> str | None: ...
 
+    def get(self, key: str) -> str | None: ...
+
+    def claim(self, key: str, value: str, *, ttl_seconds: int) -> bool:
+        """Store ``value`` only if ``key`` is absent. True when newly claimed."""
+
+        ...
+
 
 class MemoryChallengeCache:
     def __init__(self) -> None:
@@ -22,6 +29,30 @@ class MemoryChallengeCache:
         expires = time.time() + max(1, ttl_seconds)
         with self._lock:
             self._rows[key] = (value, expires)
+
+    def get(self, key: str) -> str | None:
+        now = time.time()
+        with self._lock:
+            item = self._rows.get(key)
+            if item is None:
+                return None
+            value, expires = item
+            if expires <= now:
+                self._rows.pop(key, None)
+                return None
+            return value
+
+    def claim(self, key: str, value: str, *, ttl_seconds: int) -> bool:
+        expires = time.time() + max(1, ttl_seconds)
+        now = time.time()
+        with self._lock:
+            existing = self._rows.get(key)
+            if existing is not None:
+                _old, old_expires = existing
+                if old_expires > now:
+                    return False
+            self._rows[key] = (value, expires)
+            return True
 
     def pop(self, key: str) -> str | None:
         now = time.time()
@@ -43,9 +74,26 @@ class RedisChallengeCache:
     def put(self, key: str, value: str, *, ttl_seconds: int) -> None:
         self.redis.set(f"{self.prefix}:{key}", value, ex=max(1, ttl_seconds))  # type: ignore[attr-defined]
 
+    def get(self, key: str) -> str | None:
+        value = self.redis.get(f"{self.prefix}:{key}")  # type: ignore[attr-defined]
+        if value is None:
+            return None
+        if isinstance(value, bytes):
+            return value.decode("utf-8")
+        return str(value)
+
+    def claim(self, key: str, value: str, *, ttl_seconds: int) -> bool:
+        # SET NX EX — first writer wins for Slack/email replay windows.
+        ok = self.redis.set(  # type: ignore[attr-defined]
+            f"{self.prefix}:{key}",
+            value,
+            nx=True,
+            ex=max(1, ttl_seconds),
+        )
+        return bool(ok)
+
     def pop(self, key: str) -> str | None:
         full = f"{self.prefix}:{key}"
-        # Atomic get-and-delete so two enroll completes cannot share a challenge.
         getdel = getattr(self.redis, "getdel", None)
         if callable(getdel):
             value = getdel(full)

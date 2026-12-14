@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.responses import Response as FastAPIResponse
 from pydantic import BaseModel, Field
 
@@ -148,6 +149,8 @@ class CallbackCompleteBody(BaseModel):
 class RequestCreate(BaseModel):
     contact_id: str = Field(min_length=1, max_length=32)
     action_type: Literal["payment", "bank_change"]
+    # Client may request agent labeling; api_key credentials always become agent
+    # on the server. Clients cannot force human when the credential is an agent.
     origin: Literal["human", "agent"] = "human"
     amount: str | None = Field(default=None, max_length=32)
     currency: str | None = Field(default=None, max_length=3)
@@ -155,6 +158,44 @@ class RequestCreate(BaseModel):
     vendor: str | None = Field(default=None, max_length=200)
     account_number: str = Field(min_length=4, max_length=64)
     previous_account_last4: str | None = Field(default=None, min_length=4, max_length=4)
+    plaid_override: bool = False
+
+
+def _server_action_origin(user: AuthContext, claimed: str) -> ActionOrigin:
+    """Derive action origin from the credential, never trust agent→human claims.
+
+    API keys are always ``agent``. Session/dev/clerk subjects may label a request
+    ``agent`` (stricter); a claimed ``human`` is honored only for non-api_key
+    credentials. Intake always forces ``agent`` at the intake handlers.
+    """
+
+    if user.mode == "api_key":
+        return ActionOrigin.agent
+    if claimed == ActionOrigin.agent.value:
+        return ActionOrigin.agent
+    return ActionOrigin.human
+
+
+def _refuse_self_approve(*, contact: object, row: object) -> None:
+    """Block creator == contact (same principal approving their own request)."""
+
+    created_by = getattr(contact, "created_by", None)
+    requester = getattr(row, "requester_user_id", None)
+    if created_by and requester and created_by == requester:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "The contact who would approve this request is the same principal "
+                "who created it. Use a contact enrolled by a different member."
+            ),
+        )
+
+
+def _limit_intake(request: Request, *, bucket: str) -> None:
+    """Rate-limit intake the same way authenticated Verify create is limited."""
+
+    if not request.app.state.limiter.allow("verify", f"intake:{bucket}:{_client_host(request)}"):
+        raise HTTPException(status_code=429, detail="Too many requests")
 
 
 class ActionView(BaseModel):
@@ -215,6 +256,8 @@ class PublicApproveView(BaseModel):
     contact_name: str
     callback_status: str = CallbackStatus.none.value
     callback_provider: str | None = None
+    plaid_ownership_status: str | None = None
+    plaid_ownership_detail: str | None = None
 
 
 class PublicEnrollView(BaseModel):
@@ -680,7 +723,10 @@ def verify_receipt(body: ReceiptVerifyBody, request: Request) -> ReceiptVerifyRe
     key = request.app.state.attestation_key
     if not isinstance(key, AttestationKey):
         raise HTTPException(status_code=503, detail=NOT_CONFIGURED)
-    structure_ok, reason = validate_evidence_receipt(body.payload)
+    try:
+        structure_ok, reason = validate_evidence_receipt(body.payload)
+    except Exception:
+        return ReceiptVerifyResult(valid=False, reason="evidence payload invalid")
     if not structure_ok:
         return ReceiptVerifyResult(valid=False, reason=reason)
     valid = verify_evidence_signature(
@@ -778,7 +824,7 @@ def create_request(
     _require_dev_console_delivery(request)
     org_id, _role = _require_workspace(request, user)
     request_id = new_request_id()
-    origin = ActionOrigin(body.origin)
+    origin = _server_action_origin(user, body.origin)
     try:
         pepper = _account_pepper(request)
         if not pepper:
@@ -817,6 +863,36 @@ def create_request(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     store = request.app.state.verify
+    plaid_status: str | None = None
+    plaid_detail: str | None = None
+    if action.action_type is ActionType.bank_change:
+        from secureai_shared.verify_plaid import ownership_allows_create
+
+        params = action.parameters
+        plaid = request.app.state.verify_plaid.check_ownership(
+            vendor=str(params.get("vendor") or ""),
+            account_last4=str(params.get("account_last4") or ""),
+            account_hash=str(params.get("account_hash") or ""),
+            correlation_id=request_id,
+        )
+        plaid_status = plaid.status
+        plaid_detail = plaid.detail
+        if not ownership_allows_create(plaid.status, override=body.plaid_override):
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "Plaid ownership check did not pass "
+                    f"(status={plaid.status}). Pass plaid_override=true to proceed; "
+                    "the override is recorded on the receipt."
+                ),
+            )
+        if body.plaid_override and plaid.status not in {"matched", "simulated"}:
+            plaid_status = "override"
+            plaid_detail = (
+                f"Requester override after Plaid status={plaid.status}. "
+                f"{plaid.detail or ''}"
+            ).strip()
+
     try:
         row, token = store.create_request(
             org_id=org_id,
@@ -829,18 +905,11 @@ def create_request(
     except VerifyConflict as exc:
         raise HTTPException(status_code=409, detail=exc.detail) from exc
 
-    if action.action_type is ActionType.bank_change:
-        params = action.parameters
-        plaid = request.app.state.verify_plaid.check_ownership(
-            vendor=str(params.get("vendor") or ""),
-            account_last4=str(params.get("account_last4") or ""),
-            account_hash=str(params.get("account_hash") or ""),
-            correlation_id=row.id,
-        )
+    if plaid_status is not None:
         row = store.set_plaid_ownership(
             row.id,
-            status=plaid.status,
-            detail=plaid.detail,
+            status=plaid_status,
+            detail=plaid_detail,
         )
 
     contact = store.get_contact(body.contact_id, org_id=org_id)
@@ -990,6 +1059,8 @@ def public_approve_status(token: str, request: Request) -> PublicApproveView:
         contact_name=contact.display_name if contact else "Contact",
         callback_status=status_value,
         callback_provider=getattr(row, "callback_provider", None),
+        plaid_ownership_status=getattr(row, "plaid_ownership_status", None),
+        plaid_ownership_detail=getattr(row, "plaid_ownership_detail", None),
     )
 
 
@@ -1053,6 +1124,7 @@ def public_approve(token: str, body: CredentialBody, request: Request) -> Public
         or not contact.credential_id
     ):
         raise HTTPException(status_code=409, detail="Contact passkey is not enrolled")
+    _refuse_self_approve(contact=contact, row=row)
 
     challenge_b64 = row.challenge_b64
     rp = _rp(request)
@@ -1216,6 +1288,7 @@ def public_callback_complete(
     contact = store.get_contact(row.contact_id)
     if contact is None or contact.status is not ContactStatus.enrolled:
         raise HTTPException(status_code=409, detail="Contact passkey is not enrolled")
+    _refuse_self_approve(contact=contact, row=row)
     try:
         _assert_payload_integrity(row)
     except HTTPException:
@@ -1275,16 +1348,6 @@ def public_deny(token: str, body: DenyBody, request: Request) -> PublicDecisionV
     return _public_decision_view(updated)
 
 
-class IntakeCreateBody(BaseModel):
-    org_id: str = Field(min_length=1, max_length=32)
-    contact_id: str = Field(min_length=1, max_length=32)
-    requester_user_id: str = Field(min_length=1, max_length=255)
-    text: str | None = Field(default=None, max_length=4_000)
-    subject: str | None = Field(default=None, max_length=500)
-    body_text: str | None = Field(default=None, max_length=20_000)
-    origin: Literal["human", "agent"] = "human"
-
-
 def _create_from_intake(
     request: Request,
     *,
@@ -1298,11 +1361,24 @@ def _create_from_intake(
 
     assert isinstance(parsed, IntakeParseResult)
     _require_dev_console_delivery(request)
+    if request.app.state.billing.membership(org_id, requester_user_id) is None:
+        raise HTTPException(
+            status_code=403,
+            detail="Mapped intake requester is not a member of the resolved workspace",
+        )
     pepper = _account_pepper(request)
     if not pepper:
         raise HTTPException(
             status_code=503,
             detail="VERIFY_ACCOUNT_HMAC_SECRET (or ATTESTATION_PRIVATE_KEY) is required for Verify",
+        )
+    if not parsed.account_number or parsed.account_number in {
+        "0000111122223333",
+        "0000000000000000",
+    }:
+        raise HTTPException(
+            status_code=400,
+            detail="Account number is required (acct <digits>); placeholders are not accepted",
         )
     request_id = new_request_id()
     try:
@@ -1354,91 +1430,230 @@ def _create_from_intake(
     return _request_view(row, _delivery_view(request, delivery))
 
 
-@router.post("/v1/verify/integrations/slack/commands", response_model=RequestView, status_code=201)
-async def slack_slash_verify(request: Request) -> RequestView:
-    """Slack `/verify` slash command. Signature-verified when secret is set."""
+def _slack_text_response(text: str, *, status_code: int = 200) -> JSONResponse:
+    """Slack slash commands expect HTTP 200 with a text (or blocks) body."""
+
+    return JSONResponse(
+        status_code=status_code,
+        content={"response_type": "ephemeral", "text": text},
+    )
+
+
+@router.post("/v1/verify/integrations/slack/commands")
+async def slack_slash_verify(request: Request) -> JSONResponse:
+    """Slack `/verify` slash command.
+
+    Org, member, and contact come from signed Slack fields + installation maps.
+    Caller-supplied ``org_id`` / ``X-Org-Id`` / ``origin`` are ignored. Origin
+    is always ``agent`` for intake. Replays of the same signature/trigger_id
+    return the prior text without creating a second request.
+    """
 
     from secureai_shared.verify_integrations import (
+        intake_idempotency_key,
         intake_log_safe,
         parse_slack_command_text,
         parse_slack_form_body,
+        parse_slack_user_member_map,
         slack_stub_allowed,
         verify_slack_signature,
     )
 
     settings = request.app.state.settings
     raw = await request.body()
+    _limit_intake(request, bucket="slack")
     if not slack_stub_allowed(
         auth_mode=settings.auth_mode, signing_secret=settings.slack_signing_secret
     ):
         raise HTTPException(status_code=503, detail="Slack intake is not configured")
+    signature = request.headers.get("X-Slack-Signature", "")
     if settings.slack_signing_secret:
         ok = verify_slack_signature(
             signing_secret=settings.slack_signing_secret,
             timestamp=request.headers.get("X-Slack-Request-Timestamp", ""),
             body=raw,
-            signature=request.headers.get("X-Slack-Signature", ""),
+            signature=signature,
         )
         if not ok:
             raise HTTPException(status_code=401, detail="Invalid Slack signature")
+    elif settings.auth_mode != "dev":
+        raise HTTPException(status_code=503, detail="Slack intake is not configured")
+
     form = parse_slack_form_body(raw)
-    # Stub/dev: org/contact/requester may be passed as form fields for local tests.
-    org_id = form.get("org_id") or request.headers.get("X-Org-Id", "")
-    contact_id = form.get("contact_id") or ""
-    requester = form.get("user_id") or form.get("requester_user_id") or "slack_user"
+    team_id = (form.get("team_id") or "").strip()
+    user_id = (form.get("user_id") or "").strip()
     text = form.get("text") or ""
-    if not org_id or not contact_id:
-        raise HTTPException(status_code=400, detail="org_id and contact_id are required for Slack intake")
+    trigger_id = (form.get("trigger_id") or "").strip()
+    try:
+        team_map = parse_slack_user_member_map(settings.slack_team_org_map)
+        member_map = parse_slack_user_member_map(settings.slack_user_member_map)
+        contact_map = parse_slack_user_member_map(settings.slack_user_contact_map)
+    except (RuntimeError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=503, detail="Slack installation maps are invalid") from exc
+    if not team_map or not member_map:
+        raise HTTPException(
+            status_code=503,
+            detail="Slack installation maps are not configured (SLACK_TEAM_ORG_MAP / SLACK_USER_MEMBER_MAP)",
+        )
+    org_id = team_map.get(team_id, "")
+    requester = member_map.get(user_id, "")
+    if not org_id or not requester:
+        raise HTTPException(
+            status_code=403,
+            detail="Slack team_id/user_id is not mapped to a SecureAI workspace member",
+        )
+
+    dedupe_token = signature or trigger_id or f"{team_id}:{user_id}:{text}"
+    dedupe_key = intake_idempotency_key(channel="slack", token=dedupe_token)
+    cache = request.app.state.verify_challenges
+    prior = cache.get(dedupe_key)
+    if prior is not None:
+        return _slack_text_response(f"Verify request already recorded: {prior}")
+
     try:
         parsed = parse_slack_command_text(text)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    intake_log_safe({"channel": "slack", "org_id": org_id, "contact_id": contact_id})
-    origin = ActionOrigin.agent if form.get("origin") == "agent" else ActionOrigin.human
-    return _create_from_intake(
+    contact_id = parsed.contact_id or contact_map.get(user_id, "")
+    if not contact_id:
+        raise HTTPException(
+            status_code=400,
+            detail="contact is required (contact:vct_… in text, or SLACK_USER_CONTACT_MAP)",
+        )
+    intake_log_safe(
+        {
+            "channel": "slack",
+            "org_id": org_id,
+            "contact_id": contact_id,
+            "team_id": team_id,
+            "slack_user_id": user_id,
+        }
+    )
+    # Intake is always agent-origin; form origin is ignored.
+    view = _create_from_intake(
         request,
         org_id=org_id,
         contact_id=contact_id,
         requester_user_id=requester,
         parsed=parsed,
-        origin=origin,
+        origin=ActionOrigin.agent,
+    )
+    if not cache.claim(dedupe_key, view.id, ttl_seconds=60 * 5):
+        prior = cache.get(dedupe_key) or view.id
+        return _slack_text_response(f"Verify request already recorded: {prior}")
+    return _slack_text_response(
+        f"Verify request {view.id} created ({view.action.display_summary}). "
+        "Approver link delivered to the enrolled contact."
     )
 
 
 @router.post("/v1/verify/integrations/email/inbound", response_model=RequestView, status_code=201)
 async def email_inbound_verify(request: Request) -> RequestView:
-    """Inbound email webhook that creates a Verify payment request."""
+    """Inbound email webhook.
+
+    Org comes from the per-workspace recipient address map; requester/contact
+    from the DKIM-aligned sender allow-list. Body ``org_id`` / ``contact_id`` /
+    ``origin`` / ``requester_user_id`` fields are ignored. Origin is always
+    ``agent``. Message-ID is deduped for five minutes.
+    """
 
     from secureai_shared.verify_integrations import (
         email_stub_allowed,
+        intake_idempotency_key,
         intake_log_safe,
         parse_inbound_email,
+        parse_slack_user_member_map,
         verify_email_inbound_signature,
     )
 
     settings = request.app.state.settings
     raw = await request.body()
-    if not email_stub_allowed(
-        auth_mode=settings.auth_mode, webhook_secret=settings.email_inbound_webhook_secret
-    ):
-        raise HTTPException(status_code=503, detail="Email intake is not configured")
-    if settings.email_inbound_webhook_secret:
-        ok = verify_email_inbound_signature(
-            webhook_secret=settings.email_inbound_webhook_secret,
-            body=raw,
-            signature=request.headers.get("X-Email-Signature", ""),
-        )
-        if not ok:
-            raise HTTPException(status_code=401, detail="Invalid email webhook signature")
+    _limit_intake(request, bucket="email")
     try:
         payload = json.loads(raw.decode("utf-8") or "{}")
     except json.JSONDecodeError as exc:
         raise HTTPException(status_code=400, detail="JSON body required") from exc
-    org_id = str(payload.get("org_id") or "")
-    contact_id = str(payload.get("contact_id") or "")
-    requester = str(payload.get("requester_user_id") or "email_intake")
-    if not org_id or not contact_id:
-        raise HTTPException(status_code=400, detail="org_id and contact_id are required")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="JSON object required")
+
+    try:
+        address_map = parse_slack_user_member_map(settings.email_inbound_address_org_map)
+        sender_member_map = parse_slack_user_member_map(
+            settings.email_inbound_sender_member_map
+        )
+        sender_contact_map = parse_slack_user_member_map(
+            settings.email_inbound_sender_contact_map
+        )
+        org_secrets = parse_slack_user_member_map(settings.email_inbound_org_secrets)
+    except (RuntimeError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=503, detail="Email intake maps are invalid") from exc
+
+    if not address_map or not sender_member_map:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Email intake maps are not configured "
+                "(EMAIL_INBOUND_ADDRESS_ORG_MAP / EMAIL_INBOUND_SENDER_MEMBER_MAP)"
+            ),
+        )
+
+    recipient = str(payload.get("to") or payload.get("recipient") or "").strip().lower()
+    sender = str(payload.get("from") or payload.get("sender") or "").strip().lower()
+    if "<" in sender and ">" in sender:
+        sender = sender[sender.rfind("<") + 1 : sender.rfind(">")].strip().lower()
+    if "<" in recipient and ">" in recipient:
+        recipient = recipient[
+            recipient.rfind("<") + 1 : recipient.rfind(">")
+        ].strip().lower()
+
+    org_id = address_map.get(recipient, "")
+    if not org_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Recipient address is not mapped to a SecureAI workspace",
+        )
+
+    webhook_secret = org_secrets.get(org_id) or settings.email_inbound_webhook_secret
+    if not email_stub_allowed(auth_mode=settings.auth_mode, webhook_secret=webhook_secret):
+        raise HTTPException(status_code=503, detail="Email intake is not configured")
+    if webhook_secret:
+        ok = verify_email_inbound_signature(
+            webhook_secret=webhook_secret,
+            body=raw,
+            signature=request.headers.get("X-Email-Signature", ""),
+            timestamp=request.headers.get("X-Email-Timestamp", ""),
+        )
+        if not ok:
+            raise HTTPException(status_code=401, detail="Invalid email webhook signature")
+    elif settings.auth_mode != "dev":
+        raise HTTPException(status_code=503, detail="Email intake is not configured")
+
+    dkim = str(payload.get("dkim") or payload.get("Dkim-Signature-Result") or "").strip().lower()
+    if dkim not in {"pass", "passed"}:
+        raise HTTPException(
+            status_code=403,
+            detail="DKIM pass is required for email intake",
+        )
+
+    requester = sender_member_map.get(sender, "")
+    if not requester:
+        raise HTTPException(
+            status_code=403,
+            detail="Sender address is not on the workspace allow-list",
+        )
+
+    message_id = str(payload.get("message_id") or payload.get("Message-ID") or "").strip()
+    if not message_id:
+        raise HTTPException(status_code=400, detail="message_id is required for email intake")
+    dedupe_key = intake_idempotency_key(channel="email", token=message_id)
+    cache = request.app.state.verify_challenges
+    prior = cache.get(dedupe_key)
+    if prior is not None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Duplicate Message-ID; request already recorded as {prior}",
+        )
+
     try:
         parsed = parse_inbound_email(
             subject=str(payload.get("subject") or ""),
@@ -1446,14 +1661,34 @@ async def email_inbound_verify(request: Request) -> RequestView:
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    intake_log_safe({"channel": "email", "org_id": org_id, "contact_id": contact_id})
-    origin = ActionOrigin.agent if payload.get("origin") == "agent" else ActionOrigin.human
-    return _create_from_intake(
+    contact_id = parsed.contact_id or sender_contact_map.get(sender, "")
+    if not contact_id:
+        raise HTTPException(
+            status_code=400,
+            detail="contact is required (contact:vct_… in body, or EMAIL_INBOUND_SENDER_CONTACT_MAP)",
+        )
+    intake_log_safe(
+        {
+            "channel": "email",
+            "org_id": org_id,
+            "contact_id": contact_id,
+            "recipient": recipient,
+            "sender": sender,
+        }
+    )
+    view = _create_from_intake(
         request,
         org_id=org_id,
         contact_id=contact_id,
         requester_user_id=requester,
         parsed=parsed,
-        origin=origin,
+        origin=ActionOrigin.agent,
     )
+    if not cache.claim(dedupe_key, view.id, ttl_seconds=60 * 60 * 24):
+        prior = cache.get(dedupe_key) or view.id
+        raise HTTPException(
+            status_code=409,
+            detail=f"Duplicate Message-ID; request already recorded as {prior}",
+        )
+    return view
 

@@ -4,7 +4,7 @@ One-tap passkey approval for risky finance actions: payments and vendor bank cha
 
 This product records verification evidence for your own compliance workflow. It does **not** claim insurer acceptance, underwriting approval, or any third-party guarantee.
 
-This release adds Plaid sandbox ownership checks (stub without keys), Slack `/verify` and inbound-email intake (signature-verified when secrets are set; stubs in `AUTH_MODE=dev`), and agent-origin gating (passkey required; no callback self-approve). Delivery remains console + `AUTH_MODE=dev` for link SMS/email; callback stays console (dev) or stub — no real dials.
+This release adds Plaid ownership checks (stub without keys; `simulated` sandbox stand-in only in `AUTH_MODE=dev`, never `matched`), Slack `/verify` and inbound-email intake (signature + server-side workspace maps; stubs in `AUTH_MODE=dev`), and agent-origin gating (API keys and intake are always `agent`; passkey required; no callback self-approve; creator≠contact). Delivery remains console + `AUTH_MODE=dev` for link SMS/email; callback stays console (dev) or stub — no real dials.
 
 ## Versioned action object
 
@@ -146,9 +146,10 @@ Tokens are single-use hashed secrets. Replay after approve/deny returns 404/409.
 | `VERIFY_DELIVERY_PROVIDER` | `console` / `twilio` / `email` | Link delivery. `console` is **dev only**. |
 | `VERIFY_CALLBACK_PROVIDER` | `console` / `stub` | Voice fallback. `console` is **dev only** and may return the OTP in the API body. Never logs codes or links. |
 | `VERIFY_CALLBACK_FALLBACK_SECONDS` | default `900` | Passkey window before callback is allowed. |
-| `PLAID_CLIENT_ID` / `PLAID_SECRET` | sandbox | Bank-change ownership. Empty → stub. `PLAID_ENV` must be `sandbox`. |
-| `SLACK_SIGNING_SECRET` | Slack signing secret | `/verify` slash command. Empty → stub, `AUTH_MODE=dev` only. |
-| `EMAIL_INBOUND_WEBHOOK_SECRET` | HMAC secret | Inbound email webhook. Empty → stub, `AUTH_MODE=dev` only. |
+| `PLAID_CLIENT_ID` / `PLAID_SECRET` | sandbox keys | Bank-change ownership. Empty → stub (fail-closed unless `plaid_override`). |
+| `PLAID_ENV` | `sandbox` / `development` / `production` | Stand-in only for sandbox/development + `AUTH_MODE=dev`; status is `simulated`, never `matched`. |
+| `SLACK_SIGNING_SECRET` + `SLACK_TEAM_ORG_MAP` / `SLACK_USER_MEMBER_MAP` / `SLACK_USER_CONTACT_MAP` | Slack | `/verify` slash command. Maps `team_id`/`user_id`; empty secret → stub, `AUTH_MODE=dev` only. Returns Slack `text` (200). |
+| `EMAIL_INBOUND_*` | HMAC + address/sender maps | Per-org intake address, DKIM pass, sender allow-list, Message-ID dedupe, timestamped HMAC. |
 | `TRUSTED_PROXY_IPS` | CIDRs / IPs | When the TCP peer matches, public limits walk `X-Forwarded-For` right-to-left and use the first untrusted hop. Empty keeps peer-only keys. |
 
 Clerk / production mode refuses `console` delivery and callback at boot. Until a real provider ships, `POST /v1/verify/contacts` and `POST /v1/verify/requests` return **503** outside `AUTH_MODE=dev` + console delivery.

@@ -93,7 +93,14 @@ def _workspace(client: TestClient) -> str:
     return created.json()["id"]
 
 
-def _enroll_contact(client: TestClient, org_id: str, verify: MemoryVerifyStore) -> tuple[str, str]:
+def _enroll_contact(
+    client: TestClient,
+    org_id: str,
+    verify: MemoryVerifyStore,
+    *,
+    created_by: str = "user_vendor_admin",
+    keep_creator: bool = False,
+) -> tuple[str, str]:
     created = client.post(
         "/v1/verify/contacts",
         headers={**AUTH, "X-Org-Id": org_id},
@@ -117,7 +124,36 @@ def _enroll_contact(client: TestClient, org_id: str, verify: MemoryVerifyStore) 
         aaguid="00000000-0000-0000-0000-000000000000",
         transports=["internal"],
     )
+    # Approval refuses when contact.created_by == requester (same principal).
+    # Rebind the creator unless the test is checking that gate.
+    if not keep_creator:
+        item = verify._contacts[contact_id]  # noqa: SLF001
+        verify._contacts[contact_id] = replace(  # noqa: SLF001
+            item, contact=replace(item.contact, created_by=created_by)
+        )
     return contact_id, token
+
+
+def _slack_sign(secret: str, body: bytes, *, ts: str | None = None) -> tuple[str, str]:
+    import hashlib
+    import hmac
+    import time
+
+    stamp = ts or str(int(time.time()))
+    base = f"v0:{stamp}:".encode("utf-8") + body
+    sig = "v0=" + hmac.new(secret.encode(), base, hashlib.sha256).hexdigest()
+    return stamp, sig
+
+
+def _email_sign(secret: str, body: bytes, *, ts: str | None = None) -> tuple[str, str]:
+    import hashlib
+    import hmac
+    import time
+
+    stamp = ts or str(int(time.time()))
+    material = f"{stamp}\n".encode("utf-8") + body
+    digest = hmac.new(secret.encode(), material, hashlib.sha256).hexdigest()
+    return stamp, digest
 
 
 def test_create_request_returns_console_link_and_isolates_workspaces(tmp_path: Path) -> None:
@@ -186,6 +222,7 @@ def test_deny_consumes_token_and_blocks_replay(tmp_path: Path) -> None:
                 "vendor": "ACME Corp",
                 "account_number": "9999888877776666",
                 "previous_account_last4": "1111",
+                "plaid_override": True,
             },
         )
         assert created.status_code == 201
@@ -553,11 +590,19 @@ def test_approve_evidence_includes_challenge_nonce_and_receipt_verifies(tmp_path
         assert created.status_code == 201
         token = created.json()["delivery"]["link"].rsplit("/", 1)[-1]
         request_id = created.json()["id"]
+        digest = created.json()["payload_sha256"]
+        import base64
+        import hashlib
+
+        nonce = b"n" * 16
+        nonce_b64 = base64.urlsafe_b64encode(nonce).decode("ascii").rstrip("=")
+        challenge = hashlib.sha256(f"{digest}:".encode("utf-8") + nonce).digest()
+        challenge_b64 = base64.urlsafe_b64encode(challenge).decode("ascii").rstrip("=")
         contact = verify.get_contact(contact_id)
         assert contact is not None and contact.credential_id
         with patch(
             "app.verify_routes.authentication_options",
-            return_value=({"challenge": "abc"}, "challenge_nonce_xyz", "nonce_raw_b64"),
+            return_value=({"challenge": "abc"}, challenge_b64, nonce_b64),
         ):
             assert client.post(f"/v1/verify/approve/{token}/options").status_code == 200
         with patch("app.verify_routes.verify_authentication", return_value=4):
@@ -581,8 +626,9 @@ def test_approve_evidence_includes_challenge_nonce_and_receipt_verifies(tmp_path
         )
         assert evidence.status_code == 200
         body = evidence.json()
-        assert '"challenge_b64":"challenge_nonce_xyz"' in body["payload"]
-        assert '"challenge_nonce_b64":"nonce_raw_b64"' in body["payload"]
+        assert f'"challenge_b64":"{challenge_b64}"' in body["payload"]
+        assert f'"challenge_nonce_b64":"{nonce_b64}"' in body["payload"]
+        assert '"initiator_mode":"human"' in body["payload"]
         assert f'"credential_id":"{contact.credential_id}"' in body["payload"]
         assert '"authenticator_data_sha256"' in body["payload"]
         assert '"client_data_json_sha256"' in body["payload"]
@@ -1078,12 +1124,12 @@ def test_agent_origin_cannot_use_callback_fallback(tmp_path: Path) -> None:
         assert "passkey" in blocked.json()["detail"].lower()
 
 
-def test_bank_change_records_plaid_stub_ownership(tmp_path: Path) -> None:
+def test_bank_change_plaid_stub_fails_closed_without_override(tmp_path: Path) -> None:
     client, _billing, verify = _stack(tmp_path)
     with client:
         org_id = _workspace(client)
         contact_id, _ = _enroll_contact(client, org_id, verify)
-        created = client.post(
+        blocked = client.post(
             "/v1/verify/requests",
             headers={**AUTH, "X-Org-Id": org_id},
             json={
@@ -1093,11 +1139,29 @@ def test_bank_change_records_plaid_stub_ownership(tmp_path: Path) -> None:
                 "account_number": "9999888877776666",
             },
         )
-        assert created.status_code == 201
+        assert blocked.status_code == 409
+        assert "plaid" in blocked.json()["detail"].lower()
+
+        created = client.post(
+            "/v1/verify/requests",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={
+                "contact_id": contact_id,
+                "action_type": "bank_change",
+                "vendor": "ACME Vendor",
+                "account_number": "9999888877776666",
+                "plaid_override": True,
+            },
+        )
+        assert created.status_code == 201, created.text
         row = verify.get_request(created.json()["id"])
         assert row is not None
-        assert row.plaid_ownership_status == "skipped"
-        assert row.plaid_ownership_detail
+        assert row.plaid_ownership_status == "override"
+        status = client.get(
+            f"/v1/verify/approve/{created.json()['delivery']['link'].rsplit('/', 1)[-1]}"
+        )
+        assert status.status_code == 200
+        assert status.json()["plaid_ownership_status"] == "override"
 
 
 def test_credential_id_mismatch_rejected(tmp_path: Path) -> None:
@@ -1132,41 +1196,340 @@ def test_credential_id_mismatch_rejected(tmp_path: Path) -> None:
         assert "credential" in bad.json()["detail"].lower()
 
 
-def test_slack_slash_command_creates_request(tmp_path: Path) -> None:
-    client, _billing, verify = _stack(tmp_path)
+def test_slack_signed_path_maps_team_and_user(tmp_path: Path) -> None:
+    import json as _json
+
+    pem = _attestation_pem()
+    verify = MemoryVerifyStore()
+    # Build workspace first with default stack, then rebuild with maps.
+    bootstrap, billing, _ = _stack(tmp_path / "boot")
+    with bootstrap:
+        org_id = _workspace(bootstrap)
+        contact_id, _ = _enroll_contact(bootstrap, org_id, bootstrap.app.state.verify)
+        # Copy enrolled contact into the mapped store below via same verify object.
+        verify = bootstrap.app.state.verify
+        billing = bootstrap.app.state.billing
+
+    settings = make_settings(
+        tmp_path,
+        auth_mode="dev",
+        public_app_url="http://localhost:3000",
+        attestation_private_key=pem,
+        attestation_key_id="v1",
+        quota_mode="unlimited",
+        verify_delivery_provider="console",
+        verify_account_hmac_secret="test-verify-hmac",
+        slack_signing_secret="slack-secret",
+        slack_team_org_map=_json.dumps({"T_HOME": org_id}),
+        slack_user_member_map=_json.dumps({"U_MEMBER": "user_dev"}),
+        slack_user_contact_map=_json.dumps({"U_MEMBER": contact_id}),
+    )
+    app = create_app(
+        settings=settings,
+        store=MemoryJobStore(),
+        queue=MemoryJobQueue(),
+        storage=FileSystemStorage(tmp_path),
+        billing=billing,
+        verify=verify,
+        verify_delivery=ConsoleDeliveryProvider(),
+        verify_challenges=MemoryChallengeCache(),
+    )
+    app.state.attestation_key = load_attestation_key(pem, "v1")
+    client = TestClient(app)
     with client:
-        org_id = _workspace(client)
-        contact_id, _ = _enroll_contact(client, org_id, verify)
         body = (
-            f"command=%2Fverify&text=pay+100+USD+to+ACME+acct+1111222233334444"
-            f"&org_id={org_id}&contact_id={contact_id}&user_id=U123"
-        )
+            "command=%2Fverify&team_id=T_HOME&user_id=U_MEMBER&trigger_id=trig_1"
+            "&text=pay+100+USD+to+ACME+acct+1111222233334444"
+        ).encode()
+        ts, sig = _slack_sign("slack-secret", body)
         created = client.post(
             "/v1/verify/integrations/slack/commands",
             content=body,
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-Slack-Request-Timestamp": ts,
+                "X-Slack-Signature": sig,
+            },
         )
-        assert created.status_code == 201, created.text
-        assert created.json()["action"]["action_type"] == "payment"
-        assert created.json()["action"]["parameters"]["payee"] == "ACME"
+        assert created.status_code == 200, created.text
+        assert "Verify request" in created.json()["text"]
+        assert "vrf_" in created.json()["text"]
+        # Origin is agent for intake; callback gate applies.
+        rows = verify.list_requests(org_id)
+        assert len(rows) == 1
+        assert rows[0].action.origin is ActionOrigin.agent
+        assert rows[0].requester_user_id == "user_dev"
+
+        # Replay same signature/trigger → same text, no second request.
+        replay = client.post(
+            "/v1/verify/integrations/slack/commands",
+            content=body,
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-Slack-Request-Timestamp": ts,
+                "X-Slack-Signature": sig,
+            },
+        )
+        assert replay.status_code == 200
+        assert "already recorded" in replay.json()["text"]
+        assert len(verify.list_requests(org_id)) == 1
+
+        # Unmapped team / non-member from another Slack workspace.
+        foreign = (
+            "command=%2Fverify&team_id=T_OTHER_SLACK&user_id=U_NOT_A_MEMBER"
+            "&text=pay+100+USD+to+ACME+acct+1111222233334444"
+        ).encode()
+        ts2, sig2 = _slack_sign("slack-secret", foreign)
+        denied = client.post(
+            "/v1/verify/integrations/slack/commands",
+            content=foreign,
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-Slack-Request-Timestamp": ts2,
+                "X-Slack-Signature": sig2,
+            },
+        )
+        assert denied.status_code == 403
 
 
-def test_email_inbound_creates_request(tmp_path: Path) -> None:
-    client, _billing, verify = _stack(tmp_path)
+def test_email_inbound_maps_recipient_and_rejects_spoof(tmp_path: Path) -> None:
+    import json as _json
+
+    pem = _attestation_pem()
+    bootstrap, billing, verify = _stack(tmp_path / "boot")
+    with bootstrap:
+        org_id = _workspace(bootstrap)
+        contact_id, _ = _enroll_contact(bootstrap, org_id, verify)
+        verify = bootstrap.app.state.verify
+        billing = bootstrap.app.state.billing
+
+    settings = make_settings(
+        tmp_path,
+        auth_mode="dev",
+        public_app_url="http://localhost:3000",
+        attestation_private_key=pem,
+        attestation_key_id="v1",
+        quota_mode="unlimited",
+        verify_delivery_provider="console",
+        verify_account_hmac_secret="test-verify-hmac",
+        email_inbound_webhook_secret="email-secret",
+        email_inbound_address_org_map=_json.dumps(
+            {"verify+acme@inbound.example": org_id}
+        ),
+        email_inbound_sender_member_map=_json.dumps(
+            {"ap@acme.example": "user_dev"}
+        ),
+        email_inbound_sender_contact_map=_json.dumps(
+            {"ap@acme.example": contact_id}
+        ),
+    )
+    app = create_app(
+        settings=settings,
+        store=MemoryJobStore(),
+        queue=MemoryJobQueue(),
+        storage=FileSystemStorage(tmp_path),
+        billing=billing,
+        verify=verify,
+        verify_delivery=ConsoleDeliveryProvider(),
+        verify_challenges=MemoryChallengeCache(),
+    )
+    app.state.attestation_key = load_attestation_key(pem, "v1")
+    client = TestClient(app)
     with client:
-        org_id = _workspace(client)
-        contact_id, _ = _enroll_contact(client, org_id, verify)
+        payload = {
+            "to": "verify+acme@inbound.example",
+            "from": "ap@acme.example",
+            "dkim": "pass",
+            "message_id": "<msg-1@acme.example>",
+            "subject": "Please verify",
+            "text": "verify: pay 250 USD to VendorCo acct 5555666677778888",
+            # Spoofed tenant fields must be ignored:
+            "org_id": "org_attacker",
+            "requester_user_id": "ceo@victim.example",
+            "origin": "human",
+            "contact_id": "vct_forged",
+        }
+        raw = _json.dumps(payload).encode()
+        ts, sig = _email_sign("email-secret", raw)
         created = client.post(
             "/v1/verify/integrations/email/inbound",
-            json={
-                "org_id": org_id,
-                "contact_id": contact_id,
-                "subject": "Please verify",
-                "text": "verify: pay 250 USD to VendorCo acct 5555666677778888",
+            content=raw,
+            headers={
+                "Content-Type": "application/json",
+                "X-Email-Timestamp": ts,
+                "X-Email-Signature": sig,
             },
         )
         assert created.status_code == 201, created.text
-        assert created.json()["action"]["parameters"]["payee"] == "VendorCo"
+        body = created.json()
+        assert body["org_id"] == org_id
+        assert body["requester_user_id"] == "user_dev"
+        assert body["action"]["origin"] == "agent"
+        assert body["action"]["parameters"]["payee"] == "VendorCo"
+
+        # Resent duplicate Message-ID.
+        dup = client.post(
+            "/v1/verify/integrations/email/inbound",
+            content=raw,
+            headers={
+                "Content-Type": "application/json",
+                "X-Email-Timestamp": ts,
+                "X-Email-Signature": sig,
+            },
+        )
+        assert dup.status_code == 409
+
+        # Spoofed ceo@ not on allow-list.
+        spoof = {
+            "to": "verify+acme@inbound.example",
+            "from": "ceo@victim.example",
+            "dkim": "pass",
+            "message_id": "<msg-spoof@victim.example>",
+            "text": "verify: pay 1 USD to X acct 1111222233334444",
+        }
+        raw2 = _json.dumps(spoof).encode()
+        ts2, sig2 = _email_sign("email-secret", raw2)
+        denied = client.post(
+            "/v1/verify/integrations/email/inbound",
+            content=raw2,
+            headers={
+                "Content-Type": "application/json",
+                "X-Email-Timestamp": ts2,
+                "X-Email-Signature": sig2,
+            },
+        )
+        assert denied.status_code == 403
+
+        # Missing acct → 400 (no placeholder).
+        no_acct = {
+            "to": "verify+acme@inbound.example",
+            "from": "ap@acme.example",
+            "dkim": "pass",
+            "message_id": "<msg-noacct@acme.example>",
+            "text": "verify: pay 9999 USD to ACME",
+        }
+        raw3 = _json.dumps(no_acct).encode()
+        ts3, sig3 = _email_sign("email-secret", raw3)
+        bad = client.post(
+            "/v1/verify/integrations/email/inbound",
+            content=raw3,
+            headers={
+                "Content-Type": "application/json",
+                "X-Email-Timestamp": ts3,
+                "X-Email-Signature": sig3,
+            },
+        )
+        assert bad.status_code == 400
+
+
+def test_api_key_claiming_human_still_gets_agent_origin(tmp_path: Path) -> None:
+    from secureai_shared.api_keys import MemoryApiKeyStore
+    from secureai_shared.billing import MemoryBillingStore, PlanUpdate
+
+    pem = _attestation_pem()
+    billing = MemoryBillingStore()
+    billing.apply_stripe_event(
+        "evt_pro",
+        "customer.subscription.updated",
+        PlanUpdate(user_id="user_dev", org_id=None, plan="pro", status="active"),
+    )
+    settings = make_settings(
+        tmp_path,
+        auth_mode="dev",
+        public_app_url="http://localhost:3000",
+        attestation_private_key=pem,
+        attestation_key_id="v1",
+        quota_mode="unlimited",
+        verify_delivery_provider="console",
+        verify_account_hmac_secret="test-verify-hmac",
+    )
+    verify = MemoryVerifyStore()
+    api_keys = MemoryApiKeyStore()
+    app = create_app(
+        settings=settings,
+        store=MemoryJobStore(),
+        queue=MemoryJobQueue(),
+        storage=FileSystemStorage(tmp_path),
+        billing=billing,
+        verify=verify,
+        verify_delivery=ConsoleDeliveryProvider(),
+        verify_challenges=MemoryChallengeCache(),
+        api_keys=api_keys,
+    )
+    app.state.attestation_key = load_attestation_key(pem, "v1")
+    client = TestClient(app)
+    with client:
+        org_id = _workspace(client)
+        billing.apply_stripe_event(
+            "evt_org_pro",
+            "customer.subscription.updated",
+            PlanUpdate(user_id=None, org_id=org_id, plan="pro", status="active"),
+        )
+        contact_id, _ = _enroll_contact(client, org_id, verify)
+        minted = client.post(
+            "/v1/api-keys",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={"name": "agent", "org_id": org_id},
+        )
+        assert minted.status_code == 201, minted.text
+        secret = minted.json()["secret"]
+        created = client.post(
+            "/v1/verify/requests",
+            headers={"Authorization": f"Bearer {secret}", "X-Org-Id": org_id},
+            json={
+                "contact_id": contact_id,
+                "action_type": "payment",
+                "origin": "human",
+                "amount": "10",
+                "currency": "USD",
+                "payee": "ACME",
+                "account_number": "1111222233334444",
+            },
+        )
+        assert created.status_code == 201, created.text
+        assert created.json()["action"]["origin"] == "agent"
+        token = created.json()["delivery"]["link"].rsplit("/", 1)[-1]
+        row = verify.get_request(created.json()["id"])
+        assert row is not None
+        verify._requests[created.json()["id"]] = (  # noqa: SLF001
+            replace(row, created_at=datetime.now(timezone.utc) - timedelta(hours=1)),
+            verify._requests[created.json()["id"]][1],  # noqa: SLF001
+        )
+        blocked = client.post(f"/v1/verify/approve/{token}/callback/trigger")
+        assert blocked.status_code == 409
+
+
+def test_self_approve_refused_when_contact_creator_is_requester(tmp_path: Path) -> None:
+    client, _billing, verify = _stack(tmp_path)
+    with client:
+        org_id = _workspace(client)
+        contact_id, _ = _enroll_contact(client, org_id, verify, keep_creator=True)
+        created = client.post(
+            "/v1/verify/requests",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={
+                "contact_id": contact_id,
+                "action_type": "payment",
+                "amount": "10",
+                "currency": "USD",
+                "payee": "ACME",
+                "account_number": "1111222233334444",
+            },
+        )
+        assert created.status_code == 201
+        token = created.json()["delivery"]["link"].rsplit("/", 1)[-1]
+        with patch(
+            "app.verify_routes.authentication_options",
+            return_value=({"challenge": "x"}, "chal", "nonce"),
+        ):
+            assert client.post(f"/v1/verify/approve/{token}/options").status_code == 200
+        with patch("app.verify_routes.verify_authentication", return_value=1):
+            refused = client.post(
+                f"/v1/verify/approve/{token}",
+                json={"credential": {"id": "cred_test_001", "type": "public-key", "response": {}}},
+            )
+        assert refused.status_code == 409
+        assert "same principal" in refused.json()["detail"].lower()
 
 
 def test_slack_signature_required_when_secret_configured(tmp_path: Path) -> None:
@@ -1181,6 +1544,8 @@ def test_slack_signature_required_when_secret_configured(tmp_path: Path) -> None
         verify_delivery_provider="console",
         verify_account_hmac_secret="test-verify-hmac",
         slack_signing_secret="slack-secret",
+        slack_team_org_map='{"T1":"org_x"}',
+        slack_user_member_map='{"U1":"user_dev"}',
     )
     verify = MemoryVerifyStore()
     app = create_app(
@@ -1198,7 +1563,23 @@ def test_slack_signature_required_when_secret_configured(tmp_path: Path) -> None
     with client:
         denied = client.post(
             "/v1/verify/integrations/slack/commands",
-            content="text=pay+1+USD+to+A+acct+1111222233334444&org_id=o&contact_id=c",
+            content="text=pay+1+USD+to+A+acct+1111222233334444&team_id=T1&user_id=U1",
             headers={"Content-Type": "application/x-www-form-urlencoded"},
         )
         assert denied.status_code == 401
+
+
+def test_receipt_malformed_version_is_valid_false(tmp_path: Path) -> None:
+    client, _billing, _verify = _stack(tmp_path)
+    with client:
+        checked = client.post(
+            "/v1/verify/receipts/verify",
+            json={
+                "payload": '{"type":"secureai.verify.evidence","version":[]}',
+                "signature": "dead",
+                "key_id": "v1",
+            },
+        )
+        assert checked.status_code == 200
+        assert checked.json()["valid"] is False
+        assert "version" in (checked.json().get("reason") or "")

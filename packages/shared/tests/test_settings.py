@@ -287,3 +287,27 @@ def test_trusted_proxy_ips_parse() -> None:
     )
     assert settings.trusted_proxy_ips == ("10.0.0.0/8", "127.0.0.1")
     assert settings.verify_callback_fallback_seconds == 600
+
+
+def test_plaid_env_allows_sandbox_development_production() -> None:
+    for value in ("sandbox", "development", "production"):
+        settings = load_settings(
+            {
+                "AUTH_MODE": "dev",
+                "DATABASE_URL": "postgresql+psycopg://db",
+                "REDIS_URL": "redis://localhost:6379/0",
+                "PLAID_ENV": value,
+            },
+            role="api",
+        )
+        assert settings.plaid_env == value
+    with pytest.raises(RuntimeError, match="PLAID_ENV"):
+        load_settings(
+            {
+                "AUTH_MODE": "dev",
+                "DATABASE_URL": "postgresql+psycopg://db",
+                "REDIS_URL": "redis://localhost:6379/0",
+                "PLAID_ENV": "live",
+            },
+            role="api",
+        )

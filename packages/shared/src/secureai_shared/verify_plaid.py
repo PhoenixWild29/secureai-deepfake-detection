@@ -1,7 +1,8 @@
 """Plaid bank-account ownership checks for Verify bank-change requests.
 
-Sandbox-only when credentials are present. Absent keys use a stub that never
-calls Plaid and never logs secrets. No production/live mode in this slice.
+Sandbox stand-in is AUTH_MODE=dev only and never claims a real Auth/Identity
+match. Absent keys use a stub that returns ``skipped``. No live Plaid calls
+and no secrets logged.
 """
 
 from __future__ import annotations
@@ -11,6 +12,9 @@ from dataclasses import dataclass
 from typing import Protocol
 
 logger = logging.getLogger("secureai.verify.plaid")
+
+# Statuses that may appear on evidence. ``simulated`` is never a real match.
+OWNERSHIP_OK_STATUSES = frozenset({"matched", "simulated", "override"})
 
 
 @dataclass(frozen=True)
@@ -36,7 +40,7 @@ class PlaidOwnershipProvider(Protocol):
 
 
 class StubPlaidOwnershipProvider:
-    """Default when PLAID_CLIENT_ID / PLAID_SECRET are unset."""
+    """Default when PLAID_CLIENT_ID / PLAID_SECRET are unset (or outside AUTH_MODE=dev)."""
 
     name = "stub"
 
@@ -53,29 +57,36 @@ class StubPlaidOwnershipProvider:
         return OwnershipResult(
             provider=self.name,
             status="skipped",
-            detail="Plaid ownership check is not configured. Set PLAID_CLIENT_ID and PLAID_SECRET for sandbox.",
+            detail=(
+                "Plaid ownership check is not configured. Set PLAID_CLIENT_ID and "
+                "PLAID_SECRET with AUTH_MODE=dev for simulated sandbox checks, or "
+                "pass plaid_override=true (recorded on the receipt)."
+            ),
             account_last4_match=None,
             name_match=None,
         )
 
 
 class SandboxPlaidOwnershipProvider:
-    """Env-gated sandbox matcher. Does not call the live Plaid network.
+    """Dev-only local stand-in. Labels results ``simulated``, never ``matched``.
 
-    When credentials are present this provider performs a deterministic local
-    Auth/Identity-style match against the vendor name and last4 so bank-change
-    flows can be exercised without shipping real keys or hitting production.
+    A real ``matched`` status requires a live Plaid Auth/Identity owner-name
+    comparison against the payee/vendor. This class never performs that.
     """
 
     name = "plaid_sandbox"
+    _ALLOWED = frozenset({"sandbox", "development"})
 
     def __init__(self, *, client_id: str, secret: str, env: str = "sandbox") -> None:
         if not client_id or not secret:
             raise RuntimeError("Sandbox Plaid provider requires client_id and secret")
-        if env != "sandbox":
-            raise RuntimeError("Only PLAID_ENV=sandbox is supported in this release")
-        self._client_id = client_id
-        self._env = env
+        cleaned = (env or "sandbox").strip().lower() or "sandbox"
+        if cleaned not in self._ALLOWED:
+            raise RuntimeError(
+                "SandboxPlaidOwnershipProvider only runs with PLAID_ENV=sandbox or "
+                "development; production needs a live Plaid provider"
+            )
+        self._env = cleaned
 
     def check_ownership(
         self,
@@ -86,22 +97,23 @@ class SandboxPlaidOwnershipProvider:
         correlation_id: str,
     ) -> OwnershipResult:
         del account_hash
-        # Deterministic sandbox heuristic: last4 must be digits; vendor must be non-empty.
-        # A real Auth/Identity match would use Plaid's sandbox API with the secret held
-        # only in process memory — never logged.
         last4_ok = account_last4.isdigit() and len(account_last4) == 4
         name_ok = bool(vendor.strip())
-        matched = last4_ok and name_ok
+        ok = last4_ok and name_ok
         logger.info(
-            "verify plaid provider=plaid_sandbox env=%s correlation_id=%s matched=%s",
+            "verify plaid provider=plaid_sandbox env=%s correlation_id=%s simulated_ok=%s",
             self._env,
             correlation_id,
-            matched,
+            ok,
         )
         return OwnershipResult(
             provider=self.name,
-            status="matched" if matched else "mismatch",
-            detail="Sandbox ownership check (local Auth/Identity stand-in; no live Plaid call).",
+            status="simulated" if ok else "mismatch",
+            detail=(
+                "Sandbox/development stand-in only (AUTH_MODE=dev). Not a live Plaid "
+                "Auth/Identity owner-name match; signed evidence uses simulated, "
+                "never matched."
+            ),
             account_last4_match=last4_ok,
             name_match=name_ok,
         )
@@ -112,13 +124,32 @@ def build_plaid_ownership_provider(
     client_id: str,
     secret: str,
     env: str = "sandbox",
+    auth_mode: str = "clerk",
 ) -> PlaidOwnershipProvider:
     cleaned_id = (client_id or "").strip()
     cleaned_secret = (secret or "").strip()
     cleaned_env = (env or "sandbox").strip().lower() or "sandbox"
     if not cleaned_id or not cleaned_secret:
         return StubPlaidOwnershipProvider()
-    return SandboxPlaidOwnershipProvider(client_id=cleaned_id, secret=cleaned_secret, env=cleaned_env)
+    # Live Auth/Identity is not shipped. production (or clerk mode) stays on the
+    # stub so a local heuristic can never appear as ``matched`` on a receipt.
+    if auth_mode != "dev" or cleaned_env == "production":
+        logger.warning(
+            "Plaid keys present but live ownership is not enabled "
+            "(auth_mode=%s plaid_env=%s); using stub",
+            auth_mode,
+            cleaned_env,
+        )
+        return StubPlaidOwnershipProvider()
+    return SandboxPlaidOwnershipProvider(
+        client_id=cleaned_id, secret=cleaned_secret, env=cleaned_env
+    )
+
+
+def ownership_allows_create(status: str, *, override: bool) -> bool:
+    if status in {"matched", "simulated"}:
+        return True
+    return override and status in {"skipped", "mismatch"}
 
 
 def ownership_evidence_dict(result: OwnershipResult) -> dict[str, object]:

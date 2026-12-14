@@ -187,6 +187,7 @@ def create_app(
             client_id=resolved.plaid_client_id,
             secret=resolved.plaid_secret,
             env=resolved.plaid_env,
+            auth_mode=resolved.auth_mode,
         )
     app.state.verify_plaid = verify_plaid
     if verify_challenges is None:

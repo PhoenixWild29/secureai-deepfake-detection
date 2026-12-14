@@ -82,10 +82,17 @@ def build_compliance_evidence(
     challenge_b64: str | None = None,
     challenge_nonce_b64: str | None = None,
     plaid_ownership: Mapping[str, Any] | None = None,
+    initiator_mode: str | None = None,
 ) -> str:
     """Build the canonical JSON string that is Ed25519-signed."""
 
     digest = payload_sha256(action_payload)
+    # Server-derived: agent origin ⇒ agent initiator_mode (api_key / intake).
+    mode = initiator_mode or (
+        "agent" if getattr(action, "origin", None) is not None
+        and str(getattr(action.origin, "value", action.origin)) == "agent"
+        else "human"
+    )
     body: dict[str, Any] = {
         "type": EVIDENCE_TYPE,
         "version": EVIDENCE_VERSION,
@@ -93,6 +100,7 @@ def build_compliance_evidence(
         "org_id": org_id,
         "contact_id": contact_id,
         "status": "approved",
+        "initiator_mode": mode,
         "action": action_dict(action),
         "action_payload_sha256": digest,
         "procedure": {
@@ -172,6 +180,8 @@ def validate_evidence_receipt(payload: str) -> tuple[bool, str | None]:
     if data.get("type") != EVIDENCE_TYPE:
         return False, "evidence type mismatch"
     version = data.get("version")
+    if not isinstance(version, int) or isinstance(version, bool):
+        return False, "evidence version unsupported"
     if version not in KNOWN_EVIDENCE_VERSIONS:
         return False, "evidence version unsupported"
     action_raw = data.get("action")
@@ -187,7 +197,41 @@ def validate_evidence_receipt(payload: str) -> tuple[bool, str | None]:
         return False, "action_payload_sha256 missing"
     if not hmac_compare(expected, claimed):
         return False, "action_payload_sha256 mismatch"
+    # v3+ embeds the WebAuthn challenge nonce; recompute the bound challenge.
+    if version >= 3:
+        passkey = data.get("passkey")
+        if isinstance(passkey, dict):
+            nonce_b64 = passkey.get("challenge_nonce_b64")
+            challenge_b64 = passkey.get("challenge_b64")
+            if nonce_b64 and challenge_b64:
+                if not _challenge_matches_nonce(
+                    payload_sha256=expected,
+                    nonce_b64=str(nonce_b64),
+                    challenge_b64=str(challenge_b64),
+                ):
+                    return False, "challenge nonce mismatch"
     return True, None
+
+
+def _challenge_matches_nonce(
+    *,
+    payload_sha256: str,
+    nonce_b64: str,
+    challenge_b64: str,
+) -> bool:
+    """Recompute sha256(f\"{digest}:\" + nonce) and compare to challenge_b64."""
+
+    import base64
+    import hmac as _hmac
+
+    try:
+        padded = nonce_b64 + "=" * ((4 - len(nonce_b64) % 4) % 4)
+        nonce = base64.urlsafe_b64decode(padded.encode("ascii"))
+    except Exception:
+        return False
+    expected = hashlib.sha256(f"{payload_sha256}:".encode("utf-8") + nonce).digest()
+    expected_b64 = base64.urlsafe_b64encode(expected).decode("ascii").rstrip("=")
+    return _hmac.compare_digest(expected_b64, challenge_b64.rstrip("="))
 
 
 def hmac_compare(left: str, right: str) -> bool:
