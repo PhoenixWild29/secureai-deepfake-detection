@@ -9,6 +9,7 @@ later release can gate agent-driven actions through the same receipt path.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import re
 from decimal import Decimal, InvalidOperation
 from enum import Enum
@@ -183,13 +184,19 @@ class VerifyAction(BaseModel):
         return self
 
 
-def account_hash(account_number: str) -> str:
-    """Stable SHA-256 of a normalized account number. Never store the raw number."""
+def account_hash(account_number: str, *, pepper: str) -> str:
+    """HMAC-SHA256 of a normalized account number. Never store the raw number.
 
+    ``pepper`` is a server secret (``VERIFY_ACCOUNT_HMAC_SECRET`` or a derived
+    value). An unsalted digest next to ``account_last4`` would be brute-forceable.
+    """
+
+    if not pepper:
+        raise VerifyActionError("account HMAC secret is not configured")
     cleaned = "".join(char for char in account_number.strip() if not char.isspace())
     if len(cleaned) < 4:
         raise VerifyActionError("account number must have at least four characters")
-    return hashlib.sha256(cleaned.encode("utf-8")).hexdigest()
+    return hmac.new(pepper.encode("utf-8"), cleaned.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 def mask_account(account_number: str) -> str:
@@ -208,10 +215,11 @@ def build_payment_action(
     currency: str,
     payee: str,
     account_number: str,
+    account_pepper: str,
     display_summary: str | None = None,
 ) -> VerifyAction:
     last4 = mask_account(account_number)
-    digest = account_hash(account_number)
+    digest = account_hash(account_number, pepper=account_pepper)
     params = PaymentParameters(
         amount=amount,
         currency=currency,
@@ -242,11 +250,12 @@ def build_bank_change_action(
     origin: ActionOrigin,
     vendor: str,
     account_number: str,
+    account_pepper: str,
     previous_account_last4: str | None = None,
     display_summary: str | None = None,
 ) -> VerifyAction:
     last4 = mask_account(account_number)
-    digest = account_hash(account_number)
+    digest = account_hash(account_number, pepper=account_pepper)
     params = BankChangeParameters(
         vendor=vendor,
         account_last4=last4,

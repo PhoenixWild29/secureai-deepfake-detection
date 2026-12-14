@@ -46,6 +46,7 @@ class RequestStatus(str, Enum):
     approved = "approved"
     denied = "denied"
     expired = "expired"
+    cancelled = "cancelled"
 
 
 class Decision(str, Enum):
@@ -187,7 +188,9 @@ class VerifyStore(Protocol):
         now: datetime | None = None,
     ) -> VerifyContact: ...
 
-    def revoke_contact(self, contact_id: str, *, org_id: str, now: datetime | None = None) -> VerifyContact: ...
+    def revoke_contact(
+        self, contact_id: str, *, org_id: str, now: datetime | None = None
+    ) -> tuple[VerifyContact, int]: ...
 
     def create_request(
         self,
@@ -231,6 +234,8 @@ class VerifyStore(Protocol):
         evidence_signature: str,
         evidence_key_id: str,
         evidence_algorithm: str,
+        expected_challenge_b64: str,
+        contact_sign_count: int,
         now: datetime | None = None,
     ) -> tuple[VerifyRequest, ApprovalEvent]: ...
 
@@ -471,8 +476,11 @@ class MemoryVerifyStore:
             self._contacts[contact_id] = _ContactInternal(updated, None)
             return updated
 
-    def revoke_contact(self, contact_id: str, *, org_id: str, now: datetime | None = None) -> VerifyContact:
+    def revoke_contact(
+        self, contact_id: str, *, org_id: str, now: datetime | None = None
+    ) -> tuple[VerifyContact, int]:
         stamp = now or utcnow()
+        cancelled = 0
         with self._lock:
             item = self._contacts.get(contact_id)
             if item is None or item.contact.org_id != org_id:
@@ -484,7 +492,23 @@ class MemoryVerifyStore:
                 updated_at=stamp,
             )
             self._contacts[contact_id] = _ContactInternal(updated, None)
-            return updated
+            for request_id, (request, token_hash) in list(self._requests.items()):
+                if request.contact_id != contact_id or request.org_id != org_id:
+                    continue
+                if request.status is not RequestStatus.pending:
+                    continue
+                cancelled_row = replace(
+                    request,
+                    status=RequestStatus.cancelled,
+                    approve_token_used_at=stamp,
+                    challenge_b64=None,
+                    challenge_payload_sha256=None,
+                    challenge_expires_at=None,
+                    updated_at=stamp,
+                )
+                self._requests[request_id] = (cancelled_row, None)
+                cancelled += 1
+            return updated, cancelled
 
     def create_request(
         self,
@@ -633,6 +657,8 @@ class MemoryVerifyStore:
         evidence_signature: str,
         evidence_key_id: str,
         evidence_algorithm: str,
+        expected_challenge_b64: str,
+        contact_sign_count: int,
         now: datetime | None = None,
     ) -> tuple[VerifyRequest, ApprovalEvent]:
         stamp = now or utcnow()
@@ -647,6 +673,11 @@ class MemoryVerifyStore:
                 raise VerifyConflict("Approval token already used")
             if request.approve_token_expires_at <= stamp:
                 raise VerifyConflict("Approval token expired")
+            if not request.challenge_b64 or request.challenge_b64 != expected_challenge_b64:
+                raise VerifyConflict("Challenge does not match this approval")
+            contact_item = self._contacts.get(request.contact_id)
+            if contact_item is None or contact_item.contact.status is not ContactStatus.enrolled:
+                raise VerifyConflict("Contact passkey is not enrolled")
             event = ApprovalEvent(
                 id=new_event_id(),
                 request_id=request_id,
@@ -671,6 +702,10 @@ class MemoryVerifyStore:
                 updated_at=stamp,
             )
             self._requests[request_id] = (updated, None)
+            self._contacts[request.contact_id] = _ContactInternal(
+                replace(contact_item.contact, sign_count=contact_sign_count, updated_at=stamp),
+                contact_item.enroll_token_hash,
+            )
             self._events.setdefault(request_id, []).append(event)
             return updated, event
 
@@ -874,7 +909,9 @@ class PostgresVerifyStore:
             session.flush()
             return _contact_from_row(row)
 
-    def revoke_contact(self, contact_id: str, *, org_id: str, now: datetime | None = None) -> VerifyContact:
+    def revoke_contact(
+        self, contact_id: str, *, org_id: str, now: datetime | None = None
+    ) -> tuple[VerifyContact, int]:
         stamp = now or utcnow()
         with self._session() as session:
             row = session.get(VerifyContactRow, contact_id)
@@ -884,8 +921,25 @@ class PostgresVerifyStore:
             row.enroll_token_hash = None
             row.enroll_token_expires_at = None
             row.updated_at = stamp
+            pending = session.scalars(
+                select(VerifyRequestRow)
+                .where(
+                    VerifyRequestRow.contact_id == contact_id,
+                    VerifyRequestRow.org_id == org_id,
+                    VerifyRequestRow.status == RequestStatus.pending.value,
+                )
+                .with_for_update()
+            ).all()
+            for request_row in pending:
+                request_row.status = RequestStatus.cancelled.value
+                request_row.approve_token_hash = None
+                request_row.approve_token_used_at = stamp
+                request_row.challenge_b64 = None
+                request_row.challenge_payload_sha256 = None
+                request_row.challenge_expires_at = None
+                request_row.updated_at = stamp
             session.flush()
-            return _contact_from_row(row)
+            return _contact_from_row(row), len(pending)
 
     def create_request(
         self,
@@ -1020,11 +1074,15 @@ class PostgresVerifyStore:
         evidence_signature: str,
         evidence_key_id: str,
         evidence_algorithm: str,
+        expected_challenge_b64: str,
+        contact_sign_count: int,
         now: datetime | None = None,
     ) -> tuple[VerifyRequest, ApprovalEvent]:
         stamp = now or utcnow()
         with self._session() as session:
-            row = session.get(VerifyRequestRow, request_id)
+            row = session.scalars(
+                select(VerifyRequestRow).where(VerifyRequestRow.id == request_id).with_for_update()
+            ).first()
             if row is None:
                 raise VerifyNotFound("Request not found")
             if row.status != RequestStatus.pending.value:
@@ -1033,6 +1091,15 @@ class PostgresVerifyStore:
                 raise VerifyConflict("Approval token already used")
             if row.approve_token_expires_at <= stamp:
                 raise VerifyConflict("Approval token expired")
+            if not row.challenge_b64 or row.challenge_b64 != expected_challenge_b64:
+                raise VerifyConflict("Challenge does not match this approval")
+            contact = session.scalars(
+                select(VerifyContactRow)
+                .where(VerifyContactRow.id == row.contact_id)
+                .with_for_update()
+            ).first()
+            if contact is None or contact.status != ContactStatus.enrolled.value:
+                raise VerifyConflict("Contact passkey is not enrolled")
             event_row = VerifyApprovalEventRow(
                 id=new_event_id(),
                 request_id=request_id,
@@ -1054,6 +1121,8 @@ class PostgresVerifyStore:
             row.evidence_algorithm = evidence_algorithm
             row.decided_at = stamp
             row.updated_at = stamp
+            contact.sign_count = contact_sign_count
+            contact.updated_at = stamp
             session.add(event_row)
             session.flush()
             return _request_from_row(row), _event_from_row(event_row)
@@ -1067,7 +1136,9 @@ class PostgresVerifyStore:
     ) -> tuple[VerifyRequest, ApprovalEvent]:
         stamp = now or utcnow()
         with self._session() as session:
-            row = session.get(VerifyRequestRow, request_id)
+            row = session.scalars(
+                select(VerifyRequestRow).where(VerifyRequestRow.id == request_id).with_for_update()
+            ).first()
             if row is None:
                 raise VerifyNotFound("Request not found")
             if row.status != RequestStatus.pending.value:

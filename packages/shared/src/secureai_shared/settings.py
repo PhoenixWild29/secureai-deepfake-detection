@@ -64,6 +64,7 @@ class Settings:
     verify_twilio_auth_token: str = ""
     verify_twilio_from_number: str = ""
     verify_email_from: str = ""
+    verify_account_hmac_secret: str = ""
     sentry_dsn: str = ""
     sentry_environment: str = ""
     admin_user_ids: tuple[str, ...] = ()
@@ -217,6 +218,11 @@ def load_settings(
         verify_twilio_auth_token=env.get("VERIFY_TWILIO_AUTH_TOKEN", "").strip(),
         verify_twilio_from_number=env.get("VERIFY_TWILIO_FROM_NUMBER", "").strip(),
         verify_email_from=env.get("VERIFY_EMAIL_FROM", "").strip(),
+        verify_account_hmac_secret=_verify_account_hmac_secret(
+            env,
+            auth_mode=auth_mode,
+            attestation_pem=attestation_pem,
+        ),
         sentry_dsn=env.get("SENTRY_DSN", "").strip(),
         sentry_environment=env.get("SENTRY_ENVIRONMENT", "").strip(),
         admin_user_ids=_csv(env.get("ADMIN_USER_IDS", "")),
@@ -228,6 +234,30 @@ def _verify_delivery_provider(env: Mapping[str, str]) -> str:
     if value not in {"console", "twilio", "email"}:
         raise RuntimeError("VERIFY_DELIVERY_PROVIDER must be 'console', 'twilio', or 'email'")
     return value
+
+
+def _verify_account_hmac_secret(
+    env: Mapping[str, str],
+    *,
+    auth_mode: str,
+    attestation_pem: str,
+) -> str:
+    """Pepper for account_hash. Prefer VERIFY_ACCOUNT_HMAC_SECRET.
+
+    Empty is allowed at boot (Verify create then fails with a clear error).
+    Dev without an attestation key gets a fixed local pepper.
+    """
+
+    import hashlib
+
+    explicit = env.get("VERIFY_ACCOUNT_HMAC_SECRET", "").strip()
+    if explicit:
+        return explicit
+    if attestation_pem:
+        return hashlib.sha256(b"secureai-verify-hmac:" + attestation_pem.encode("utf-8")).hexdigest()
+    if auth_mode == "dev":
+        return "secureai-verify-dev-hmac"
+    return ""
 
 
 def _quota_mode(env: Mapping[str, str], auth_mode: str, stripe_secret: str) -> str:

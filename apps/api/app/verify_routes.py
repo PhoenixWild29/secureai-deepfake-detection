@@ -154,6 +154,15 @@ class PublicEnrollView(BaseModel):
     expires_at: datetime | None
 
 
+class PublicDecisionView(BaseModel):
+    """Scrubbed approve/deny response for the token holder."""
+
+    request_id: str
+    status: str
+    action: ActionView
+    decided_at: datetime | None
+
+
 class DenyBody(BaseModel):
     note: str | None = Field(default=None, max_length=400)
 
@@ -284,6 +293,19 @@ def _request_view(row: object, delivery: DeliveryView | None = None) -> RequestV
     )
 
 
+def _public_decision_view(row: object) -> PublicDecisionView:
+    return PublicDecisionView(
+        request_id=row.id,  # type: ignore[attr-defined]
+        status=row.status.value,  # type: ignore[attr-defined]
+        action=_action_view(row.action, public=True),  # type: ignore[attr-defined]
+        decided_at=row.decided_at,  # type: ignore[attr-defined]
+    )
+
+
+def _account_pepper(request: Request) -> str:
+    return request.app.state.settings.verify_account_hmac_secret
+
+
 def _attestation_key(request: Request) -> AttestationKey:
     key = request.app.state.attestation_key
     if not isinstance(key, AttestationKey):
@@ -399,9 +421,15 @@ def revoke_contact(
     if role not in _MANAGERS:
         raise HTTPException(status_code=403, detail="Only owners and admins can revoke contacts")
     try:
-        contact = request.app.state.verify.revoke_contact(contact_id, org_id=org_id)
+        contact, cancelled = request.app.state.verify.revoke_contact(contact_id, org_id=org_id)
     except VerifyNotFound as exc:
         raise HTTPException(status_code=404, detail=exc.detail) from exc
+    logger.info(
+        "verify contact revoked id=%s org_id=%s cancelled_requests=%s",
+        contact.id,
+        org_id,
+        cancelled,
+    )
     return _contact_view(contact)
 
 
@@ -485,6 +513,12 @@ def create_request(
     request_id = new_request_id()
     origin = ActionOrigin(body.origin)
     try:
+        pepper = _account_pepper(request)
+        if not pepper:
+            raise HTTPException(
+                status_code=503,
+                detail="VERIFY_ACCOUNT_HMAC_SECRET (or ATTESTATION_PRIVATE_KEY) is required for Verify",
+            )
         if body.action_type == ActionType.payment.value:
             if not (body.amount and body.currency and body.payee):
                 raise VerifyActionError("payment requires amount, currency, and payee")
@@ -496,6 +530,7 @@ def create_request(
                 currency=body.currency,
                 payee=body.payee,
                 account_number=body.account_number,
+                account_pepper=pepper,
                 display_summary=body.display_summary,
             )
         else:
@@ -507,6 +542,7 @@ def create_request(
                 origin=origin,
                 vendor=body.vendor,
                 account_number=body.account_number,
+                account_pepper=pepper,
                 previous_account_last4=body.previous_account_last4,
                 display_summary=body.display_summary,
             )
@@ -689,8 +725,8 @@ def public_approve_options(token: str, request: Request) -> dict[str, Any]:
     return options
 
 
-@router.post("/v1/verify/approve/{token}", response_model=RequestView)
-def public_approve(token: str, body: CredentialBody, request: Request) -> RequestView:
+@router.post("/v1/verify/approve/{token}", response_model=PublicDecisionView)
+def public_approve(token: str, body: CredentialBody, request: Request) -> PublicDecisionView:
     _limit_public(request)
     store = request.app.state.verify
     row = store.get_request_by_approve_token(token)
@@ -709,14 +745,20 @@ def public_approve(token: str, body: CredentialBody, request: Request) -> Reques
         raise HTTPException(status_code=409, detail="Challenge is not bound to this request payload")
 
     contact = store.get_contact(row.contact_id)
-    if contact is None or not contact.public_key or not contact.credential_id:
+    if (
+        contact is None
+        or contact.status is not ContactStatus.enrolled
+        or not contact.public_key
+        or not contact.credential_id
+    ):
         raise HTTPException(status_code=409, detail="Contact passkey is not enrolled")
 
+    challenge_b64 = row.challenge_b64
     try:
         new_sign_count = verify_authentication(
             rp=_rp(request),
             credential=body.credential,
-            expected_challenge_b64=row.challenge_b64,
+            expected_challenge_b64=challenge_b64,
             credential_public_key_b64=contact.public_key,
             credential_current_sign_count=contact.sign_count,
         )
@@ -735,17 +777,18 @@ def public_approve(token: str, body: CredentialBody, request: Request) -> Reques
             evidence_signature=signature,
             evidence_key_id=key.key_id,
             evidence_algorithm=ALGORITHM,
+            expected_challenge_b64=challenge_b64,
+            contact_sign_count=new_sign_count,
             now=decided_at,
         )
-        store.update_sign_count(contact.id, new_sign_count)
     except VerifyConflict as exc:
         raise HTTPException(status_code=409, detail=exc.detail) from exc
     logger.info("verify request approved id=%s", updated.id)
-    return _request_view(updated)
+    return _public_decision_view(updated)
 
 
-@router.post("/v1/verify/approve/{token}/deny", response_model=RequestView)
-def public_deny(token: str, body: DenyBody, request: Request) -> RequestView:
+@router.post("/v1/verify/approve/{token}/deny", response_model=PublicDecisionView)
+def public_deny(token: str, body: DenyBody, request: Request) -> PublicDecisionView:
     _limit_public(request)
     store = request.app.state.verify
     row = store.get_request_by_approve_token(token)
@@ -760,5 +803,5 @@ def public_deny(token: str, body: DenyBody, request: Request) -> RequestView:
     except VerifyConflict as exc:
         raise HTTPException(status_code=409, detail=exc.detail) from exc
     logger.info("verify request denied id=%s", updated.id)
-    return _request_view(updated)
+    return _public_decision_view(updated)
 

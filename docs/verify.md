@@ -27,7 +27,7 @@ Approvals are not hardcoded to payment fields. Each request stores a versioned a
 ```
 
 `action_type` values exposed in the UI today: `payment`, `bank_change`.  
-`origin` is `human` or `agent` so a later release can gate AI-initiated actions through the same passkey receipt. The passkey challenge is bound to `sha256(canonical_json(action))`. Evidence is an Ed25519 attestation over a wrapper that includes that action.
+`origin` is `human` or `agent` so a later release can gate AI-initiated actions through the same passkey receipt. The passkey challenge is bound to `sha256(canonical_json(action))`. Evidence is an Ed25519 attestation over a wrapper that includes that action. Account numbers are stored only as last-4 plus an HMAC (`VERIFY_ACCOUNT_HMAC_SECRET`, or derived from the attestation key). Revoking a contact cancels its pending requests.
 
 ## Local setup
 

@@ -57,6 +57,7 @@ def _stack(tmp_path: Path, *, subject: str = "user_dev"):
         attestation_key_id="v1",
         quota_mode="unlimited",
         verify_delivery_provider="console",
+        verify_account_hmac_secret="test-verify-hmac",
     )
     store = MemoryJobStore()
     billing = MemoryBillingStore()
@@ -176,7 +177,12 @@ def test_deny_consumes_token_and_blocks_replay(tmp_path: Path) -> None:
         token = created.json()["delivery"]["link"].rsplit("/", 1)[-1]
         denied = client.post(f"/v1/verify/approve/{token}/deny", json={"note": "Reported as fraud"})
         assert denied.status_code == 200
-        assert denied.json()["status"] == "denied"
+        body = denied.json()
+        assert body["status"] == "denied"
+        assert body["request_id"] == created.json()["id"]
+        assert "org_id" not in body
+        assert "requester_user_id" not in body
+        assert "account_hash" not in body["action"]["parameters"]
         replay = client.post(f"/v1/verify/approve/{token}/deny", json={})
         assert replay.status_code == 404
         again = client.get(f"/v1/verify/approve/{token}")
@@ -245,6 +251,7 @@ def test_challenge_rejects_mismatched_payload_digest(tmp_path: Path) -> None:
             currency="USD",
             payee="ACME",
             account_number="4444555566667777",
+            account_pepper="test-verify-hmac",
         )
         other_digest = payload_sha256(canonical_action_payload(other))
         try:
@@ -289,8 +296,12 @@ def test_approve_with_passkey_issues_evidence(tmp_path: Path) -> None:
                 json={"credential": {"id": "cred_test_001", "type": "public-key", "response": {}}},
             )
         assert approved.status_code == 200
-        assert approved.json()["status"] == "approved"
-        assert approved.json()["has_evidence"] is True
+        public_body = approved.json()
+        assert public_body["status"] == "approved"
+        assert public_body["request_id"] == request_id
+        assert "org_id" not in public_body
+        assert "has_evidence" not in public_body
+        assert "account_hash" not in public_body["action"]["parameters"]
 
         evidence = client.get(
             f"/v1/verify/requests/{request_id}/evidence",
@@ -348,3 +359,43 @@ def test_public_enroll_options_rate_path(tmp_path: Path) -> None:
         assert done.status_code == 200
         assert done.json()["status"] == "enrolled"
         assert verify.get_contact(created.json()["id"]).status.value == "enrolled"
+
+
+def test_revoke_blocks_approve_after_options(tmp_path: Path) -> None:
+    client, _billing, verify = _stack(tmp_path)
+    with client:
+        org_id = _workspace(client)
+        contact_id, _ = _enroll_contact(client, org_id, verify)
+        created = client.post(
+            "/v1/verify/requests",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={
+                "contact_id": contact_id,
+                "action_type": "payment",
+                "amount": "40",
+                "currency": "USD",
+                "payee": "ACME",
+                "account_number": "5555666677778888",
+            },
+        )
+        assert created.status_code == 201
+        token = created.json()["delivery"]["link"].rsplit("/", 1)[-1]
+        request_id = created.json()["id"]
+        with patch("app.verify_routes.authentication_options", return_value=({"challenge": "z"}, "chal_revoke")):
+            options = client.post(f"/v1/verify/approve/{token}/options")
+            assert options.status_code == 200
+        revoked = client.delete(
+            f"/v1/verify/contacts/{contact_id}",
+            headers={**AUTH, "X-Org-Id": org_id},
+        )
+        assert revoked.status_code == 200
+        assert revoked.json()["status"] == "revoked"
+        row = verify.get_request(request_id)
+        assert row is not None
+        assert row.status is RequestStatus.cancelled
+        with patch("app.verify_routes.verify_authentication", return_value=1):
+            approved = client.post(
+                f"/v1/verify/approve/{token}",
+                json={"credential": {"id": "cred_test_001", "type": "public-key", "response": {}}},
+            )
+        assert approved.status_code in {404, 409}

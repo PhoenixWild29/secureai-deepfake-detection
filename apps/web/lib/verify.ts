@@ -300,11 +300,18 @@ export async function fetchApproveOptions(apiUrl: string, token: string): Promis
   return (await fetched.json()) as PublicKeyCredentialRequestOptionsJSON;
 }
 
+export type PublicDecision = {
+  request_id: string;
+  status: string;
+  action: VerifyAction;
+  decided_at: string | null;
+};
+
 export async function completeApprove(
   apiUrl: string,
   token: string,
   credential: AuthenticationResponseJSON,
-): Promise<VerifyRequest> {
+): Promise<PublicDecision> {
   const base = apiUrl.replace(/\/$/, "");
   const fetched = await fetch(`${base}/v1/verify/approve/${token}`, {
     method: "POST",
@@ -314,14 +321,14 @@ export async function completeApprove(
   if (!fetched.ok) {
     throw new ApiRequestError(fetched.status, await errorText(fetched));
   }
-  return (await fetched.json()) as VerifyRequest;
+  return (await fetched.json()) as PublicDecision;
 }
 
 export async function denyApprove(
   apiUrl: string,
   token: string,
   note?: string,
-): Promise<VerifyRequest> {
+): Promise<PublicDecision> {
   const base = apiUrl.replace(/\/$/, "");
   const fetched = await fetch(`${base}/v1/verify/approve/${token}/deny`, {
     method: "POST",
@@ -331,7 +338,7 @@ export async function denyApprove(
   if (!fetched.ok) {
     throw new ApiRequestError(fetched.status, await errorText(fetched));
   }
-  return (await fetched.json()) as VerifyRequest;
+  return (await fetched.json()) as PublicDecision;
 }
 
 type PublicKeyCredentialCreationOptionsJSON = Record<string, unknown>;
