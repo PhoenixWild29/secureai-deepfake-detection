@@ -3,23 +3,26 @@
 AIStore Integration for Distributed Video Storage
 Provides blockchain-like distributed storage for video datasets
 """
-import os
+
 import hashlib
+import os
 from pathlib import Path
-from typing import Dict, Any, Optional, List
+from typing import Any, Dict, List, Optional
 
 # Try to import aistore, but make it optional
 try:
     import aistore as ais
+
     AISTORE_AVAILABLE = True
 except ImportError:
     AISTORE_AVAILABLE = False
     ais = None
     # Only print warning if AIStore is actually expected (not in silent mode)
-    if os.getenv('AISTORE_ENDPOINT'):
+    if os.getenv("AISTORE_ENDPOINT"):
         print("[WARNING] AIStore library not available but AISTORE_ENDPOINT is set.")
         print("   Install with: pip install git+https://github.com/NVIDIA/aistore.git")
     # Otherwise, silently fall back to local/S3 storage
+
 
 class AIStoreManager:
     """Manages distributed storage using AIStore"""
@@ -33,8 +36,8 @@ class AIStoreManager:
             bucket_name: Name of the bucket to use (defaults to AISTORE_BUCKET env var or secureai-videos)
         """
         # Get configuration from environment variables or use defaults
-        self.endpoint = endpoint or os.getenv('AISTORE_ENDPOINT', 'http://localhost:8080')
-        self.bucket_name = bucket_name or os.getenv('AISTORE_BUCKET', 'secureai-videos')
+        self.endpoint = endpoint or os.getenv("AISTORE_ENDPOINT", "http://localhost:8080")
+        self.bucket_name = bucket_name or os.getenv("AISTORE_BUCKET", "secureai-videos")
         self.client = None
         self.bucket = None
 
@@ -69,20 +72,21 @@ class AIStoreManager:
             raise FileNotFoundError(f"Video file not found: {video_path}")
 
         # Calculate video hash
-        with open(video_path, 'rb') as f:
+        with open(video_path, "rb") as f:
             video_hash = hashlib.sha256(f.read()).hexdigest()
 
         result = {
-            'video_hash': video_hash,
-            'original_path': video_path,
-            'filename': os.path.basename(video_path),
-            'file_size': os.path.getsize(video_path),
-            'stored_distributed': False,
-            'distributed_urls': [],
-            'metadata': metadata or {}
+            "video_hash": video_hash,
+            "original_path": video_path,
+            "filename": os.path.basename(video_path),
+            "file_size": os.path.getsize(video_path),
+            "stored_distributed": False,
+            "distributed_urls": [],
+            "metadata": metadata or {},
         }
 
         if self.is_available():
+            assert self.bucket is not None
             try:
                 # Store in AIStore with hash as key
                 object_name = f"{video_hash}_{os.path.basename(video_path)}"
@@ -108,21 +112,23 @@ class AIStoreManager:
                     # Fallback: construct URL from known pattern
                     distributed_urls = [f"{self.endpoint}/v1/objects/{self.bucket_name}/{object_name}"]
 
-                result.update({
-                    'stored_distributed': True,
-                    'distributed_urls': distributed_urls,
-                    'aistore_object': object_name,
-                    'storage_type': 'distributed'
-                })
+                result.update(
+                    {
+                        "stored_distributed": True,
+                        "distributed_urls": distributed_urls,
+                        "aistore_object": object_name,
+                        "storage_type": "distributed",
+                    }
+                )
 
                 print(f"✅ Stored video in AIStore: {object_name}")
 
             except Exception as e:
                 print(f"⚠️  Failed to store in AIStore: {e}")
-                result['storage_type'] = 'local_only'
+                result["storage_type"] = "local_only"
 
         else:
-            result['storage_type'] = 'local_only'
+            result["storage_type"] = "local_only"
             print("ℹ️  AIStore not available, using local storage only")
 
         return result
@@ -141,6 +147,7 @@ class AIStoreManager:
         if not self.is_available():
             print("❌ AIStore not available for retrieval")
             return False
+        assert self.bucket is not None
 
         try:
             # Find object by hash pattern
@@ -156,9 +163,9 @@ class AIStoreManager:
             obj = self.bucket.object(object_name)
             reader = obj.get_reader()
             content = reader.read_all()
-            
+
             # Write content to file
-            with open(local_path, 'wb') as f:
+            with open(local_path, "wb") as f:
                 f.write(content)
 
             print(f"✅ Retrieved video from AIStore: {object_name}")
@@ -170,23 +177,21 @@ class AIStoreManager:
 
     def get_storage_info(self) -> Dict[str, Any]:
         """Get information about the storage system"""
-        info = {
-            'storage_type': 'local_only',
-            'endpoint': None,
-            'bucket': None,
-            'available': False
-        }
+        info = {"storage_type": "local_only", "endpoint": None, "bucket": None, "available": False}
 
         if self.is_available():
+            assert self.bucket is not None
             try:
                 bucket_info = self.bucket.info()
-                info.update({
-                    'storage_type': 'distributed',
-                    'endpoint': self.endpoint,
-                    'bucket': self.bucket_name,
-                    'available': True,
-                    'bucket_info': bucket_info
-                })
+                info.update(
+                    {
+                        "storage_type": "distributed",
+                        "endpoint": self.endpoint,
+                        "bucket": self.bucket_name,
+                        "available": True,
+                        "bucket_info": bucket_info,
+                    }
+                )
             except Exception as e:
                 print(f"⚠️  Could not get bucket info: {e}")
 
@@ -197,45 +202,50 @@ class AIStoreManager:
         videos = []
 
         if self.is_available():
+            assert self.bucket is not None
             try:
                 objects = self.bucket.list_objects()
                 for obj in objects.entries:
-                    videos.append({
-                        'name': obj.name,
-                        'size': obj.size,
-                        'hash': obj.name.split('_')[0] if '_' in obj.name else 'unknown',
-                        'storage_type': 'distributed'
-                    })
+                    videos.append(
+                        {
+                            "name": obj.name,
+                            "size": obj.size,
+                            "hash": obj.name.split("_")[0] if "_" in obj.name else "unknown",
+                            "storage_type": "distributed",
+                        }
+                    )
             except Exception as e:
                 print(f"⚠️  Could not list distributed videos: {e}")
 
         # Also check local storage
-        local_videos_dir = Path('uploads')
+        local_videos_dir = Path("uploads")
         if local_videos_dir.exists():
-            for video_file in local_videos_dir.glob('*.mp4'):
-                videos.append({
-                    'name': video_file.name,
-                    'size': video_file.stat().st_size,
-                    'hash': 'local',
-                    'storage_type': 'local'
-                })
+            for video_file in local_videos_dir.glob("*.mp4"):
+                videos.append(
+                    {"name": video_file.name, "size": video_file.stat().st_size, "hash": "local", "storage_type": "local"}
+                )
 
         return videos
 
+
 # Global instance for easy access
 aistore_manager = AIStoreManager()
+
 
 def store_video_distributed(video_path: str, metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Convenience function to store video in distributed storage"""
     return aistore_manager.store_video(video_path, metadata)
 
+
 def retrieve_video_distributed(video_hash: str, local_path: str) -> bool:
     """Convenience function to retrieve video from distributed storage"""
     return aistore_manager.retrieve_video(video_hash, local_path)
 
+
 def get_storage_status() -> Dict[str, Any]:
     """Get current storage system status"""
     return aistore_manager.get_storage_info()
+
 
 if __name__ == "__main__":
     # Test the integration

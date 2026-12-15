@@ -79,8 +79,10 @@ jobs:
       run: |
         # -ll: medium+ only. Without it the JSON pass exits 1 on LOW-only noise.
         bandit -r api.py database/ storage/ monitoring/ performance/ utils/ \
+          ai_model/ integration/ main.py wsgi.py gunicorn_config.py run_backend.py \
           -ll -f json -o bandit-report.json --skip B501,B506
         bandit -r api.py database/ storage/ monitoring/ performance/ utils/ \
+          ai_model/ integration/ main.py wsgi.py gunicorn_config.py run_backend.py \
           -ll -i --skip B501,B506
         echo "Bandit scan completed - review bandit-report.json for details"
     

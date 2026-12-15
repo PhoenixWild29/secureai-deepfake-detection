@@ -3,19 +3,22 @@
 NVIDIA Jetson Inference Compatibility Layer for DeepFake Detection
 Provides edge AI deployment capabilities with real inference (CPU/GPU/Jetson)
 """
+
+import json
+import logging
 import os
 import sys
-import json
 import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
 import numpy as np
 import torch
-from pathlib import Path
-from typing import Dict, Any, Optional, Tuple, List
-import logging
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
 
 class JetsonInferenceEngine:
     """Jetson Inference compatibility layer for edge deployment"""
@@ -58,21 +61,17 @@ class JetsonInferenceEngine:
         """Check if running on actual Jetson device"""
         try:
             # Check for Jetson-specific files/indicators
-            jetson_files = [
-                "/etc/nv_tegra_release",
-                "/proc/device-tree/compatible",
-                "/sys/module/tegra_fuse"
-            ]
+            jetson_files = ["/etc/nv_tegra_release", "/proc/device-tree/compatible", "/sys/module/tegra_fuse"]
 
             for file_path in jetson_files:
                 if os.path.exists(file_path):
-                    with open(file_path, 'r') as f:
+                    with open(file_path, "r") as f:
                         content = f.read().lower()
-                        if 'jetson' in content or 'tegra' in content:
+                        if "jetson" in content or "tegra" in content:
                             return True
 
             # Check environment variables
-            if os.environ.get('JETSON_TYPE'):
+            if os.environ.get("JETSON_TYPE"):
                 return True
 
             return False
@@ -85,10 +84,11 @@ class JetsonInferenceEngine:
         try:
             if os.path.exists(self.model_path):
                 # Load PyTorch state dict
-                state_dict = torch.load(self.model_path, map_location=self.device)
+                state_dict = torch.load(self.model_path, map_location=self.device, weights_only=True)
 
                 # Create ResNet50 model for deepfake detection
                 import torchvision.models as models
+
                 self.model = models.resnet50(pretrained=False)
                 num_features = self.model.fc.in_features
                 self.model.fc = torch.nn.Linear(num_features, 2)  # Binary classification
@@ -97,7 +97,7 @@ class JetsonInferenceEngine:
                 # Strip 'model.' prefix if present
                 new_state_dict = {}
                 for k, v in state_dict.items():
-                    if k.startswith('model.'):
+                    if k.startswith("model."):
                         new_state_dict[k[6:]] = v  # Remove 'model.' prefix
                     else:
                         new_state_dict[k] = v
@@ -125,7 +125,7 @@ class JetsonInferenceEngine:
                 torch.nn.Linear(512, 256),
                 torch.nn.ReLU(),
                 torch.nn.Linear(256, 2),
-                torch.nn.Softmax(dim=1)
+                torch.nn.Softmax(dim=1),
             )
             self.model.to(self.device)
             self.initialized = False  # Mark as not fully initialized
@@ -160,9 +160,7 @@ class JetsonInferenceEngine:
                 # Resize if needed to model input size
                 if tensor.shape[-1] != 224 or tensor.shape[-2] != 224:
                     # Resize image for model input
-                    tensor = torch.nn.functional.interpolate(
-                        tensor.unsqueeze(0), size=(224, 224), mode='bilinear'
-                    ).squeeze(0)
+                    tensor = torch.nn.functional.interpolate(tensor.unsqueeze(0), size=(224, 224), mode="bilinear").squeeze(0)
 
                 tensor = tensor.to(self.device)
                 return tensor
@@ -182,12 +180,7 @@ class JetsonInferenceEngine:
             Detection results
         """
         if not self.initialized or self.model is None:
-            return {
-                'success': False,
-                'error': 'Model not initialized',
-                'is_fake': False,
-                'confidence': 0.0
-            }
+            return {"success": False, "error": "Model not initialized", "is_fake": False, "confidence": 0.0}
 
         try:
             start_time = time.time()
@@ -195,12 +188,7 @@ class JetsonInferenceEngine:
             # Preprocess image
             input_tensor = self.preprocess_image(image)
             if input_tensor is None:
-                return {
-                    'success': False,
-                    'error': 'Image preprocessing failed',
-                    'is_fake': False,
-                    'confidence': 0.0
-                }
+                return {"success": False, "error": "Image preprocessing failed", "is_fake": False, "confidence": 0.0}
 
             # Run inference
             with torch.no_grad():
@@ -222,24 +210,19 @@ class JetsonInferenceEngine:
             processing_time = time.time() - start_time
 
             return {
-                'success': True,
-                'is_fake': is_fake,
-                'confidence': confidence,
-                'fake_probability': fake_prob,
-                'real_probability': real_prob,
-                'processing_time': processing_time,
-                'device': self.device,
-                'jetson_optimized': self.is_jetson
+                "success": True,
+                "is_fake": is_fake,
+                "confidence": confidence,
+                "fake_probability": fake_prob,
+                "real_probability": real_prob,
+                "processing_time": processing_time,
+                "device": self.device,
+                "jetson_optimized": self.is_jetson,
             }
 
         except Exception as e:
             logger.error(f"Detection failed: {e}")
-            return {
-                'success': False,
-                'error': str(e),
-                'is_fake': False,
-                'confidence': 0.0
-            }
+            return {"success": False, "error": str(e), "is_fake": False, "confidence": 0.0}
 
     def _jetson_inference(self, tensor: torch.Tensor) -> torch.Tensor:
         """Optimized inference for Jetson devices"""
@@ -261,11 +244,11 @@ class JetsonInferenceEngine:
         """
         result = self.detect(image)
 
-        if result['success']:
-            class_name = 'fake' if result['is_fake'] else 'real'
-            return class_name, result['confidence']
+        if result["success"]:
+            class_name = "fake" if result["is_fake"] else "real"
+            return class_name, result["confidence"]
         else:
-            return 'unknown', 0.0
+            return "unknown", 0.0
 
     def get_network_fps(self) -> float:
         """Get estimated network FPS based on device"""
@@ -278,15 +261,16 @@ class JetsonInferenceEngine:
     def get_stats(self) -> Dict[str, Any]:
         """Get inference statistics"""
         return {
-            'initialized': self.initialized,
-            'device': self.device,
-            'is_jetson': self.is_jetson,
-            'model_path': self.model_path,
-            'threshold': self.threshold,
-            'fps': self.get_network_fps(),
-            'cuda_available': torch.cuda.is_available(),
-            'gpu_memory_used': torch.cuda.memory_allocated() if torch.cuda.is_available() else 0
+            "initialized": self.initialized,
+            "device": self.device,
+            "is_jetson": self.is_jetson,
+            "model_path": self.model_path,
+            "threshold": self.threshold,
+            "fps": self.get_network_fps(),
+            "cuda_available": torch.cuda.is_available(),
+            "gpu_memory_used": torch.cuda.memory_allocated() if torch.cuda.is_available() else 0,
         }
+
 
 class VideoDetector:
     """Video detection using Jetson Inference"""
@@ -295,7 +279,7 @@ class VideoDetector:
         if model_path is None:
             model_path = "ai_model/resnet_resnet50_final.pth"
         self.engine = JetsonInferenceEngine(model_path, threshold)
-        self.frame_buffer = []
+        self.frame_buffer: list = []
         self.temporal_analysis = True
 
     def detect_video(self, video_path: str, sample_rate: int = 30) -> Dict[str, Any]:
@@ -313,11 +297,11 @@ class VideoDetector:
             import cv2
 
             if not os.path.exists(video_path):
-                return {'success': False, 'error': 'Video file not found'}
+                return {"success": False, "error": "Video file not found"}
 
             cap = cv2.VideoCapture(video_path)
             if not cap.isOpened():
-                return {'success': False, 'error': 'Could not open video'}
+                return {"success": False, "error": "Could not open video"}
 
             frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
             fps = cap.get(cv2.CAP_PROP_FPS)
@@ -338,8 +322,8 @@ class VideoDetector:
 
                     # Detect
                     result = self.engine.detect(frame_rgb)
-                    result['frame_number'] = frame_idx
-                    result['timestamp'] = frame_idx / fps if fps > 0 else 0
+                    result["frame_number"] = frame_idx
+                    result["timestamp"] = frame_idx / fps if fps > 0 else 0
                     results.append(result)
 
                 frame_idx += 1
@@ -348,8 +332,8 @@ class VideoDetector:
 
             # Aggregate results
             if results:
-                fake_frames = sum(1 for r in results if r.get('is_fake', False))
-                avg_confidence = np.mean([r.get('confidence', 0) for r in results])
+                fake_frames = sum(1 for r in results if r.get("is_fake", False))
+                avg_confidence = np.mean([r.get("confidence", 0) for r in results])
 
                 # Temporal analysis
                 temporal_score = self._analyze_temporal_consistency(results)
@@ -358,28 +342,28 @@ class VideoDetector:
                 overall_confidence = (avg_confidence + temporal_score) / 2
 
                 return {
-                    'success': True,
-                    'is_fake': overall_fake,
-                    'confidence': overall_confidence,
-                    'fake_frames': fake_frames,
-                    'total_frames_analyzed': len(results),
-                    'avg_frame_confidence': avg_confidence,
-                    'temporal_consistency_score': temporal_score,
-                    'video_info': {
-                        'duration': duration,
-                        'frame_count': frame_count,
-                        'fps': fps,
-                        'sampled_frames': len(results)
+                    "success": True,
+                    "is_fake": overall_fake,
+                    "confidence": overall_confidence,
+                    "fake_frames": fake_frames,
+                    "total_frames_analyzed": len(results),
+                    "avg_frame_confidence": avg_confidence,
+                    "temporal_consistency_score": temporal_score,
+                    "video_info": {
+                        "duration": duration,
+                        "frame_count": frame_count,
+                        "fps": fps,
+                        "sampled_frames": len(results),
                     },
-                    'frame_results': results[:10]  # First 10 frames for details
+                    "frame_results": results[:10],  # First 10 frames for details
                 }
             else:
-                return {'success': False, 'error': 'No frames processed'}
+                return {"success": False, "error": "No frames processed"}
 
         except ImportError:
-            return {'success': False, 'error': 'OpenCV not available for video processing'}
+            return {"success": False, "error": "OpenCV not available for video processing"}
         except Exception as e:
-            return {'success': False, 'error': str(e)}
+            return {"success": False, "error": str(e)}
 
     def _analyze_temporal_consistency(self, results: List[Dict[str, Any]]) -> float:
         """Analyze temporal consistency across frames"""
@@ -387,29 +371,32 @@ class VideoDetector:
             return 0.5
 
         # Simple temporal analysis - check confidence stability
-        confidences = [r.get('confidence', 0) for r in results]
+        confidences = [r.get("confidence", 0) for r in results]
         confidence_std = np.std(confidences)
 
         # Lower std means more consistent (less suspicious)
-        consistency_score = max(0, 1 - confidence_std * 2)
+        return float(max(0.0, 1.0 - float(confidence_std) * 2))
 
-        return float(consistency_score)
 
 # Global instances
 jetson_engine = JetsonInferenceEngine()
 video_detector = VideoDetector()
 
+
 def detect_image_jetson(image: np.ndarray) -> Dict[str, Any]:
     """Detect deepfakes in image using Jetson inference"""
     return jetson_engine.detect(image)
+
 
 def detect_video_jetson(video_path: str) -> Dict[str, Any]:
     """Detect deepfakes in video using Jetson inference"""
     return video_detector.detect_video(video_path)
 
+
 def get_jetson_stats() -> Dict[str, Any]:
     """Get Jetson inference statistics"""
     return jetson_engine.get_stats()
+
 
 if __name__ == "__main__":
     # Test Jetson inference

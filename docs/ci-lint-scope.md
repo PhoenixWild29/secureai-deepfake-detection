@@ -1,39 +1,26 @@
 # Legacy CI lint / security scope
 
 Continuous Integration (`.github/workflows/ci.yml`) gates formatting and
-static analysis on the maintained Flask surface:
+static analysis on:
 
 - `api.py`, `run_blocking.py`
 - `database/`, `storage/`, `monitoring/`, `performance/`, `utils/`
+- `ai_model/`, `integration/`
+- Root entry points: `main.py`, `wsgi.py`, `gunicorn_config.py`, `run_backend.py`
 - `tests/` (Black / isort only)
 
 `apps/` and `packages/` are covered by Rebuild CI (`rebuild.yml`), not these
 legacy gates. `archive/` and `secureai-guardian/` stay out of scope.
 
-## Known gap (follow-up)
+## Expansion notes (L1 follow-up)
 
-These live legacy paths are **excluded** today and should be brought into
-scope after triage:
+Bandit medium+ on the detector tree was cleared by:
 
-| Path | Why it matters |
-| --- | --- |
-| `ai_model/` | Detector code imported by `api.py` |
-| `integration/` | Solana submit path |
-| Root entry points: `main.py`, `wsgi.py`, `gunicorn_config.py`, `run_backend.py` | Process boot |
+- `torch.load(..., weights_only=True)` for state-dict loads (B614)
+- `hashlib.md5(..., usedforsecurity=False)` for video identity hashing (B324)
+- `hf_hub_download(..., revision=HF_REVISION)` for Hugging Face downloads
+  (B615). V13 pins `ash12321/deepfake-detector-v13` to commit
+  `c37ababec63010e544e874b48d56d63b99322e07` (not `"main"`).
 
-Local Bandit `-ll` on the excluded detector tree previously reported medium+
-findings (including multiple unsafe `torch.load` / B614, MD5 B324, and an
-unpinned Hugging Face download B615). mypy reported dozens of errors under
-`ai_model/`.
-
-### Plan to expand scope
-
-1. Triage Bandit medium+ in `ai_model/` (prefer `weights_only=True` / safer
-   load helpers where PyTorch allows; document remaining `# nosec` with
-   justification).
-2. Add `usedforsecurity=False` (or a non-crypto hash) for identifier MD5s.
-3. Pin or hash-verify model downloads where practical.
-4. Bring `ai_model/` into Bandit, then mypy (incremental overrides OK), then
-   Black/isort.
-5. Repeat for `integration/` and the root entry points.
-6. Keep `archive/` and retired Guardian trees out of the legacy gate.
+mypy was cleaned with annotations, bcrypt/optional-import guards, and
+`type: ignore` only on ImportError fallback stubs that redefine callables.
