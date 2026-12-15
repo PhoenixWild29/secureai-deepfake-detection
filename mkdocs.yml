@@ -1,0 +1,68 @@
+site_name: SecureAI DeepFake Detection Documentation
+site_description: Complete documentation for SecureAI DeepFake Detection System
+site_author: SecureAI Team
+
+docs_dir: docs
+
+theme:
+  name: material
+  palette:
+    primary: indigo
+    accent: purple
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.expand
+    - search.suggest
+    - search.highlight
+
+nav:
+  - Home: README.md
+  - Getting Started:
+      - Deployment: deployment/DEPLOYMENT_README.md
+      - Complete Guide: deployment/COMPLETE_DEPLOYMENT_GUIDE.md
+      - Quick Start: guides/UAT_Quick_Start.md
+  - User Guides:
+      - Security Professionals: guides/User_Guide_Security_Professionals.md
+      - Compliance Officers: guides/User_Guide_Compliance_Officers.md
+      - Quick Reference: Training_Materials/Quick_Reference_Guide.md
+  - API Documentation:
+      - API Reference: guides/API_Documentation.md
+      - Integration Testing: testing/Enterprise_Integration_Testing.md
+  - Administration:
+      - Administrator Guide: guides/Administrator_Guide.md
+      - Technical Documentation: guides/Technical_Documentation.md
+      - Troubleshooting: troubleshooting/Troubleshooting_Guide.md
+  - Testing:
+      - UAT Framework: testing/UAT_Framework.md
+      - Performance Testing: testing/Performance_Validation_Framework.md
+      - Security Audit: compliance/Security_Audit_Framework.md
+      - Blockchain Testing: testing/Blockchain_Integration_Testing.md
+  - Compliance:
+      - Regulatory Framework: compliance/Regulatory_Compliance_Framework.md
+      - Compliance Reports: compliance/Compliance_Reports.md
+  - Training:
+      - Customer Onboarding: Training_Materials/Customer_Onboarding_Guide.md
+      - Support Training: Training_Materials/Support_Team_Training.md
+      - Administrator Training: Training_Materials/Administrator_Training.md
+      - Certification Program: Training_Materials/Certification_Program.md
+  - Commercial:
+      - Pricing Model: Pricing_and_Licensing/Pricing_Model.md
+      - Sales Enablement: Pricing_and_Licensing/Sales_Enablement.md
+  - Support:
+      - Help Desk System: Support_Infrastructure/Help_Desk_System.md
+      - Escalation Procedures: Support_Infrastructure/Escalation_Procedures.md
+      - Knowledge Base: Support_Infrastructure/Knowledge_Base_Articles.md
+
+plugins:
+  - search
+  - mermaid2
+
+markdown_extensions:
+  - admonition
+  - codehilite
+  - pymdownx.superfences
+  - pymdownx.tabbed
+  - pymdownx.details
+  - toc:
+      permalink: true
