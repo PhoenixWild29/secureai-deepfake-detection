@@ -1925,7 +1925,15 @@ def _save_batch_uploads(files):
             extension = filename.rsplit(".", 1)[1].lower()
             unique_filename = f"{unique_id}.{extension}"
             filepath = os.path.join(app.config["UPLOAD_FOLDER"], unique_filename)
-            file.save(filepath)
+            try:
+                file.save(filepath)
+            except Exception:
+                # file.save may leave a partial object before raising.
+                try:
+                    os.remove(filepath)
+                except OSError:
+                    pass
+                raise
             saved.append(
                 {
                     "id": unique_id,

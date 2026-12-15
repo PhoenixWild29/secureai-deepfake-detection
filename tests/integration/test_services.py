@@ -30,6 +30,7 @@ def test_postgres_accepts_select_1() -> None:
     database_url = os.environ.get("DATABASE_URL")
     if not database_url:
         _require_or_fail("DATABASE_URL is not set")
+    row = None
     try:
         import psycopg
 
@@ -44,6 +45,7 @@ def test_redis_ping() -> None:
     redis_url = os.environ.get("REDIS_URL")
     if not redis_url:
         _require_or_fail("REDIS_URL is not set")
+    pong = None
     try:
         import redis
 

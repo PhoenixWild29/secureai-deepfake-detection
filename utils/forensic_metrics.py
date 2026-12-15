@@ -109,8 +109,8 @@ def calculate_spectral_density(frames: List[np.ndarray], fake_probability: float
             ]
 
             # Calculate ratio of high-frequency energy
-            total_energy = np.sum(magnitude_spectrum)
-            high_freq_energy = np.sum(outer_region)
+            total_energy: float = float(np.sum(magnitude_spectrum))
+            high_freq_energy: float = float(np.sum(outer_region))
             ratio = high_freq_energy / (total_energy + 1e-10)
 
             spectral_scores.append(ratio)
@@ -189,9 +189,9 @@ def calculate_spatial_entropy_heatmap(frames: List[np.ndarray], fake_probability
 
             # Calculate intensity (variance/entropy in this sector)
             if sector.size > 0:
-                variance = np.var(sector)
-                # Normalize variance
-                intensity = min(variance / 1000.0, 1.0)
+                variance = float(np.var(sector))
+                # Normalize variance (explicit float: numpy min stubs confuse mypy)
+                intensity: float = min(variance / 1000.0, 1.0)
 
                 # Adjust based on fake probability
                 if fake_probability > 0.5:
@@ -204,7 +204,7 @@ def calculate_spatial_entropy_heatmap(frames: List[np.ndarray], fake_probability
                     # For real videos, lower intensity
                     intensity = intensity * 0.3
 
-                intensity = np.clip(intensity, 0.05, 0.98)
+                intensity = float(np.clip(intensity, 0.05, 0.98))
             else:
                 intensity = 0.1
 

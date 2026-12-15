@@ -160,16 +160,19 @@ def test_save_batch_uploads_cleans_partial_on_failure(api_mod):
     upload_dir = Path(api_module.app.config["UPLOAD_FOLDER"])
 
     class FakeStorage:
-        def __init__(self, name, data, fail=False):
+        def __init__(self, name, data, fail=False, write_then_fail=False):
             self.filename = name
             self._data = data
             self._fail = fail
+            self._write_then_fail = write_then_fail
 
         def save(self, path):
-            if self._fail:
+            if self._fail and not self._write_then_fail:
                 raise OSError("disk full")
             with open(path, "wb") as fh:
                 fh.write(self._data)
+            if self._fail or self._write_then_fail:
+                raise OSError("disk full after partial write")
 
     files = [
         FakeStorage("ok.mp4", b"first"),
@@ -177,6 +180,27 @@ def test_save_batch_uploads_cleans_partial_on_failure(api_mod):
     ]
     with pytest.raises(OSError, match="disk full"):
         api_module._save_batch_uploads(files)
+
+    assert list(upload_dir.iterdir()) == []
+
+
+def test_save_batch_uploads_deletes_partial_file_on_save_error(api_mod):
+    """If file.save writes then raises, the partial path must be removed."""
+    api_module, _app = api_mod
+    upload_dir = Path(api_module.app.config["UPLOAD_FOLDER"])
+
+    class PartialThenFail:
+        def __init__(self, name, data):
+            self.filename = name
+            self._data = data
+
+        def save(self, path):
+            with open(path, "wb") as fh:
+                fh.write(self._data)
+            raise OSError("write interrupted")
+
+    with pytest.raises(OSError, match="write interrupted"):
+        api_module._save_batch_uploads([PartialThenFail("clip.mp4", b"partial")])
 
     assert list(upload_dir.iterdir()) == []
 

@@ -121,7 +121,7 @@ def _zcr(signal: np.ndarray) -> float:
     """Zero-crossing rate."""
     if signal.size < 2:
         return 0.0
-    s = signal.astype(np.float64)
+    s: np.ndarray = np.asarray(signal, dtype=np.float64)
     return float(np.mean(np.abs(np.diff(np.sign(s)))) / 2.0)
 
 
