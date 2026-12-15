@@ -100,7 +100,7 @@ yt-dlp>=2023.12.30
 # Solana blockchain integration
 solana>=0.42.0
 solders>=0.29.0
-base58>=2.1.0
+base58>=2.1.1
 
 # Monitoring & Error Tracking
 sentry-sdk[flask]>=1.40.0
