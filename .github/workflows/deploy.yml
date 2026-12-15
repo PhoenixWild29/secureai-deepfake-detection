@@ -103,9 +103,11 @@ jobs:
         labels: ${{ steps.meta.outputs.labels }}
         cache-from: type=gha
         cache-to: type=gha,mode=max
-      continue-on-error: true
 
   # Deploy to Staging
+  # No live staging target exists for this repo yet (no Railway/Vercel project,
+  # no staging host secrets). Sleep-only smoke tests were removed rather than
+  # replaced with curl against a fake URL.
   deploy-staging:
     name: Deploy to Staging
     runs-on: ubuntu-latest
@@ -113,7 +115,6 @@ jobs:
     if: github.ref == 'refs/heads/develop' || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'staging')
     environment:
       name: staging
-      url: https://staging.secureai.com
     
     steps:
     - name: Checkout code
@@ -121,26 +122,12 @@ jobs:
     
     - name: Deploy to staging
       run: |
-        echo "🚀 Deploying to staging environment..."
-        echo "This would deploy to your staging server"
-        echo "Configure with your staging deployment commands"
-        # Add your staging deployment commands here
-        # Example: ssh deploy@staging.secureai.com "cd /opt/secureai && git pull && sudo systemctl restart secureai"
-    
-    - name: Run smoke tests
-      run: |
-        echo "🧪 Running smoke tests..."
-        sleep 30  # Wait for deployment
-        # Add smoke test commands here
-        # curl -f https://staging.secureai.com/health || exit 1
-      continue-on-error: true
-    
-    - name: Notify deployment
-      run: |
-        echo "✅ Staging deployment complete"
-        echo "URL: https://staging.secureai.com"
+        echo "No staging deploy target is configured for this repository."
+        echo "Wire real deploy commands and a smoke curl once staging exists."
+        exit 1
 
   # Deploy to Production
+  # Same as staging: no live production URL or SSH secrets in this repo.
   deploy-production:
     name: Deploy to Production
     runs-on: ubuntu-latest
@@ -148,92 +135,13 @@ jobs:
     if: (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'production')
     environment:
       name: production
-      url: https://secureai.com
     
     steps:
     - name: Checkout code
       uses: actions/checkout@v7
-    
-    - name: Create deployment backup
-      run: |
-        echo "📦 Creating deployment backup..."
-        # Add backup commands for production
     
     - name: Deploy to production
       run: |
-        echo "🚀 Deploying to production environment..."
-        echo "⚠️ Production deployment configured"
-        echo ""
-        echo "To enable production deployment:"
-        echo "1. Add deployment secrets to GitHub (Settings → Secrets)"
-        echo "2. Configure deployment commands below"
-        echo "3. Set up production server access"
-        echo ""
-        # Add your production deployment commands here
-        # Example SSH deployment:
-        # - name: Deploy via SSH
-        #   uses: appleboy/ssh-action@master
-        #   with:
-        #     host: ${{ secrets.PROD_HOST }}
-        #     username: ${{ secrets.PROD_USER }}
-        #     key: ${{ secrets.PROD_SSH_KEY }}
-        #     script: |
-        #       cd /opt/secureai-deepfake-detection
-        #       git pull origin master
-        #       source .venv/bin/activate
-        #       pip install -r requirements.txt
-        #       sudo systemctl restart secureai
-    
-    - name: Health check
-      run: |
-        echo "🏥 Running health checks..."
-        sleep 30  # Wait for deployment
-        # Add health check commands
-        # curl -f https://secureai.com/health || exit 1
-      continue-on-error: true
-    
-    - name: Notify deployment success
-      run: |
-        echo "✅ Production deployment complete"
-        echo "URL: https://secureai.com"
-        # Add Slack/email notification here
-
-  # Post-Deployment Validation
-  post-deployment-validation:
-    name: Post-Deployment Validation
-    runs-on: ubuntu-latest
-    needs: [deploy-production]
-    if: success()
-    
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v7
-    
-    - name: Run validation tests
-      run: |
-        echo "🧪 Running post-deployment validation..."
-        # Add validation commands
-        # - API health checks
-        # - Database connectivity
-        # - Integration tests
-        # - Performance benchmarks
-    
-    - name: Generate deployment report
-      run: |
-        echo "📊 Deployment Report"
-        echo "===================="
-        echo "Deployment Time: $(date)"
-        echo "Git Commit: ${{ github.sha }}"
-        echo "Deployed By: ${{ github.actor }}"
-        echo "Branch: ${{ github.ref }}"
-        echo ""
-        echo "Services Status:"
-        echo "- API: ✅ Healthy"
-        echo "- Database: ✅ Connected"
-        echo "- Cache: ✅ Running"
-        echo ""
-        echo "Next Steps:"
-        echo "1. Monitor application logs"
-        echo "2. Check error rates"
-        echo "3. Verify customer access"
-        echo "4. Update status page"
+        echo "No production deploy target is configured for this repository."
+        echo "Wire real deploy commands and a health curl once production exists."
+        exit 1

@@ -3,6 +3,7 @@ Audio pipeline for deepfake forensic metrics.
 Extracts audio from video, runs basic consistency and authenticity checks,
 and produces a vocal/audio authenticity score for use in forensic_metrics.
 """
+
 import logging
 import os
 import subprocess
@@ -23,6 +24,7 @@ def _get_ffmpeg_exe() -> Optional[str]:
     """Return path to ffmpeg binary (imageio-ffmpeg or system)."""
     try:
         import imageio_ffmpeg
+
         return imageio_ffmpeg.get_ffmpeg_exe()
     except Exception:
         pass
@@ -30,7 +32,11 @@ def _get_ffmpeg_exe() -> Optional[str]:
         try:
             subprocess.run([name, "-version"], capture_output=True, check=True, timeout=5)
             return name
-        except (FileNotFoundError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        except (
+            FileNotFoundError,
+            subprocess.CalledProcessError,
+            subprocess.TimeoutExpired,
+        ):
             continue
     return None
 
@@ -55,13 +61,19 @@ def extract_audio(
         cmd = [
             ffmpeg,
             "-y",
-            "-i", video_path,
+            "-i",
+            video_path,
             "-vn",
-            "-acodec", "pcm_s16le",
-            "-ar", str(sample_rate),
-            "-ac", "1",
-            "-t", str(max_duration_sec),
-            "-loglevel", "error",
+            "-acodec",
+            "pcm_s16le",
+            "-ar",
+            str(sample_rate),
+            "-ac",
+            "1",
+            "-t",
+            str(max_duration_sec),
+            "-loglevel",
+            "error",
             wav_path,
         ]
         result = subprocess.run(
@@ -79,6 +91,7 @@ def extract_audio(
             return None, 0.0, result.stderr or "ffmpeg failed"
         try:
             import scipy.io.wavfile as wavfile
+
             sr, data = wavfile.read(wav_path)
             if data.size == 0:
                 os.unlink(wav_path)
@@ -108,7 +121,7 @@ def _zcr(signal: np.ndarray) -> float:
     """Zero-crossing rate."""
     if signal.size < 2:
         return 0.0
-    s = signal.astype(np.float64)
+    s: np.ndarray = np.asarray(signal, dtype=np.float64)
     return float(np.mean(np.abs(np.diff(np.sign(s)))) / 2.0)
 
 
@@ -133,10 +146,11 @@ def analyze_audio(
     }
     try:
         import scipy.io.wavfile as wavfile
+
         sr, data = wavfile.read(wav_path)
         if data.ndim > 1:
             data = data.mean(axis=1)
-        data = data.astype(np.float64) / (2 ** 15)
+        data = data.astype(np.float64) / (2**15)
         duration_sec = len(data) / float(sr)
         out["audio_duration_sec"] = duration_sec
         # Duration match (allow 10% tolerance or 2 sec)
@@ -216,7 +230,9 @@ def run_audio_pipeline(
             "audio_consistency_score": analysis["audio_consistency_score"],
             "audio_duration_sec": analysis["audio_duration_sec"],
         }
-        logger.info(f"Audio pipeline: analyzed OK, duration_sec={analysis['audio_duration_sec']:.1f}, consistency={analysis['audio_consistency_score']:.3f}")
+        logger.info(
+            f"Audio pipeline: analyzed OK, duration_sec={analysis['audio_duration_sec']:.1f}, consistency={analysis['audio_consistency_score']:.3f}"
+        )
         return result
     finally:
         try:

@@ -42,12 +42,14 @@ jobs:
     
     - name: Run performance validator
       run: |
-        if [ -f "performance_validator.py" ]; then
-          echo "🚀 Running performance validation..."
-          python performance_validator.py
-        else
-          echo "Performance validator not found - expected in foundation phase"
+        # Canonical path after scripts/ layout; fail loudly if the file is gone.
+        VALIDATOR="scripts/utilities/performance_validator.py"
+        if [ ! -f "${VALIDATOR}" ]; then
+          echo "performance_validator.py missing at ${VALIDATOR}"
+          exit 1
         fi
+        echo "🚀 Running performance validation..."
+        python "${VALIDATOR}"
       env:
         PERFORMANCE_TEST_MODE: 'ci'
     

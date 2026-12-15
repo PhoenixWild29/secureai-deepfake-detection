@@ -8,12 +8,9 @@ from unittest import mock
 import pytest
 
 import run_blocking
-from run_blocking import (
-    configure_gevent_threadpool,
-    run_blocking as run_blocking_fn,
-    socketio_async_mode,
-    spawn_blocking,
-)
+from run_blocking import configure_gevent_threadpool
+from run_blocking import run_blocking as run_blocking_fn
+from run_blocking import socketio_async_mode, spawn_blocking
 
 
 def _add(a, b):

@@ -1,0 +1,29 @@
+# Lint/format scope for the legacy Flask surface (api.py, run_blocking.py,
+# database/, storage/, monitoring/, performance/, utils/; tests/ for black/isort).
+# Known gap / follow-up: bring ai_model/, integration/, and root entry points
+# (main.py, wsgi.py, gunicorn_config.py, run_backend.py) into scope after
+# triaging existing Bandit/mypy findings there. rebuild apps/packages use their
+# own tooling. archive/ and secureai-guardian/ stay out of these CI paths.
+[tool.black]
+line-length = 127
+target-version = ["py311"]
+
+[tool.isort]
+profile = "black"
+line_length = 127
+known_first_party = ["run_blocking", "database", "storage", "monitoring", "performance", "utils"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+explicit_package_bases = true
+follow_imports = "skip"
+warn_unused_ignores = false
+
+# SQLAlchemy declarative models use kwargs mypy does not understand without plugins.
+[[tool.mypy.overrides]]
+module = ["database.models.ml_model_version"]
+ignore_errors = true
+
+[tool.bandit]
+skips = ["B101"]

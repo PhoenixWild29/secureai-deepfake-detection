@@ -130,7 +130,7 @@ def verify_implementation():
         checks = [
             ("open-clip-torch", "open-clip-torch dependency"),
             ("albumentations", "albumentations dependency"),
-            ("imgaug", "imgaug dependency"),
+            # imgaug intentionally omitted (unused; PYSEC-2026-356).
             ("scikit-image", "scikit-image dependency"),
             ("tensorboardX", "tensorboardX dependency"),
             ("mtcnn", "mtcnn dependency"),

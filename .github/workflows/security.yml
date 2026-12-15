@@ -36,17 +36,20 @@ jobs:
         pip install torch torchvision
         if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
 
-    - name: Run Safety check
+    # safety 3.8.1 + current authlib/httpx crashes (TypeError: Invalid timeout)
+    # before scanning; keep it advisory. pip-audit is the dependency gate.
+    - name: Run Safety check (advisory)
+      continue-on-error: true
       run: |
-        safety check --json --output safety-report.json
-        safety check
-        echo "Safety check completed - review safety-report.json for vulnerabilities"
-    
+        safety check -r requirements.txt --json --output safety-report.json || true
+        safety check -r requirements.txt || true
+        echo "Safety check finished (advisory; see pip-audit for the gate)"
+
     - name: Run pip-audit
       run: |
-        pip-audit --desc
+        pip-audit -r requirements.txt --desc
         echo "pip-audit completed - review output for vulnerabilities"
-    
+
     - name: Upload Safety report
       uses: actions/upload-artifact@v4
       with:
@@ -74,8 +77,11 @@ jobs:
     
     - name: Run Bandit security scan
       run: |
-        bandit -r api.py database/ storage/ monitoring/ performance/ utils/ -f json -o bandit-report.json --skip B501,B506
-        bandit -r api.py database/ storage/ monitoring/ performance/ utils/ -ll -i --skip B501,B506
+        # -ll: medium+ only. Without it the JSON pass exits 1 on LOW-only noise.
+        bandit -r api.py database/ storage/ monitoring/ performance/ utils/ \
+          -ll -f json -o bandit-report.json --skip B501,B506
+        bandit -r api.py database/ storage/ monitoring/ performance/ utils/ \
+          -ll -i --skip B501,B506
         echo "Bandit scan completed - review bandit-report.json for details"
     
     - name: Upload Bandit report
