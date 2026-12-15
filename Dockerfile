@@ -60,8 +60,15 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
     pip install --no-cache-dir solana solders base58 && \
     python -c "import solana; import solders; print('Solana packages verified')" || echo "Solana packages verification failed" && \
     pip install --no-cache-dir git+https://github.com/NVIDIA/aistore.git || echo "AIStore install failed (optional - will use S3/local storage)" && \
-    # Re-assert after later pip installs can pull setuptools 70.x back (CVE-2025-47273).
-    pip install --no-cache-dir --upgrade "setuptools>=78.1.1"
+    # Later pip installs leave a ghost setuptools 70.3.0 dist-info that Trivy
+    # still flags (CVE-2025-47273) even when 84.x is also installed. Uninstall
+    # every copy, force-reinstall >=78.1.1, then drop any leftover dist-info.
+    pip uninstall -y setuptools || true && \
+    pip install --no-cache-dir --force-reinstall --upgrade "setuptools>=78.1.1" && \
+    find /usr/local/lib/python*/site-packages -maxdepth 1 -type d -name 'setuptools-*.dist-info' \
+      ! -name 'setuptools-7[89].*' ! -name 'setuptools-[89]*.*' ! -name 'setuptools-1[0-9]*.*' \
+      -exec rm -rf {} + && \
+    python -c "import setuptools; v=tuple(int(x) for x in setuptools.__version__.split('.')[:2]); assert v >= (78, 1), setuptools.__version__"
 
 # Copy application code
 COPY . .
