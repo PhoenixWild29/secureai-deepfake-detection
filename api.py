@@ -90,6 +90,9 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
 
+# Offload blocking work from the gevent/eventlet hub onto real OS threads.
+from run_blocking import run_blocking as _run_blocking, spawn_blocking as _spawn_blocking
+
 
 def _ensure_ensemble_loaded():
     """
@@ -127,8 +130,8 @@ def _make_json_serializable(obj):
 def _run_analysis_core(filepath, model_type_param='enhanced'):
     """
     Run detection + forensic metrics + security in one go.
-    Intended to be called via eventlet.tpool.execute so all CPU/heavy work
-    runs in a single worker thread and avoids greenlet.error (cannot switch to a different thread).
+    Intended to be called via _run_blocking so all CPU/heavy work
+    runs in a single OS worker thread and avoids greenlet.error (cannot switch to a different thread).
     """
     import time
     from utils.forensic_metrics import calculate_forensic_metrics
@@ -204,7 +207,7 @@ socketio_message_queue = os.getenv('REDIS_URL')  # e.g. redis://redis:6379/0 (op
 socketio = SocketIO(
     app,
     cors_allowed_origins=CORS_ORIGINS,
-    async_mode=os.getenv('SOCKETIO_ASYNC_MODE', 'eventlet'),
+    async_mode=os.getenv('SOCKETIO_ASYNC_MODE', 'gevent'),
     message_queue=socketio_message_queue if socketio_message_queue else None,
     # More tolerant defaults for long-running inference on small CPUs.
     # Engine.IO default pingTimeout is 20s; inference can block event loop long enough to trigger disconnects.
@@ -1160,24 +1163,18 @@ def analyze_video():
                     'status': 'ALGORITHM_V3_BOOT_UP...',
                     'message': '[NEURAL] Loading detection models (first scan may take 2-5 min)...'
                 }, room=unique_id)
-        _heartbeat_thread = threading.Thread(target=_progress_heartbeat, daemon=True)
-        _heartbeat_thread.start()
+        _spawn_blocking(_progress_heartbeat)
         try:
             _ensure_ensemble_loaded()
         finally:
             _stop_heartbeat.set()
-        # No 503 — if ensemble isn't preloaded, it loads inline inside tpool.execute
+        # No 503 — if ensemble isn't preloaded, it loads inline inside _run_blocking
         # (first scan takes 2-4 min; subsequent scans are instant)
         model_type_param = request.form.get('model_type') or 'enhanced'
         try:
-            if os.getenv('SOCKETIO_ASYNC_MODE', '').lower() == 'eventlet':
-                import eventlet  # type: ignore
-                from eventlet import tpool  # type: ignore
-                result, forensic_metrics, security_analysis, processing_time = tpool.execute(
-                    _run_analysis_core, filepath, model_type_param
-                )
-            else:
-                result, forensic_metrics, security_analysis, processing_time = _run_analysis_core(filepath, model_type_param)
+            result, forensic_metrics, security_analysis, processing_time = _run_blocking(
+                _run_analysis_core, filepath, model_type_param
+            )
         except ValueError as e:
             if 'ensemble' in str(e).lower() or 'unavailable' in str(e).lower():
                 logger.error(f"Ensemble unavailable: {e}")
@@ -1313,13 +1310,10 @@ def analyze_video():
             
             if video_hash:
                 network = os.getenv('SOLANA_NETWORK', 'devnet')
-                # Wrap in eventlet threadpool to avoid blocking Socket.IO event loop
-                if os.getenv('SOCKETIO_ASYNC_MODE', '').lower() == 'eventlet':
-                    import eventlet  # type: ignore  # noqa: F811
-                    from eventlet import tpool  # type: ignore
-                    blockchain_tx = tpool.execute(submit_to_solana, video_hash, authenticity_score, network)
-                else:
-                    blockchain_tx = submit_to_solana(video_hash, authenticity_score, network=network)
+                # Offload Solana RPC so it does not block the Socket.IO hub
+                blockchain_tx = _run_blocking(
+                    submit_to_solana, video_hash, authenticity_score, network
+                )
                 
                 response['blockchain_tx'] = blockchain_tx
                 response['blockchain_network'] = network
@@ -1556,22 +1550,16 @@ def analyze_video_from_url():
                     'status': 'ALGORITHM_V3_BOOT_UP...',
                     'message': '[NEURAL] Loading detection models (first scan may take 2-5 min)...'
                 }, room=unique_id)
-        _heartbeat_thread = threading.Thread(target=_progress_heartbeat, daemon=True)
-        _heartbeat_thread.start()
+        _spawn_blocking(_progress_heartbeat)
         try:
             _ensure_ensemble_loaded()
         finally:
             _stop_heartbeat.set()
-        # No 503 — ensemble loads inline inside tpool if needed
+        # No 503 — ensemble loads inline inside _run_blocking if needed
         try:
-            if os.getenv('SOCKETIO_ASYNC_MODE', '').lower() == 'eventlet':
-                import eventlet  # type: ignore
-                from eventlet import tpool  # type: ignore
-                result, forensic_metrics, security_analysis, processing_time = tpool.execute(
-                    _run_analysis_core, filepath, 'enhanced'
-                )
-            else:
-                result, forensic_metrics, security_analysis, processing_time = _run_analysis_core(filepath, 'enhanced')
+            result, forensic_metrics, security_analysis, processing_time = _run_blocking(
+                _run_analysis_core, filepath, 'enhanced'
+            )
         except ValueError as e:
             if 'ensemble' in str(e).lower() or 'unavailable' in str(e).lower():
                 logger.error(f"Ensemble unavailable (analyze-url): {e}")
@@ -1698,8 +1686,8 @@ def batch_analyze():
         'start_time': datetime.now().isoformat()
     }
 
-    # Start batch processing in background
-    threading.Thread(target=process_batch, args=(batch_id, files)).start()
+    # Start batch processing off the gevent/eventlet hub
+    _spawn_blocking(process_batch, batch_id, files)
 
     return jsonify({
         'batch_id': batch_id,
@@ -2575,7 +2563,7 @@ RULES:
         full_prompt = f"{context_instruction}\n\nUser Question: {user_message}"
         
         # Generate response
-        # IMPORTANT: Gemini API calls can block, so use eventlet threadpool if available
+        # IMPORTANT: Gemini API calls can block; run off the Socket.IO hub
         def _call_gemini():
             return model.generate_content(
                 full_prompt,
@@ -2585,12 +2573,7 @@ RULES:
             )
         
         try:
-            if os.getenv('SOCKETIO_ASYNC_MODE', '').lower() == 'eventlet':
-                import eventlet  # type: ignore
-                from eventlet import tpool  # type: ignore
-                response = tpool.execute(_call_gemini)
-            else:
-                response = _call_gemini()
+            response = _run_blocking(_call_gemini)
         except Exception:
             # Fallback to direct call
             response = _call_gemini()
