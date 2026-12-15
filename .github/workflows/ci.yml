@@ -66,7 +66,8 @@ jobs:
         flake8 api.py database/ storage/ monitoring/ performance/ utils/ ai_model/ integration/ \
           main.py wsgi.py gunicorn_config.py run_backend.py \
           --count --max-complexity=10 --max-line-length=127 \
-          --extend-ignore=E501,E128,E203,E301,E302,E305,E306,E402,E722,W291,W292,W293,W391,W503,F401,F541,F811,F841,C901 \
+          --extend-ignore=E501,E128,E203,E301,E302,E305,E306,E402,E722,W291,W292,W293,W391,W503,F401,F541,C901 \
+          --per-file-ignores='ai_model/*:F811,F841,integration/*:F811,F841' \
           --statistics --exclude=tests,external
     
     - name: Type checking with mypy
@@ -130,7 +131,8 @@ jobs:
         # Offline Flask unit suite via test_client, plus gevent/eventlet offload
         # helpers. Live-server MLOps suites (functional/adversarial/bias/performance)
         # need a running API on :5000 and are not part of this job.
-        pytest tests/test_api_endpoints.py tests/test_run_blocking.py tests/test_batch_and_heartbeat.py -v --cov=. --cov-report=xml --cov-report=html --cov-report=term
+        pytest tests/test_api_endpoints.py tests/test_run_blocking.py tests/test_batch_and_heartbeat.py \
+          tests/test_resnet_weights_only.py -v --cov=. --cov-report=xml --cov-report=html --cov-report=term
     
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v3

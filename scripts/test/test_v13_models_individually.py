@@ -23,7 +23,7 @@ try:
     import timm
     from safetensors.torch import load_file
     from huggingface_hub import hf_hub_download
-    from ai_model.deepfake_detector_v13 import DeepfakeDetector
+    from ai_model.deepfake_detector_v13 import DeepfakeDetector, HF_MODEL_ID, HF_REVISION
     
     model_configs = [
         {
@@ -43,7 +43,8 @@ try:
         }
     ]
     
-    model_name = "ash12321/deepfake-detector-v13"
+    model_name = HF_MODEL_ID
+    hf_revision = HF_REVISION
     
     for i, config in enumerate(model_configs, 1):
         print(f"[{i}/3] Testing {config['name']} ({config['backbone']})...")
@@ -82,6 +83,7 @@ try:
                 safetensors_path = hf_hub_download(
                     repo_id=model_name,
                     filename=config['file'],
+                    revision=hf_revision,
                     cache_dir=None,
                     local_files_only=True  # Use cached file
                 )

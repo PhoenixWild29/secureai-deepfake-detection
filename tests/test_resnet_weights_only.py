@@ -17,8 +17,7 @@ _RESNET_CHECKPOINTS = (
 
 @pytest.mark.parametrize("path", _RESNET_CHECKPOINTS, ids=lambda p: p.name)
 def test_resnet_checkpoint_loads_weights_only(path: Path) -> None:
-    if not path.is_file():
-        pytest.skip(f"checkpoint not in repo: {path.name}")
+    assert path.is_file(), f"required ResNet checkpoint missing from repo: {path}"
 
     state = torch.load(path, map_location="cpu", weights_only=True)
     assert isinstance(state, dict)

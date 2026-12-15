@@ -110,11 +110,14 @@ try:
     print("3️⃣  Testing safetensors loading...")
     print("-" * 70)
     
+    # Keep in sync with ai_model.deepfake_detector_v13.HF_REVISION (Bandit B615).
     model_name = "ash12321/deepfake-detector-v13"
+    hf_revision = "c37ababec63010e544e874b48d56d63b99322e07"
     try:
         safetensors_path = hf_hub_download(
             repo_id=model_name,
             filename='model_2.safetensors',
+            revision=hf_revision,
             cache_dir=None,
             local_files_only=True
         )

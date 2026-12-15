@@ -20,7 +20,13 @@ Bandit medium+ on the detector tree was cleared by:
 - `hashlib.md5(..., usedforsecurity=False)` for video identity hashing (B324)
 - `hf_hub_download(..., revision=HF_REVISION)` for Hugging Face downloads
   (B615). V13 pins `ash12321/deepfake-detector-v13` to commit
-  `c37ababec63010e544e874b48d56d63b99322e07` (not `"main"`).
+  `c37ababec63010e544e874b48d56d63b99322e07` (not `"main"`). The same SHA
+  is passed from the three V13 helper scripts under `scripts/`.
+
+flake8 keeps F811/F841 off only for `ai_model/*` and `integration/*` via
+`--per-file-ignores` (not a global extend-ignore). Security Scanning Bandit
+does not skip B501/B506 in the product scan path (those hits live under
+`scripts/utilities/` pen-test helpers, outside that scope).
 
 mypy was cleaned with annotations, bcrypt/optional-import guards, and
 `type: ignore` only on ImportError fallback stubs that redefine callables.

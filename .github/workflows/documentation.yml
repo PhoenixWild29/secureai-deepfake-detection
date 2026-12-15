@@ -36,15 +36,14 @@ jobs:
       uses: gaurav-nelson/github-action-markdown-link-check@v1
       with:
         use-quiet-mode: 'yes'
+        folder-path: 'docs'
         config-file: '.github/markdown-link-check-config.json'
-      continue-on-error: true
 
     - name: Lint markdown files
       uses: avto-dev/markdown-lint@v1
       with:
-        args: '**/*.md'
+        args: 'docs/**/*.md'
         config: '.github/markdown-lint-config.json'
-      continue-on-error: true
 
     - name: Check documentation completeness
       run: |
@@ -137,7 +136,6 @@ jobs:
     - name: Deploy to GitHub Pages
       run: |
         mkdocs gh-deploy --force --clean --message "Deploy documentation for commit ${{ github.sha }}"
-      continue-on-error: true
 
     - name: Documentation deployed
       run: |
