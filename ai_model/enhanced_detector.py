@@ -539,7 +539,7 @@ class EnhancedDetector:
         if not fake_probs:
             return 0.5  # Neutral if all frames failed
 
-        return np.mean(fake_probs)
+        return float(np.mean(fake_probs))
 
     def clip_detect_frames_probs(self, frames: List[Image.Image]) -> List[float]:
         """

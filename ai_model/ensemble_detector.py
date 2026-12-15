@@ -279,7 +279,7 @@ class EnsembleDetector:
         if not fake_probs:
             return 0.5  # Neutral if all frames failed
 
-        return np.mean(fake_probs)
+        return float(np.mean(fake_probs))
 
     def resnet_detect_per_frame(self, frames: List[Image.Image]) -> List[float]:
         """ResNet fake probability per frame (for temporal consistency)."""
