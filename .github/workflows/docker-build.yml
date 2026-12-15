@@ -17,21 +17,24 @@ jobs:
     permissions:
       contents: read
       packages: write
-    
+    outputs:
+      # Same tag metadata-action emits (branch '/' → '-').
+      image_ref: ${{ steps.imageref.outputs.image_ref }}
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v7
-    
+
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v3
-    
+
     - name: Log in to Container Registry
       uses: docker/login-action@v3
       with:
         registry: ${{ env.REGISTRY }}
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
-    
+
     - name: Extract metadata
       id: meta
       uses: docker/metadata-action@v5
@@ -44,7 +47,21 @@ jobs:
           type=semver,pattern={{major}}.{{minor}}
           type=sha,prefix={{branch}}-
           type=raw,value=latest,enable={{is_default_branch}}
-    
+
+    - name: Select primary image ref
+      id: imageref
+      run: |
+        # metadata-action lowercases and replaces '/' with '-' in branch tags.
+        # Prefer its first tag so test/pull matches what was pushed.
+        PRIMARY=$(printf '%s\n' "${{ steps.meta.outputs.tags }}" | awk 'NF { print; exit }')
+        if [ -z "${PRIMARY}" ]; then
+          SAFE_REF=$(echo "${{ github.ref_name }}" | tr '[:upper:]' '[:lower:]' | tr '/' '-')
+          IMAGE_NAME_LC=$(echo "${{ env.IMAGE_NAME }}" | tr '[:upper:]' '[:lower:]')
+          PRIMARY="${{ env.REGISTRY }}/${IMAGE_NAME_LC}:${SAFE_REF}"
+        fi
+        echo "image_ref=${PRIMARY}" >> "$GITHUB_OUTPUT"
+        echo "Primary image ref: ${PRIMARY}"
+
     - name: Build and push Docker image
       uses: docker/build-push-action@v7
       with:
@@ -56,8 +73,7 @@ jobs:
         cache-from: type=gha
         cache-to: type=gha,mode=max
         platforms: linux/amd64
-      continue-on-error: true
-    
+
     - name: Image details
       run: |
         echo "🐳 Docker Image Details"
@@ -65,9 +81,10 @@ jobs:
         echo "Registry: ${{ env.REGISTRY }}"
         echo "Image: ${{ env.IMAGE_NAME }}"
         echo "Tags: ${{ steps.meta.outputs.tags }}"
+        echo "Primary ref: ${{ steps.imageref.outputs.image_ref }}"
         echo ""
         echo "Pull command:"
-        echo "docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest"
+        echo "docker pull ${{ steps.imageref.outputs.image_ref }}"
 
   # Test Docker Image
   test-docker-image:
@@ -75,39 +92,44 @@ jobs:
     runs-on: ubuntu-latest
     needs: build-and-push
     if: github.event_name != 'pull_request'
-    
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v7
-    
+
     - name: Log in to Container Registry
       uses: docker/login-action@v3
       with:
         registry: ${{ env.REGISTRY }}
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
-    
-    - name: Set lowercase image ref
+
+    - name: Set image ref from build job
       run: |
-        IMAGE_REF=$(echo "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.ref_name }}" | tr '[:upper:]' '[:lower:]')
-        echo "IMAGE_REF=$IMAGE_REF" >> $GITHUB_ENV
+        IMAGE_REF='${{ needs.build-and-push.outputs.image_ref }}'
+        if [ -z "${IMAGE_REF}" ]; then
+          echo "Build job did not export image_ref"
+          exit 1
+        fi
+        echo "IMAGE_REF=${IMAGE_REF}" >> "$GITHUB_ENV"
+        echo "Using IMAGE_REF=${IMAGE_REF}"
 
     - name: Pull Docker image
       run: |
-        docker pull ${{ env.IMAGE_REF }}
-    
+        docker pull "${IMAGE_REF}"
+
     - name: Test Docker image
       run: |
         echo "🧪 Testing Docker image..."
-        
+
         # Run container in test mode
         docker run --rm -d \
           --name secureai-test \
           -p 8000:8000 \
           -e DEBUG=false \
           -e USE_LOCAL_STORAGE=true \
-          ${{ env.IMAGE_REF }}
-        
+          "${IMAGE_REF}"
+
         # Retry /api/health until the container is ready (up to ~60s).
         ok=0
         for i in $(seq 1 30); do
@@ -125,15 +147,19 @@ jobs:
           docker stop secureai-test || true
           exit 1
         fi
-        
+
         # Stop container
         docker stop secureai-test
-    
+
     - name: Scan image for vulnerabilities
-      uses: aquasecurity/trivy-action@master
+      # Pin release (not @master). ignore-unfixed skips Debian CVEs with no
+      # fixed version (e.g. libgdcm CRITICAL on slim). Accepted fixed CVEs
+      # must be listed in .trivyignore with a one-line reason each.
+      uses: aquasecurity/trivy-action@v0.36.0
       with:
         image-ref: '${{ env.IMAGE_REF }}'
         format: 'table'
-        exit-code: '0'
+        exit-code: '1'
         severity: 'CRITICAL,HIGH'
-      continue-on-error: true
+        ignore-unfixed: true
+        trivyignores: '.trivyignore'

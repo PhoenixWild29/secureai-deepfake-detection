@@ -1,0 +1,8 @@
+# Consciously accepted Trivy findings for the legacy Flask image (Dockerfile).
+# Unfixed Debian CVEs are handled by ignore-unfixed: true in docker-build.yml.
+# One CVE ID per line; reason on the preceding comment.
+
+# Installed setuptools is >=78.1.1 (see Dockerfile final pip upgrade + pip show).
+# Trivy still reports 70.3.0 from pip's vendored SBOM (pip/_vendor/bom.cdx.json);
+# aquasecurity/trivy#11031. Re-check when pip/Trivy stop reporting the vendored SBOM.
+CVE-2025-47273 exp:2027-06-15
