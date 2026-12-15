@@ -3,14 +3,16 @@
 Run gunicorn with stderr filtered to drop NNPACK C++ warnings ("Unsupported hardware").
 PyTorch pre-built wheels often ignore USE_NNPACK=0; this wrapper filters at process level.
 """
+
 import os
-import sys
-import subprocess
 import signal
+import subprocess
+import sys
 import threading
 
 # Set before any subprocess so gunicorn inherits it
 os.environ["USE_NNPACK"] = "0"
+
 
 def _filtered_stderr_reader(pipe, dest_fd):
     """Read from pipe, drop NNPACK lines, write rest to dest_fd."""
@@ -29,6 +31,7 @@ def _filtered_stderr_reader(pipe, dest_fd):
         pass
     finally:
         pipe.close()
+
 
 def main():
     dest_fd = sys.stderr.fileno()
@@ -52,6 +55,7 @@ def main():
             pass
 
     sys.exit(proc.wait())
+
 
 if __name__ == "__main__":
     main()

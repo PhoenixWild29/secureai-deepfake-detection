@@ -8,6 +8,7 @@ This is not statistically calibrated (i.e. "80% confident" does not mean 80% acc
 Optional calibration (temperature scaling or future Platt scaling) can be enabled
 so the reported value better reflects reliability. See docs/guides/CONFIDENCE_CALIBRATION.md.
 """
+
 import math
 import os
 from typing import Literal, Tuple
@@ -67,10 +68,12 @@ def confidence_from_ensemble(
 def get_calibration_config() -> Tuple[CalibrationMethod, float]:
     """Read calibration method and temperature from environment."""
     method = (os.getenv("CONFIDENCE_CALIBRATION") or "agreement_strength").strip().lower()
-    if method not in ("agreement_strength", "temperature", "winning_prob"):
-        method = "agreement_strength"
     try:
         T = float(os.getenv("CONFIDENCE_TEMPERATURE", "1.5"))
     except (TypeError, ValueError):
         T = 1.5
-    return method, T
+    if method == "temperature":
+        return "temperature", T
+    if method == "winning_prob":
+        return "winning_prob", T
+    return "agreement_strength", T

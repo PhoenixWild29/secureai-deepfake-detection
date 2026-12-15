@@ -3,12 +3,13 @@ Optional loader for LAA-Net (Localized Artifact Attention Network) inference.
 Only used when external/laa_net is cloned and weights are provided.
 See external/README.md and docs/guides/LAA_NET_SETUP.md.
 """
+
 import logging
 import math
 import os
 import sys
 from pathlib import Path
-from typing import Optional, Tuple, Callable, Any
+from typing import Any, Callable, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -46,11 +47,11 @@ def load_laa_net(
         logger.info("LAA-Net root not found (set LAA_NET_ROOT or clone to external/laa_net)")
         return (None, None, None)
 
-    wpath = weights_path or os.getenv("LAA_NET_WEIGHTS")
-    if not wpath:
+    wpath_raw = weights_path or os.getenv("LAA_NET_WEIGHTS")
+    if not wpath_raw:
         logger.info("LAA-Net weights path not set (LAA_NET_WEIGHTS or laa_weights_path)")
         return (None, None, None)
-    wpath = Path(wpath)
+    wpath = Path(wpath_raw)
     if not wpath.is_file():
         logger.warning(f"LAA-Net weights file not found: {wpath}")
         return (None, None, None)
@@ -67,6 +68,7 @@ def load_laa_net(
 
     try:
         from yaml import load as yaml_load
+
         try:
             from yaml import CLoader as Loader
         except ImportError:
@@ -86,12 +88,11 @@ def load_laa_net(
         cfg["DATASET"].setdefault("IMAGE_SIZE", [384, 384])
         cfg["DATASET"].setdefault("TRANSFORM", {}).setdefault("normalize", {"mean": [0.5, 0.5, 0.5], "std": [0.5, 0.5, 0.5]})
 
-        import torch
         import cv2
         import numpy as np
+        import torch
+        from models import MODELS, build_model
         from torchvision import transforms as T
-
-        from models import build_model, MODELS
 
         # Inline LAA-Net preprocessing to avoid importing package_utils.transform
         # (that pulls in albumentations/imgaug, which use np.sctypes removed in NumPy 2.0)
@@ -138,7 +139,7 @@ def load_laa_net(
         model = build_model(cfg["MODEL"], MODELS)
         # Load weights with map_location so CPU-only machines can load CUDA-saved checkpoints
         weight_path = cfg["TEST"]["pretrained"]
-        ckpt = torch.load(weight_path, map_location=device)
+        ckpt = torch.load(weight_path, map_location=device, weights_only=True)
         model.load_state_dict(ckpt["state_dict"], strict=True)
         model = model.to(device)
         model.eval()
@@ -155,7 +156,8 @@ def load_laa_net(
             c, s = _get_center_scale(img.shape[:2], aspect_ratio, pixel_std)
             trans = _get_affine_transform(c, s, 0, image_size, pixel_std)
             out = cv2.warpAffine(
-                img, trans,
+                img,
+                trans,
                 (int(image_size[0]), int(image_size[1])),
                 flags=cv2.INTER_LINEAR,
             )
@@ -182,6 +184,7 @@ def run_laa_inference(
     Returns fake probability in [0, 1].
     """
     import torch
+
     try:
         x = preprocess_fn(frame_bgr)
         x = x.to(device)
