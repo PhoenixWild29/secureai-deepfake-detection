@@ -18,7 +18,9 @@ Bandit medium+ on the detector tree was cleared by:
 
 - `torch.load(..., weights_only=True)` for state-dict loads (B614)
 - `hashlib.md5(..., usedforsecurity=False)` for video identity hashing (B324)
-- `hf_hub_download(..., revision=...)` for Hugging Face downloads (B615)
+- `hf_hub_download(..., revision=HF_REVISION)` for Hugging Face downloads
+  (B615). V13 pins `ash12321/deepfake-detector-v13` to commit
+  `c37ababec63010e544e874b48d56d63b99322e07` (not `"main"`).
 
 mypy was cleaned with annotations, bcrypt/optional-import guards, and
 `type: ignore` only on ImportError fallback stubs that redefine callables.

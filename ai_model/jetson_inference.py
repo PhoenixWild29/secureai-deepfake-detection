@@ -375,9 +375,7 @@ class VideoDetector:
         confidence_std = np.std(confidences)
 
         # Lower std means more consistent (less suspicious)
-        consistency_score = max(0.0, 1.0 - float(confidence_std) * 2)
-
-        return float(consistency_score)
+        return float(max(0.0, 1.0 - float(confidence_std) * 2))
 
 
 # Global instances

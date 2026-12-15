@@ -71,6 +71,10 @@ try:
 except ImportError:
     PSUTIL_AVAILABLE = False
 
+# Pin ash12321/deepfake-detector-v13 to a commit SHA (Bandit B615 / supply-chain).
+HF_MODEL_ID = "ash12321/deepfake-detector-v13"
+HF_REVISION = "c37ababec63010e544e874b48d56d63b99322e07"
+
 
 class DeepfakeDetector(nn.Module):
     """
@@ -311,11 +315,11 @@ class DeepFakeDetectorV13:
     def _load_model(self):
         """Load ensemble models from Hugging Face"""
         logger.info("📦 Loading DeepFake Detector V13 from Hugging Face...")
-        logger.info("   Model: ash12321/deepfake-detector-v13")
+        logger.info("   Model: %s @ %s", HF_MODEL_ID, HF_REVISION)
         logger.info("   This may take a few minutes on first download...")
         logger.info("   Ensemble: ConvNeXt-Large + ViT-Large + Swin-Large")
 
-        model_name = "ash12321/deepfake-detector-v13"
+        model_name = HF_MODEL_ID
 
         # Model configurations: backbone name and safetensors file
         # Note: Using timm model names - these must exist in timm
@@ -390,7 +394,7 @@ class DeepFakeDetectorV13:
                             safetensors_path = hf_hub_download(
                                 repo_id=model_name,
                                 filename=config["file"],
-                                revision=config.get("revision", "main"),
+                                revision=HF_REVISION,
                                 cache_dir=None,  # Use default cache
                                 local_files_only=False,  # Force download
                             )
