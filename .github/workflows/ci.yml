@@ -35,7 +35,7 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip setuptools wheel
-        pip install flake8 black isort mypy pylint bandit safety
+        pip install flake8 black isort mypy pylint bandit pip-audit
         pip install torch torchvision
         if [ -f requirements.txt ]; then
           pip install -r requirements.txt
@@ -72,16 +72,16 @@ jobs:
     
     - name: Security scan with Bandit
       run: |
+        # -ll on both passes: without it the JSON pass exits 1 on LOW-only noise.
         bandit -r api.py run_blocking.py database/ storage/ monitoring/ performance/ utils/ \
-          -f json -o bandit-report.json
+          -ll -f json -o bandit-report.json
         bandit -r api.py run_blocking.py database/ storage/ monitoring/ performance/ utils/ -ll
     
     - name: Dependency security check
       run: |
-        # Scan declared product deps (requirements.txt), not the CI tool env.
-        # Env-wide checks flag tooling transitively (e.g. safety's own filelock
-        # pin vs CVEs with no 3.x fix). App surface is what we gate.
-        safety check -r requirements.txt --json
+        # pip-audit gates product deps. safety 3.8.1/authlib crashes with an
+        # httpx Timeout TypeError before scanning (see security.yml advisory).
+        pip-audit -r requirements.txt --desc
 
   # Python Unit Tests
   python-tests:
