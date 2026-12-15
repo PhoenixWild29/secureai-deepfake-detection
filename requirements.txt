@@ -30,7 +30,7 @@ eventlet>=0.41.4
 Flask-Limiter>=4.1.1
 Werkzeug>=3.1.0
 python-dotenv>=1.0.1
-gunicorn>=23.0.0
+gunicorn>=27.0.1
 
 # FastAPI (Alternative/Additional API)
 fastapi>=0.167.0
