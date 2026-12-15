@@ -24,8 +24,9 @@ ENV SOCKETIO_ASYNC_MODE=gevent
 # Hub threadpool headroom for analysis + heartbeat OS threads (see run_blocking.py).
 ENV GEVENT_THREADPOOL_SIZE=20
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
+# Install system dependencies. apt-get upgrade pulls fixable base CVEs
+# (e.g. openssl/libssl3t64 CVE-2026-107494, util-linux) from Debian security.
+RUN apt-get update && apt-get upgrade -y && apt-get install -y \
     build-essential \
     libglib2.0-0 \
     libgl1 \
@@ -58,7 +59,9 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
     pip install --no-cache-dir gunicorn gevent eventlet && \
     pip install --no-cache-dir solana solders base58 && \
     python -c "import solana; import solders; print('Solana packages verified')" || echo "Solana packages verification failed" && \
-    pip install --no-cache-dir git+https://github.com/NVIDIA/aistore.git || echo "AIStore install failed (optional - will use S3/local storage)"
+    pip install --no-cache-dir git+https://github.com/NVIDIA/aistore.git || echo "AIStore install failed (optional - will use S3/local storage)" && \
+    # Re-assert after later pip installs can pull setuptools 70.x back (CVE-2025-47273).
+    pip install --no-cache-dir --upgrade "setuptools>=78.1.1"
 
 # Copy application code
 COPY . .

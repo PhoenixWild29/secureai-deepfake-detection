@@ -1,0 +1,7 @@
+# Consciously accepted Trivy findings for the legacy Flask image (Dockerfile).
+# Unfixed Debian CVEs are handled by ignore-unfixed: true in docker-build.yml.
+# Add one CVE ID per line below only when a *fixable* finding is accepted,
+# with a short reason on the preceding comment line.
+#
+# (none yet — setuptools CVE-2025-47273 is fixed by the final pip upgrade;
+#  openssl/util-linux fixable CVEs are pulled by apt-get upgrade -y)

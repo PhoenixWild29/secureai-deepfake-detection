@@ -152,9 +152,14 @@ jobs:
         docker stop secureai-test
 
     - name: Scan image for vulnerabilities
-      uses: aquasecurity/trivy-action@master
+      # Pin release (not @master). ignore-unfixed skips Debian CVEs with no
+      # fixed version (e.g. libgdcm CRITICAL on slim). Accepted fixed CVEs
+      # must be listed in .trivyignore with a one-line reason each.
+      uses: aquasecurity/trivy-action@v0.36.0
       with:
         image-ref: '${{ env.IMAGE_REF }}'
         format: 'table'
         exit-code: '1'
         severity: 'CRITICAL,HIGH'
+        ignore-unfixed: true
+        trivyignores: '.trivyignore'
