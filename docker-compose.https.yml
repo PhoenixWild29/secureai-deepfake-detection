@@ -61,9 +61,9 @@ services:
       # Solana: put keypair at ./wallet/id.json on host (or set SOLANA_WALLET_PATH)
       - SOLANA_WALLET_PATH=/app/wallet/id.json
       # Socket.IO / progress updates (recommended defaults)
-      - SOCKETIO_ASYNC_MODE=eventlet
+      - SOCKETIO_ASYNC_MODE=gevent
       - GUNICORN_WORKERS=1
-      - GUNICORN_WORKER_CLASS=eventlet
+      - GUNICORN_WORKER_CLASS=gevent
       # X/Twitter URL analysis (optional). Provide a Netscape cookies.txt file via volume mount.
       # If not set, X/Twitter URLs will fail fast with a clear message (no hanging downloads).
       - X_COOKIES_FILE=/app/secrets/x_cookies.txt

@@ -17,6 +17,10 @@ ENV TF_FORCE_GPU_ALLOW_GROWTH=false
 ENV TF_ENABLE_ONEDNN_OPTS=0
 # NNPACK often fails on cloud VMs ("Unsupported hardware"); disable to avoid log spam. PyTorch uses oneDNN/default CPU.
 ENV USE_NNPACK=0
+# Gunicorn 26+ dropped the eventlet worker. Keep Socket.IO on gevent so it
+# matches gunicorn_config.py (default worker_class=gevent). Without this,
+# api.py still defaults SocketIO to eventlet.
+ENV SOCKETIO_ASYNC_MODE=gevent
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
