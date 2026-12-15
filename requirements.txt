@@ -26,7 +26,11 @@ Flask>=3.1.0
 Flask-CORS>=6.0.2
 Flask-SocketIO>=5.4.0
 python-socketio>=5.16.0  # Fixed: Deserialization vulnerability (CVE-2025-61765)
+# Keep eventlet: api.py / ensemble_detector.py still import it when
+# SOCKETIO_ASYNC_MODE=eventlet. Production defaults to gevent (Gunicorn 26+
+# removed the eventlet worker class).
 eventlet>=0.41.4
+gevent>=26.9.0
 Flask-Limiter>=4.1.1
 Werkzeug>=3.1.9
 python-dotenv>=1.0.1
