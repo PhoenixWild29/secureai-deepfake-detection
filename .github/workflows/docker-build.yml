@@ -111,12 +111,11 @@ jobs:
         # Wait for container to start
         sleep 10
         
-        # Health check
-        curl -f http://localhost:8000/health || echo "Health check failed"
+        # Health check (legacy Flask exposes /api/health)
+        curl -f http://localhost:8000/api/health
         
         # Stop container
         docker stop secureai-test
-      continue-on-error: true
     
     - name: Scan image for vulnerabilities
       uses: aquasecurity/trivy-action@master

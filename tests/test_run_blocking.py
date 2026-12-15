@@ -7,11 +7,24 @@ from unittest import mock
 
 import pytest
 
-from run_blocking import run_blocking, spawn_blocking, socketio_async_mode
+import run_blocking
+from run_blocking import (
+    configure_gevent_threadpool,
+    run_blocking as run_blocking_fn,
+    socketio_async_mode,
+    spawn_blocking,
+)
 
 
 def _add(a, b):
     return a + b
+
+
+@pytest.fixture(autouse=True)
+def _reset_gevent_pool_flag():
+    run_blocking._GEVENT_POOL_CONFIGURED = False
+    yield
+    run_blocking._GEVENT_POOL_CONFIGURED = False
 
 
 def test_socketio_async_mode_defaults_to_gevent(monkeypatch):
@@ -21,7 +34,49 @@ def test_socketio_async_mode_defaults_to_gevent(monkeypatch):
 
 def test_run_blocking_direct_mode(monkeypatch):
     monkeypatch.setenv("SOCKETIO_ASYNC_MODE", "threading")
-    assert run_blocking(_add, 2, 3) == 5
+    assert run_blocking_fn(_add, 2, 3) == 5
+
+
+def test_configure_gevent_threadpool_default_size(monkeypatch):
+    monkeypatch.setenv("SOCKETIO_ASYNC_MODE", "gevent")
+    monkeypatch.delenv("GEVENT_THREADPOOL_SIZE", raising=False)
+    gevent = pytest.importorskip("gevent")
+
+    class FakePool:
+        def __init__(self):
+            self.maxsize = 10
+
+    pool = FakePool()
+
+    class FakeHub:
+        threadpool = pool
+
+    monkeypatch.setattr(gevent, "get_hub", lambda: FakeHub())
+    assert configure_gevent_threadpool() == 20
+    assert pool.maxsize == 20
+    # Second call is a no-op for mutation but still reports size.
+    pool.maxsize = 99
+    assert configure_gevent_threadpool() == 20
+    assert pool.maxsize == 99
+
+
+def test_configure_gevent_threadpool_env_override(monkeypatch):
+    monkeypatch.setenv("SOCKETIO_ASYNC_MODE", "gevent")
+    monkeypatch.setenv("GEVENT_THREADPOOL_SIZE", "32")
+    gevent = pytest.importorskip("gevent")
+
+    class FakePool:
+        def __init__(self):
+            self.maxsize = 10
+
+    pool = FakePool()
+
+    class FakeHub:
+        threadpool = pool
+
+    monkeypatch.setattr(gevent, "get_hub", lambda: FakeHub())
+    assert configure_gevent_threadpool() == 32
+    assert pool.maxsize == 32
 
 
 def test_run_blocking_gevent_uses_threadpool(monkeypatch):
@@ -31,18 +86,24 @@ def test_run_blocking_gevent_uses_threadpool(monkeypatch):
     applied = {}
 
     class FakePool:
+        def __init__(self):
+            self.maxsize = 10
+
         def apply(self, fn, args):
             applied["fn"] = fn
             applied["args"] = args
             return fn(*args)
 
+    pool = FakePool()
+
     class FakeHub:
-        threadpool = FakePool()
+        threadpool = pool
 
     monkeypatch.setattr(gevent, "get_hub", lambda: FakeHub())
-    assert run_blocking(_add, 4, 5) == 9
+    assert run_blocking_fn(_add, 4, 5) == 9
     assert applied["fn"] is _add
     assert applied["args"] == (4, 5)
+    assert pool.maxsize == 20
 
 
 def test_run_blocking_eventlet_uses_tpool(monkeypatch):
@@ -50,21 +111,11 @@ def test_run_blocking_eventlet_uses_tpool(monkeypatch):
     fake_tpool = mock.Mock()
     fake_tpool.execute.side_effect = lambda fn, *args: fn(*args)
 
-    import builtins
-
-    real_import = builtins.__import__
-
-    def fake_import(name, globals=None, locals=None, fromlist=(), level=0):
-        if name == "eventlet" or (name == "eventlet.tpool"):
-            if name == "eventlet.tpool" or (name == "eventlet" and fromlist and "tpool" in fromlist):
-                return fake_tpool if name == "eventlet.tpool" else mock.Mock(tpool=fake_tpool)
-            return mock.Mock(tpool=fake_tpool)
-        return real_import(name, globals, locals, fromlist, level)
-
-    with mock.patch("builtins.__import__", side_effect=fake_import):
-        # Prefer patching the exact import used inside run_blocking
-        with mock.patch.dict("sys.modules", {"eventlet": mock.Mock(tpool=fake_tpool), "eventlet.tpool": fake_tpool}):
-            result = run_blocking(_add, 1, 6)
+    with mock.patch.dict(
+        "sys.modules",
+        {"eventlet": mock.Mock(tpool=fake_tpool), "eventlet.tpool": fake_tpool},
+    ):
+        result = run_blocking_fn(_add, 1, 6)
     assert result == 7
     fake_tpool.execute.assert_called_once_with(_add, 1, 6)
 

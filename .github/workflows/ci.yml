@@ -107,10 +107,10 @@ jobs:
     
     - name: Run Python tests
       run: |
-        # Offline Flask unit suite via test_client. Live-server MLOps suites
-        # (functional/adversarial/bias/performance) need a running API on :5000
-        # and are not part of this job.
-        pytest tests/test_api_endpoints.py -v --cov=. --cov-report=xml --cov-report=html --cov-report=term
+        # Offline Flask unit suite via test_client, plus gevent/eventlet offload
+        # helpers. Live-server MLOps suites (functional/adversarial/bias/performance)
+        # need a running API on :5000 and are not part of this job.
+        pytest tests/test_api_endpoints.py tests/test_run_blocking.py -v --cov=. --cov-report=xml --cov-report=html --cov-report=term
     
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v3
@@ -120,7 +120,8 @@ jobs:
         name: codecov-umbrella
       continue-on-error: true
 
-  # Frontend Tests (if applicable)
+  # Legacy Vite Guardian is retired. Product UI is apps/web (rebuild.yml).
+  # Keep a build-only smoke so the archived package.json cannot rot unnoticed.
   frontend-tests:
     name: Frontend Tests
     runs-on: ubuntu-latest
@@ -136,36 +137,12 @@ jobs:
         cache: 'npm'
         cache-dependency-path: secureai-guardian/package-lock.json
     
-    - name: Install dependencies
+    - name: Install and build retired Guardian (no lint/test scripts)
       working-directory: secureai-guardian
       run: |
-        if [ -f "package.json" ]; then
-          npm ci
-        else
-          echo "No package.json found, skipping frontend tests"
-          exit 0
-        fi
-    
-    - name: Run linting
-      working-directory: secureai-guardian
-      run: |
-        if [ -f "package.json" ]; then
-          npm run lint
-        fi
-    
-    - name: Run tests
-      working-directory: secureai-guardian
-      run: |
-        if [ -f "package.json" ]; then
-          npm test
-        fi
-    
-    - name: Build frontend
-      working-directory: secureai-guardian
-      run: |
-        if [ -f "package.json" ]; then
-          npm run build
-        fi
+        echo "secureai-guardian is retired; lint/unit tests live under apps/web (rebuild.yml)."
+        npm ci
+        npm run build
 
   # Integration Tests
   integration-tests:
@@ -223,12 +200,20 @@ jobs:
       env:
         DATABASE_URL: postgresql://postgres:postgres@localhost:5432/secureai_test
         REDIS_URL: redis://localhost:6379
+        # Fail instead of skip when postgres/redis are down (CI services must be up).
+        REQUIRE_SERVICES: "1"
       run: |
-        if [ -d "tests/integration" ]; then
-          pytest tests/integration/ -v
-        else
-          echo "No integration tests found"
+        set -euo pipefail
+        # Fail loudly if the suite collects nothing (pytest exit code 5, or
+        # zero "::" nodes). Do not paper over a missing tests/integration/.
+        collect_out="$(pytest tests/integration/ --collect-only -q)"
+        echo "${collect_out}"
+        count="$(printf '%s\n' "${collect_out}" | grep -c '::' || true)"
+        if [[ "${count}" -eq 0 ]]; then
+          echo "Integration Tests collected zero tests — refusing silent success (M1)."
+          exit 1
         fi
+        pytest tests/integration/ -v --tb=short
 
   # Build Summary
   build-summary:

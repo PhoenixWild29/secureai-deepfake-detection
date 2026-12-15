@@ -160,7 +160,7 @@ jobs:
     
     - name: Build documentation
       run: |
-        mkdocs build --clean --strict || echo "Documentation built with warnings"
+        mkdocs build --clean --strict
       continue-on-error: true
     
     - name: Upload documentation artifact

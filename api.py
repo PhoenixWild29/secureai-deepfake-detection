@@ -91,7 +91,15 @@ logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
 
 # Offload blocking work from the gevent/eventlet hub onto real OS threads.
-from run_blocking import run_blocking as _run_blocking, spawn_blocking as _spawn_blocking
+from run_blocking import (
+    configure_gevent_threadpool,
+    run_blocking as _run_blocking,
+    spawn_blocking as _spawn_blocking,
+)
+
+# Size the gevent hub threadpool early when running in gevent mode (gunicorn worker
+# or SOCKETIO_ASYNC_MODE=gevent). Default 20; override with GEVENT_THREADPOOL_SIZE.
+configure_gevent_threadpool()
 
 
 def _ensure_ensemble_loaded():
@@ -2575,8 +2583,8 @@ RULES:
         try:
             response = _run_blocking(_call_gemini)
         except Exception:
-            # Fallback to direct call
-            response = _call_gemini()
+            # Retry still off the hub — a second inline Gemini call can freeze health/Socket.IO.
+            response = _run_blocking(_call_gemini)
         
         return jsonify({
             'response': response.text or "Communication uplink unstable."

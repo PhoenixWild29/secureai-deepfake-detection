@@ -40,7 +40,7 @@ jobs:
             --config compliance_config.yaml \
             --frameworks gdpr \
             --output gdpr_compliance_report.txt \
-            --format text || echo "Assessment completed with findings"
+            --format text
         fi
       continue-on-error: true
     
@@ -78,7 +78,7 @@ jobs:
             --config compliance_config.yaml \
             --frameworks ccpa \
             --output ccpa_compliance_report.txt \
-            --format text || echo "Assessment completed with findings"
+            --format text
         fi
       continue-on-error: true
     
@@ -116,7 +116,7 @@ jobs:
             --config compliance_config.yaml \
             --frameworks ai_act \
             --output ai_act_compliance_report.txt \
-            --format text || echo "Assessment completed with findings"
+            --format text
         fi
       continue-on-error: true
     
@@ -156,7 +156,7 @@ jobs:
             --frameworks gdpr ccpa ai_act \
             --output comprehensive_compliance_report.json \
             --format json \
-            --export-findings compliance_findings.json || echo "Assessment completed"
+            --export-findings compliance_findings.json
         fi
       continue-on-error: true
     

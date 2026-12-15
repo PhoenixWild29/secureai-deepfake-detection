@@ -62,6 +62,7 @@ services:
       - SOLANA_WALLET_PATH=/app/wallet/id.json
       # Socket.IO / progress updates (recommended defaults)
       - SOCKETIO_ASYNC_MODE=gevent
+      - GEVENT_THREADPOOL_SIZE=${GEVENT_THREADPOOL_SIZE:-20}
       - GUNICORN_WORKERS=1
       - GUNICORN_WORKER_CLASS=gevent
       # X/Twitter URL analysis (optional). Provide a Netscape cookies.txt file via volume mount.

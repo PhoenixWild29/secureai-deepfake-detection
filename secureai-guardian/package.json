@@ -6,9 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview",
-    "lint": "node -e \"console.log('ESLint is not configured for secureai-guardian; skipping.');\"",
-    "test": "node -e \"console.log('No tests configured for secureai-guardian; skipping.');\""
+    "preview": "vite preview"
   },
   "dependencies": {
     "@fingerprintjs/fingerprintjs": "^4.5.1",

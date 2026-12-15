@@ -179,18 +179,18 @@ jobs:
         # Create release package
         mkdir -p release-package
         
-        # Copy essential files
-        cp -r \
-          Training_Materials \
-          Pricing_and_Licensing \
-          Support_Infrastructure \
-          *.md \
-          requirements.txt \
-          docker-compose.yml \
-          Dockerfile \
-          deploy.sh \
-          quick-deploy.sh \
-          release-package/ 2>/dev/null || true
+        # Copy essential files that exist (optional trees must not hide real errors).
+        for path in Training_Materials Pricing_and_Licensing Support_Infrastructure \
+          requirements.txt docker-compose.yml Dockerfile deploy.sh quick-deploy.sh; do
+          if [ -e "$path" ]; then
+            cp -r "$path" release-package/
+          fi
+        done
+        shopt -s nullglob
+        for md in *.md; do
+          cp "$md" release-package/
+        done
+        shopt -u nullglob
         
         # Create tarball
         tar -czf secureai-deepfake-detection-${{ github.ref_name }}.tar.gz release-package/
