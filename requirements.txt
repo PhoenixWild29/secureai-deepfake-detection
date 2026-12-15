@@ -28,7 +28,7 @@ Flask-SocketIO>=5.4.0
 python-socketio>=5.16.0  # Fixed: Deserialization vulnerability (CVE-2025-61765)
 eventlet>=0.41.4
 Flask-Limiter>=4.1.1
-Werkzeug>=3.1.0
+Werkzeug>=3.1.9
 python-dotenv>=1.0.1
 gunicorn>=27.0.1
 
