@@ -309,3 +309,84 @@ def test_progress_heartbeat_emits_during_slow_scan(api_mod, monkeypatch):
     assert response.status_code == 200
     assert len(heartbeat_emits) >= 1
     assert all(35 <= e.get("progress", 0) <= 44 for e in heartbeat_emits)
+
+
+def test_progress_heartbeat_emits_during_url_scan(api_mod, monkeypatch, tmp_path):
+    """Same heartbeat span for /api/analyze-url after a stubbed download."""
+    api_module, app = api_mod
+    monkeypatch.setattr(api_module, "_PROGRESS_HEARTBEAT_INTERVAL_SEC", 0.05)
+    monkeypatch.setattr(api_module.limiter, "enabled", False)
+
+    clip = tmp_path / "remote.mp4"
+    clip.write_bytes(b"fake-remote-bytes")
+
+    import utils.video_downloader as video_downloader
+
+    monkeypatch.setattr(video_downloader, "is_valid_video_url", lambda url: True)
+    monkeypatch.setattr(
+        video_downloader,
+        "download_direct_video",
+        lambda url, dest: (str(clip), "remote.mp4"),
+    )
+    monkeypatch.setattr(
+        video_downloader,
+        "download_video_from_url",
+        lambda *a, **k: (str(clip), "remote.mp4"),
+    )
+
+    heartbeat_emits: list[dict] = []
+
+    def capture_emit(event, data=None, **kwargs):
+        if event == "progress" and isinstance(data, dict):
+            msg = str(data.get("message", ""))
+            if "first scan may take" in msg:
+                heartbeat_emits.append(data)
+
+    def run_bg(fn, *args, **kwargs):
+        thread = threading.Thread(target=fn, daemon=True)
+        thread.start()
+        return thread
+
+    monkeypatch.setattr(api_module.socketio, "emit", capture_emit)
+    monkeypatch.setattr(api_module.socketio, "start_background_task", run_bg)
+    monkeypatch.setattr(api_module, "_ensure_ensemble_loaded", lambda: None)
+    monkeypatch.setattr(
+        api_module,
+        "store_video_distributed",
+        lambda *a, **k: {
+            "stored_distributed": False,
+            "video_hash": None,
+            "storage_type": "local",
+            "distributed_urls": [],
+        },
+    )
+    monkeypatch.setattr(api_module, "upload_to_s3", lambda *a, **k: False)
+    monkeypatch.setattr(api_module, "_make_json_serializable", lambda x: x)
+
+    def slow_scan(fn, *args, **kwargs):
+        if getattr(fn, "__name__", "") == "_run_analysis_core" or fn is api_module._run_analysis_core:
+            time.sleep(0.22)
+            return (
+                {
+                    "is_fake": False,
+                    "confidence": 0.95,
+                    "fake_probability": 0.05,
+                    "authenticity_score": 0.95,
+                    "video_hash": None,
+                },
+                {},
+                {},
+                0.22,
+            )
+        return fn(*args, **kwargs)
+
+    monkeypatch.setattr(api_module, "_run_blocking", slow_scan)
+
+    client = app.test_client()
+    response = client.post(
+        "/api/analyze-url",
+        json={"url": "https://cdn.example.com/clips/demo.mp4"},
+    )
+    assert response.status_code == 200, response.get_data(as_text=True)
+    assert len(heartbeat_emits) >= 1
+    assert all(35 <= e.get("progress", 0) <= 44 for e in heartbeat_emits)

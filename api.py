@@ -371,34 +371,32 @@ def save_users(users):
 
 
 def hash_password(password):
-    """Hash password using bcrypt for secure password storage"""
-    if BCRYPT_AVAILABLE:
-        salt = bcrypt.gensalt()
-        return bcrypt.hashpw(password.encode("utf-8"), salt).decode("utf-8")
-    # Fallback to SHA-256 with salt if bcrypt not available (not recommended for production)
-    # Note: This fallback is only for environments where bcrypt cannot be installed
-    # In production, bcrypt MUST be available
-    salt = secrets.token_hex(16)
-    # Use SHA-256 with salt as fallback (CodeQL warning expected but acceptable for fallback)
-    return hashlib.sha256((password + salt).encode()).hexdigest() + ":" + salt  # noqa: S303
+    """Hash password using bcrypt. Refuse to create new hashes without bcrypt."""
+    if not BCRYPT_AVAILABLE:
+        raise RuntimeError("bcrypt is required for password hashing; install bcrypt")
+    salt = bcrypt.gensalt()
+    return bcrypt.hashpw(password.encode("utf-8"), salt).decode("utf-8")
 
 
 def verify_password(password, hashed):
-    """Verify password against hash"""
+    """Verify password against hash.
+
+    bcrypt is preferred. Legacy salted SHA-256 (`digest:salt`) is accepted only
+    for already-stored hashes from older installs; new passwords never use it.
+    """
     if BCRYPT_AVAILABLE:
         try:
             return bcrypt.checkpw(password.encode("utf-8"), hashed.encode("utf-8"))
         except (ValueError, TypeError):
-            # Invalid bcrypt hash format, fall through to legacy
+            # Invalid bcrypt hash format, fall through to legacy verify only.
             pass
 
-    # Fallback for SHA-256 with salt
+    # Legacy salted SHA-256 verify (read-only compatibility; not used for new hashes).
     if ":" in hashed:
         hash_part, salt = hashed.rsplit(":", 1)
-        # Use SHA-256 with salt as fallback (CodeQL warning expected but acceptable for fallback)
+        # CodeQL: weak hash — intentional legacy verify only; see PR triage notes.
         return hashlib.sha256((password + salt).encode()).hexdigest() == hash_part  # noqa: S303
-    # Legacy SHA-256 without salt (insecure, but needed for backward compatibility)
-    return hash_password(password) == hashed
+    return False
 
 
 def get_current_user():
