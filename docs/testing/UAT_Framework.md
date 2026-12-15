@@ -107,7 +107,7 @@ python main.py --mode=test
 
 ## 📞 Support & Resources
 
-- **Technical Support**: [Support Documentation](docs/support.md)
+- **Technical Support**: [Support Documentation](../Support_Infrastructure/Help_Desk_System.md)
 - **Test Data Access**: [Test Data Repository](data/test_samples/)
 - **Issue Reporting**: [UAT Issue Tracker](issues/uat/)
 - **Results Submission**: [UAT Results Portal](results/)

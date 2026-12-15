@@ -23,18 +23,18 @@ Welcome to the SecureAI training resource center. This index helps you find the 
 
 #### **System Administrator**
 → Start here: [`Administrator_Training.md`](Administrator_Training.md)  
-→ Reference: [`../Administrator_Guide.md`](../Administrator_Guide.md)  
+→ Reference: [`../guides/Administrator_Guide.md`](../guides/Administrator_Guide.md)  
 → Certification: [`Certification_Program.md`](Certification_Program.md) - SCA
 
 #### **Security Professional**
-→ Start here: [`../User_Guide_Security_Professionals.md`](../User_Guide_Security_Professionals.md)  
+→ Start here: [`../guides/User_Guide_Security_Professionals.md`](../guides/User_Guide_Security_Professionals.md)  
 → Training: [`Customer_Onboarding_Guide.md`](Customer_Onboarding_Guide.md)  
 → Certification: [`Certification_Program.md`](Certification_Program.md) - SAU
 
 #### **Compliance Officer**
-→ Start here: [`../User_Guide_Compliance_Officers.md`](../User_Guide_Compliance_Officers.md)  
-→ Framework: [`../Regulatory_Compliance_Framework.md`](../Regulatory_Compliance_Framework.md)  
-→ Reports: [`../Compliance_Reports.md`](../Compliance_Reports.md)
+→ Start here: [`../guides/User_Guide_Compliance_Officers.md`](../guides/User_Guide_Compliance_Officers.md)  
+→ Framework: [`../compliance/Regulatory_Compliance_Framework.md`](../compliance/Regulatory_Compliance_Framework.md)  
+→ Reports: [`../compliance/Compliance_Reports.md`](../compliance/Compliance_Reports.md)
 
 ---
 
