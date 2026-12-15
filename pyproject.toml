@@ -1,6 +1,9 @@
-# Lint/format scope for the legacy Flask surface. rebuild apps/packages use
-# their own tooling. archive/ and secureai-guardian/ are intentionally out of
-# the Continuous Integration black/isort/mypy/bandit paths.
+# Lint/format scope for the legacy Flask surface (api.py, run_blocking.py,
+# database/, storage/, monitoring/, performance/, utils/; tests/ for black/isort).
+# Known gap / follow-up: bring ai_model/, integration/, and root entry points
+# (main.py, wsgi.py, gunicorn_config.py, run_backend.py) into scope after
+# triaging existing Bandit/mypy findings there. rebuild apps/packages use their
+# own tooling. archive/ and secureai-guardian/ stay out of these CI paths.
 [tool.black]
 line-length = 127
 target-version = ["py311"]

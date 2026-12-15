@@ -112,6 +112,10 @@ logging.basicConfig(level=logging.INFO)
 # Offload blocking work from the gevent/eventlet hub onto real OS threads.
 from run_blocking import configure_gevent_threadpool
 from run_blocking import run_blocking as _run_blocking
+
+# Interval between progress heartbeat emits during long ensemble/scan work.
+# Tests may shorten this so a slow fake scan can assert at least one tick.
+_PROGRESS_HEARTBEAT_INTERVAL_SEC = 15
 from run_blocking import spawn_blocking as _spawn_blocking
 
 # Size the gevent hub threadpool early when running in gevent mode (gunicorn worker
@@ -1246,12 +1250,15 @@ def analyze_video():
             room=unique_id,
         )
 
-        # Progress heartbeat while ensemble loads (first scan can take 2-5 min; keep UI from looking stuck)
+        # Progress heartbeat for the slow scan (first run can take 2-5 min).
+        # _ensure_ensemble_loaded() only kicks off load; the blocking work is
+        # _run_blocking(_run_analysis_core, ...), so keep the heartbeat alive
+        # until that returns.
         _stop_heartbeat = threading.Event()
 
         def _progress_heartbeat():
             tick = 0
-            while not _stop_heartbeat.wait(15):
+            while not _stop_heartbeat.wait(_PROGRESS_HEARTBEAT_INTERVAL_SEC):
                 tick += 1
                 p = min(35 + (tick % 6), 44)
                 progress_manager.update_progress(
@@ -1275,24 +1282,24 @@ def analyze_video():
 
         # Keep emits on a Socket.IO greenlet (not a hub threadpool worker).
         socketio.start_background_task(_progress_heartbeat)
-        try:
-            _ensure_ensemble_loaded()
-        finally:
-            _stop_heartbeat.set()
         # No 503 — if ensemble isn't preloaded, it loads inline inside _run_blocking
         # (first scan takes 2-4 min; subsequent scans are instant)
         model_type_param = request.form.get("model_type") or "enhanced"
         try:
-            result, forensic_metrics, security_analysis, processing_time = _run_blocking(
-                _run_analysis_core, filepath, model_type_param
-            )
-        except ValueError as e:
-            if "ensemble" in str(e).lower() or "unavailable" in str(e).lower():
-                logger.error(f"Ensemble unavailable: {e}")
-                return jsonify({"error": str(e), "ensemble_unavailable": True}), 503
-            raise
-        except Exception:
-            result, forensic_metrics, security_analysis, processing_time = _run_analysis_core(filepath, model_type_param)
+            _ensure_ensemble_loaded()
+            try:
+                result, forensic_metrics, security_analysis, processing_time = _run_blocking(
+                    _run_analysis_core, filepath, model_type_param
+                )
+            except ValueError as e:
+                if "ensemble" in str(e).lower() or "unavailable" in str(e).lower():
+                    logger.error(f"Ensemble unavailable: {e}")
+                    return jsonify({"error": str(e), "ensemble_unavailable": True}), 503
+                raise
+            except Exception:
+                result, forensic_metrics, security_analysis, processing_time = _run_analysis_core(filepath, model_type_param)
+        finally:
+            _stop_heartbeat.set()
         result = _make_json_serializable(result)
         # Set verdict for DB and frontend: REAL / FAKE / SUSPICIOUS
         conf = result.get("confidence", 0.5)
@@ -1716,12 +1723,13 @@ def analyze_video_from_url():
             room=unique_id,
         )
 
-        # Progress heartbeat while ensemble loads (first scan can take 2-5 min)
+        # Progress heartbeat for the slow scan (first run can take 2-5 min).
+        # Keep it alive through _run_blocking, not only _ensure_ensemble_loaded().
         _stop_heartbeat = threading.Event()
 
         def _progress_heartbeat():
             tick = 0
-            while not _stop_heartbeat.wait(15):
+            while not _stop_heartbeat.wait(_PROGRESS_HEARTBEAT_INTERVAL_SEC):
                 tick += 1
                 p = min(35 + (tick % 6), 44)
                 progress_manager.update_progress(
@@ -1745,22 +1753,22 @@ def analyze_video_from_url():
 
         # Keep emits on a Socket.IO greenlet (not a hub threadpool worker).
         socketio.start_background_task(_progress_heartbeat)
-        try:
-            _ensure_ensemble_loaded()
-        finally:
-            _stop_heartbeat.set()
         # No 503 — ensemble loads inline inside _run_blocking if needed
         try:
-            result, forensic_metrics, security_analysis, processing_time = _run_blocking(
-                _run_analysis_core, filepath, "enhanced"
-            )
-        except ValueError as e:
-            if "ensemble" in str(e).lower() or "unavailable" in str(e).lower():
-                logger.error(f"Ensemble unavailable (analyze-url): {e}")
-                return jsonify({"error": str(e), "ensemble_unavailable": True}), 503
-            raise
-        except Exception:
-            result, forensic_metrics, security_analysis, processing_time = _run_analysis_core(filepath, "enhanced")
+            _ensure_ensemble_loaded()
+            try:
+                result, forensic_metrics, security_analysis, processing_time = _run_blocking(
+                    _run_analysis_core, filepath, "enhanced"
+                )
+            except ValueError as e:
+                if "ensemble" in str(e).lower() or "unavailable" in str(e).lower():
+                    logger.error(f"Ensemble unavailable (analyze-url): {e}")
+                    return jsonify({"error": str(e), "ensemble_unavailable": True}), 503
+                raise
+            except Exception:
+                result, forensic_metrics, security_analysis, processing_time = _run_analysis_core(filepath, "enhanced")
+        finally:
+            _stop_heartbeat.set()
         result = _make_json_serializable(result)
         conf = result.get("confidence", 0.5)
         is_fake = result.get("is_fake", False)
@@ -1886,32 +1894,49 @@ def analyze_video_from_url():
             pass
 
 
+def _cleanup_batch_uploads(saved_files):
+    """Best-effort delete of paths written by _save_batch_uploads."""
+    for item in saved_files or []:
+        filepath = item.get("filepath")
+        if not filepath:
+            continue
+        try:
+            os.remove(filepath)
+        except OSError:
+            pass
+
+
 def _save_batch_uploads(files):
     """Persist multipart uploads to disk before leaving the request context.
 
     Request file streams can close after the response, so background workers
     must receive filesystem paths rather than live FileStorage objects.
+    On failure, any files already written for this request are removed.
     """
     saved = []
-    for file in files:
-        if not file.filename:
-            continue
-        filename = secure_filename(file.filename)
-        if "." not in filename:
-            raise ValueError(f"missing file extension: {filename}")
-        unique_id = str(uuid.uuid4())
-        extension = filename.rsplit(".", 1)[1].lower()
-        unique_filename = f"{unique_id}.{extension}"
-        filepath = os.path.join(app.config["UPLOAD_FOLDER"], unique_filename)
-        file.save(filepath)
-        saved.append(
-            {
-                "id": unique_id,
-                "filename": filename,
-                "filepath": filepath,
-            }
-        )
-    return saved
+    try:
+        for file in files:
+            if not file.filename:
+                continue
+            filename = secure_filename(file.filename)
+            if "." not in filename:
+                raise ValueError(f"missing file extension: {filename}")
+            unique_id = str(uuid.uuid4())
+            extension = filename.rsplit(".", 1)[1].lower()
+            unique_filename = f"{unique_id}.{extension}"
+            filepath = os.path.join(app.config["UPLOAD_FOLDER"], unique_filename)
+            file.save(filepath)
+            saved.append(
+                {
+                    "id": unique_id,
+                    "filename": filename,
+                    "filepath": filepath,
+                }
+            )
+        return saved
+    except Exception:
+        _cleanup_batch_uploads(saved)
+        raise
 
 
 @app.route("/api/batch", methods=["POST"])
@@ -1928,7 +1953,7 @@ def batch_analyze():
         saved_files = _save_batch_uploads(files)
     except Exception as e:
         logger.error(f"Batch upload save failed: {e}")
-        return jsonify({"error": f"Failed to save uploads: {e}"}), 400
+        return jsonify({"error": "Failed to save uploads"}), 400
 
     if not saved_files:
         return jsonify({"error": "No video files selected"}), 400
@@ -2019,11 +2044,7 @@ def process_batch(batch_id, saved_files):
             batch_results[batch_id]["processed"] += 1
             batch_results[batch_id]["results"] = results
     finally:
-        for item in saved_files:
-            try:
-                os.remove(item["filepath"])
-            except OSError:
-                pass
+        _cleanup_batch_uploads(saved_files)
 
     batch_results[batch_id]["status"] = "completed"
     batch_results[batch_id]["end_time"] = datetime.now().isoformat()

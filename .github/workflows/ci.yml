@@ -41,9 +41,12 @@ jobs:
           pip install -r requirements.txt
         fi
     
-    # Scope matches flake8's maintained surface (plus run_blocking.py / tests/).
-    # archive/, ai_model/, apps/, and secureai-guardian/ are out of scope: reformatting
-    # 400+ archived files is not a security unmask, and rebuild has its own CI.
+    # Scope: maintained Flask surface (plus run_blocking.py / tests/ for format).
+    # Known L1 gap (follow-up): ai_model/, integration/, and root entry points
+    # (main.py, wsgi.py, gunicorn_config.py, run_backend.py) are live legacy code
+    # still outside black/isort/mypy/bandit/flake8 gates — triage findings before
+    # expanding. archive/, apps/, packages/, and secureai-guardian/ stay out
+    # (rebuild CI covers apps/packages; archive reformatting is not an unmask).
     - name: Check code formatting with Black
       run: |
         black --check --diff \
@@ -59,7 +62,8 @@ jobs:
         # Only check critical errors in our main codebase
         flake8 api.py database/ storage/ monitoring/ performance/ utils/ --count --select=E9,F63,F7,F82 --show-source --statistics
         # General linting
-        flake8 api.py database/ storage/ monitoring/ performance/ utils/ --count --max-complexity=10 --max-line-length=127 --extend-ignore=E501,E128,E301,E302,E305,E306,E402,E722,W291,W292,W293,W391,F401,F541,C901 --statistics --exclude=tests,integration,external,ai_model
+        # E203/W503: Black-compatible ignores (Black inserts spaces around slice colons).
+        flake8 api.py database/ storage/ monitoring/ performance/ utils/ --count --max-complexity=10 --max-line-length=127 --extend-ignore=E501,E128,E203,E301,E302,E305,E306,E402,E722,W291,W292,W293,W391,W503,F401,F541,C901 --statistics --exclude=tests,integration,external,ai_model
     
     - name: Type checking with mypy
       run: |
@@ -73,7 +77,11 @@ jobs:
         bandit -r api.py run_blocking.py database/ storage/ monitoring/ performance/ utils/ -ll
     
     - name: Dependency security check
-      run: safety check --json
+      run: |
+        # Scan declared product deps (requirements.txt), not the CI tool env.
+        # Env-wide checks flag tooling transitively (e.g. safety's own filelock
+        # pin vs CVEs with no 3.x fix). App surface is what we gate.
+        safety check -r requirements.txt --json
 
   # Python Unit Tests
   python-tests:
