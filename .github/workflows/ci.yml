@@ -41,13 +41,18 @@ jobs:
           pip install -r requirements.txt
         fi
     
+    # Scope matches flake8's maintained surface (plus run_blocking.py / tests/).
+    # archive/, ai_model/, apps/, and secureai-guardian/ are out of scope: reformatting
+    # 400+ archived files is not a security unmask, and rebuild has its own CI.
     - name: Check code formatting with Black
-      run: black --check --diff .
-      continue-on-error: true
+      run: |
+        black --check --diff \
+          api.py run_blocking.py database/ storage/ monitoring/ performance/ utils/ tests/
     
     - name: Check import ordering with isort
-      run: isort --check-only --diff .
-      continue-on-error: true
+      run: |
+        isort --check-only --diff \
+          api.py run_blocking.py database/ storage/ monitoring/ performance/ utils/ tests/
     
     - name: Lint with flake8
       run: |
@@ -57,18 +62,18 @@ jobs:
         flake8 api.py database/ storage/ monitoring/ performance/ utils/ --count --max-complexity=10 --max-line-length=127 --extend-ignore=E501,E128,E301,E302,E305,E306,E402,E722,W291,W292,W293,W391,F401,F541,C901 --statistics --exclude=tests,integration,external,ai_model
     
     - name: Type checking with mypy
-      run: mypy . --ignore-missing-imports
-      continue-on-error: true
+      run: |
+        # Settings live in pyproject.toml (explicit_package_bases, follow_imports=skip).
+        mypy api.py run_blocking.py database/ storage/ monitoring/ performance/ utils/
     
     - name: Security scan with Bandit
       run: |
-        bandit -r . -f json -o bandit-report.json
-        bandit -r . -ll
-      continue-on-error: true
+        bandit -r api.py run_blocking.py database/ storage/ monitoring/ performance/ utils/ \
+          -f json -o bandit-report.json
+        bandit -r api.py run_blocking.py database/ storage/ monitoring/ performance/ utils/ -ll
     
     - name: Dependency security check
       run: safety check --json
-      continue-on-error: true
 
   # Python Unit Tests
   python-tests:
@@ -110,7 +115,7 @@ jobs:
         # Offline Flask unit suite via test_client, plus gevent/eventlet offload
         # helpers. Live-server MLOps suites (functional/adversarial/bias/performance)
         # need a running API on :5000 and are not part of this job.
-        pytest tests/test_api_endpoints.py tests/test_run_blocking.py -v --cov=. --cov-report=xml --cov-report=html --cov-report=term
+        pytest tests/test_api_endpoints.py tests/test_run_blocking.py tests/test_batch_and_heartbeat.py -v --cov=. --cov-report=xml --cov-report=html --cov-report=term
     
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v3

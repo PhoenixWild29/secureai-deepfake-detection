@@ -21,10 +21,8 @@ def _require_or_fail(reason: str) -> None:
 
 def _libpq_url(database_url: str) -> str:
     """Strip SQLAlchemy driver suffixes so psycopg.connect accepts the URL."""
-    return (
-        database_url.replace("postgresql+psycopg://", "postgresql://", 1).replace(
-            "postgresql+psycopg2://", "postgresql://", 1
-        )
+    return database_url.replace("postgresql+psycopg://", "postgresql://", 1).replace(
+        "postgresql+psycopg2://", "postgresql://", 1
     )
 
 
@@ -37,9 +35,9 @@ def test_postgres_accepts_select_1() -> None:
 
         with psycopg.connect(_libpq_url(database_url)) as conn:
             row = conn.execute("SELECT 1").fetchone()
-        assert row == (1,)
-    except Exception as exc:  # noqa: BLE001 — surface connection errors clearly
+    except Exception as exc:  # noqa: BLE001 — connection/driver errors only
         _require_or_fail(f"postgres unavailable: {exc}")
+    assert row == (1,)
 
 
 def test_redis_ping() -> None:
@@ -49,9 +47,10 @@ def test_redis_ping() -> None:
     try:
         import redis
 
-        assert redis.Redis.from_url(redis_url, decode_responses=True).ping() is True
+        pong = redis.Redis.from_url(redis_url, decode_responses=True).ping()
     except Exception as exc:  # noqa: BLE001
         _require_or_fail(f"redis unavailable: {exc}")
+    assert pong is True
 
 
 def test_flask_health_endpoint() -> None:

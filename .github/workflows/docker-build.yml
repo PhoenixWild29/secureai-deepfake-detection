@@ -108,11 +108,23 @@ jobs:
           -e USE_LOCAL_STORAGE=true \
           ${{ env.IMAGE_REF }}
         
-        # Wait for container to start
-        sleep 10
-        
-        # Health check (legacy Flask exposes /api/health)
-        curl -f http://localhost:8000/api/health
+        # Retry /api/health until the container is ready (up to ~60s).
+        ok=0
+        for i in $(seq 1 30); do
+          if curl -fsS http://localhost:8000/api/health; then
+            echo "Health check passed on attempt ${i}"
+            ok=1
+            break
+          fi
+          echo "Health check attempt ${i}/30 failed; retrying in 2s..."
+          sleep 2
+        done
+        if [ "${ok}" -ne 1 ]; then
+          echo "Health check never passed"
+          docker logs secureai-test || true
+          docker stop secureai-test || true
+          exit 1
+        fi
         
         # Stop container
         docker stop secureai-test
