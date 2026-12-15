@@ -21,6 +21,8 @@ ENV USE_NNPACK=0
 # matches gunicorn_config.py (default worker_class=gevent). Without this,
 # api.py still defaults SocketIO to eventlet.
 ENV SOCKETIO_ASYNC_MODE=gevent
+# Hub threadpool headroom for analysis + heartbeat OS threads (see run_blocking.py).
+ENV GEVENT_THREADPOOL_SIZE=20
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
