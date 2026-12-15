@@ -1,0 +1,4 @@
+{
+  "comment": "Markdown style rules are deferred; MkDocs --strict is the docs quality gate. This config exists so the lint step can run without continue-on-error (missing config previously failed the action). Tighten rules in a dedicated docs-style PR.",
+  "default": false
+}

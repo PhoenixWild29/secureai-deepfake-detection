@@ -29,14 +29,16 @@ except ImportError as e:
     print("   Install with: pip install huggingface-hub safetensors timm")
     sys.exit(1)
 
+# Keep in sync with ai_model.deepfake_detector_v13.HF_REVISION (Bandit B615).
 model_name = "ash12321/deepfake-detector-v13"
+hf_revision = "c37ababec63010e544e874b48d56d63b99322e07"
 models = [
     {'file': 'model_1.safetensors', 'name': 'ConvNeXt-Large'},
     {'file': 'model_2.safetensors', 'name': 'ViT-Large'},
     {'file': 'model_3.safetensors', 'name': 'Swin-Large'},
 ]
 
-print(f"Downloading from: {model_name}")
+print(f"Downloading from: {model_name} @ {hf_revision}")
 print(f"Total files: {len(models)}")
 print(f"Estimated size: ~2.1GB")
 print()
@@ -61,6 +63,7 @@ for i, model_info in enumerate(models, 1):
         path = hf_hub_download(
             repo_id=model_name,
             filename=file,
+            revision=hf_revision,
             cache_dir=None,
             local_files_only=False
         )

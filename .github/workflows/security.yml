@@ -78,12 +78,16 @@ jobs:
     - name: Run Bandit security scan
       run: |
         # -ll: medium+ only. Without it the JSON pass exits 1 on LOW-only noise.
+        # B501/B506 are not skipped: this scan scope has 0 hits for those rules.
+        # (verify=False lives only under scripts/utilities pen-test helpers, which
+        # are outside this Bandit path. If scripts/ is added later, use # nosec
+        # B501 with a localhost/lab justification — do not re-add a global skip.)
         bandit -r api.py database/ storage/ monitoring/ performance/ utils/ \
           ai_model/ integration/ main.py wsgi.py gunicorn_config.py run_backend.py \
-          -ll -f json -o bandit-report.json --skip B501,B506
+          -ll -f json -o bandit-report.json
         bandit -r api.py database/ storage/ monitoring/ performance/ utils/ \
           ai_model/ integration/ main.py wsgi.py gunicorn_config.py run_backend.py \
-          -ll -i --skip B501,B506
+          -ll -i
         echo "Bandit scan completed - review bandit-report.json for details"
     
     - name: Upload Bandit report

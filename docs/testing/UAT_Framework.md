@@ -108,9 +108,9 @@ python main.py --mode=test
 ## 📞 Support & Resources
 
 - **Technical Support**: [Support Documentation](../Support_Infrastructure/Help_Desk_System.md)
-- **Test Data Access**: [Test Data Repository](data/test_samples/)
-- **Issue Reporting**: [UAT Issue Tracker](issues/uat/)
-- **Results Submission**: [UAT Results Portal](results/)
+- **Test Data Access**: Use locally provisioned UAT clips under the test environment (not published on the docs site).
+- **Issue Reporting**: File UAT findings as GitHub issues in this repository (`PhoenixWild29/secureai-deepfake-detection`).
+- **Results Submission**: Attach UAT reports to the corresponding GitHub issue or PR (no separate docs-site portal).
 
 ---
 
