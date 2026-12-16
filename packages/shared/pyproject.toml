@@ -13,7 +13,7 @@ dependencies = [
   "psycopg[binary]>=3.2,<4",
   "redis>=5,<9",
   "boto3>=1.44.23,<2",
-  "cryptography>=41.0.7,<51",
+  "cryptography>=41.0.7,<52",
   "publicsuffixlist==1.1.2.20261214",
 ]
 
