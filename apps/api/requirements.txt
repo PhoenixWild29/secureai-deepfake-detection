@@ -9,7 +9,7 @@ psycopg[binary]==3.3.10
 # Keep redis-py aligned with apps/worker/requirements.txt.
 redis==8.2.0
 PyJWT[crypto]==2.15.1
-cryptography==50.0.2
+cryptography==51.0.1
 boto3==1.44.23
 stripe==16.1.0
 fpdf2==2.9.0
