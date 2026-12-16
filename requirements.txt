@@ -96,7 +96,7 @@ mtcnn[tensorflow]>=0.1.1
 tf_keras>=2.0.0
 
 # Video download from URLs (for STREAM_INTEL mode)
-yt-dlp>=2023.12.30
+yt-dlp>=2026.12.12
 
 # Solana blockchain integration
 solana>=0.42.0
