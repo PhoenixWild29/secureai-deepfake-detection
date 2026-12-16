@@ -1,0 +1,3657 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Complete documentation for SecureAI DeepFake Detection System">
+      
+      
+        <meta name="author" content="SecureAI Team">
+      
+      
+      
+        <link rel="prev" href="../DEPLOYMENT_README/">
+      
+      
+        <link rel="next" href="../../guides/UAT_Quick_Start/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Complete Guide - SecureAI DeepFake Detection Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#secureai-deepfake-detection-system" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="SecureAI DeepFake Detection Documentation" class="md-header__button md-logo" aria-label="SecureAI DeepFake Detection Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            SecureAI DeepFake Detection Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Complete Guide
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../DEPLOYMENT_README/" class="md-tabs__link">
+          
+  
+  
+  Getting Started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guides/User_Guide_Security_Professionals/" class="md-tabs__link">
+          
+  
+  
+  User Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guides/API_Documentation/" class="md-tabs__link">
+          
+  
+  
+  API Documentation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guides/Administrator_Guide/" class="md-tabs__link">
+          
+  
+  
+  Administration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../testing/UAT_Framework/" class="md-tabs__link">
+          
+  
+  
+  Testing
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../compliance/Regulatory_Compliance_Framework/" class="md-tabs__link">
+          
+  
+  
+  Compliance
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../Training_Materials/Customer_Onboarding_Guide/" class="md-tabs__link">
+          
+  
+  
+  Training
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../Pricing_and_Licensing/Pricing_Model/" class="md-tabs__link">
+          
+  
+  
+  Commercial
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../Support_Infrastructure/Help_Desk_System/" class="md-tabs__link">
+          
+  
+  
+  Support
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="SecureAI DeepFake Detection Documentation" class="md-nav__button md-logo" aria-label="SecureAI DeepFake Detection Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    SecureAI DeepFake Detection Documentation
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting Started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../DEPLOYMENT_README/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Complete Guide
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Complete Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#complete-production-deployment-guide" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Complete Production Deployment Guide
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Complete Production Deployment Guide">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#deployment-overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🎯 Deployment Overview
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#table-of-contents" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📋 Table of Contents
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pre-deployment-checklist" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ✅ Pre-Deployment Checklist
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="✅ Pre-Deployment Checklist">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#step-1-verify-prerequisites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1: Verify Prerequisites
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 1: Verify Prerequisites">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#system-requirements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        System Requirements
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#software-requirements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Software Requirements
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-2-prepare-cloud-infrastructure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2: Prepare Cloud Infrastructure
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 2: Prepare Cloud Infrastructure">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#aws-account-setup-if-using-aws" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AWS Account Setup (if using AWS)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#create-required-aws-resources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Create Required AWS Resources
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-3-prepare-domain-and-ssl" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3: Prepare Domain and SSL
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 3: Prepare Domain and SSL">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dns-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DNS Configuration
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ssl-certificate-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SSL Certificate Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#quick-start-deployment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🚀 Quick Start Deployment
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🚀 Quick Start Deployment">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#option-1-one-command-docker-deployment-recommended-for-testing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Option 1: One-Command Docker Deployment ⭐ Recommended for Testing
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#quick-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quick Validation
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#production-deployment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🏭 Production Deployment
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🏭 Production Deployment">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#step-1-clone-repository-and-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1: Clone Repository and Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-2-run-automated-deployment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2: Run Automated Deployment
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-3-database-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3: Database Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-4-redis-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 4: Redis Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-5-nginx-reverse-proxy-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 5: Nginx Reverse Proxy Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-6-ssl-certificate-with-lets-encrypt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 6: SSL Certificate with Let's Encrypt
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-7-firewall-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 7: Firewall Configuration
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-deployment-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ✅ Post-Deployment Validation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="✅ Post-Deployment Validation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#step-1-run-comprehensive-health-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1: Run Comprehensive Health Checks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-2-run-testing-frameworks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2: Run Testing Frameworks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 2: Run Testing Frameworks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#performance-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Performance Validation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#security-audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security Audit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#blockchain-integration-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Blockchain Integration Test
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#compliance-assessment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compliance Assessment
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-3-enterprise-integration-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3: Enterprise Integration Tests
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-4-user-acceptance-testing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 4: User Acceptance Testing
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#monitoring-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📊 Monitoring Setup
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="📊 Monitoring Setup">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#step-1-prometheus-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1: Prometheus Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-2-grafana-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2: Grafana Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-3-log-monitoring" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3: Log Monitoring
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🐛 Troubleshooting
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🐛 Troubleshooting">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#issue-1-service-wont-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Issue 1: Service Won't Start
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#issue-2-database-connection-errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Issue 2: Database Connection Errors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#issue-3-high-memory-usage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Issue 3: High Memory Usage
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#issue-4-ssl-certificate-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Issue 4: SSL Certificate Issues
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#deployment-complete" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🎉 Deployment Complete!
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🎉 Deployment Complete!">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#your-secureai-system-is-now-running" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Your SecureAI System is Now Running!
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/UAT_Quick_Start/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick Start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/User_Guide_Security_Professionals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security Professionals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/User_Guide_Compliance_Officers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance Officers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Training_Materials/Quick_Reference_Guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Documentation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API Documentation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/API_Documentation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../testing/Enterprise_Integration_Testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integration Testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Administration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Administration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/Administrator_Guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Administrator Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/Technical_Documentation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Technical Documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../troubleshooting/Troubleshooting_Guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Testing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../testing/UAT_Framework/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    UAT Framework
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../testing/Performance_Validation_Framework/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance Testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compliance/Security_Audit_Framework/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security Audit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../testing/Blockchain_Integration_Testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Blockchain Testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Compliance
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compliance/Regulatory_Compliance_Framework/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Regulatory Framework
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compliance/Compliance_Reports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance Reports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Training
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Training
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Training_Materials/Customer_Onboarding_Guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Customer Onboarding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Training_Materials/Support_Team_Training/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Support Training
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Training_Materials/Administrator_Training/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Administrator Training
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Training_Materials/Certification_Program/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Certification Program
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commercial
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commercial
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Pricing_and_Licensing/Pricing_Model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pricing Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Pricing_and_Licensing/Sales_Enablement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sales Enablement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Support
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Support
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Support_Infrastructure/Help_Desk_System/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help Desk System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Support_Infrastructure/Escalation_Procedures/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Escalation Procedures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Support_Infrastructure/Knowledge_Base_Articles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Knowledge Base
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#complete-production-deployment-guide" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Complete Production Deployment Guide
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Complete Production Deployment Guide">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#deployment-overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🎯 Deployment Overview
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#table-of-contents" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📋 Table of Contents
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pre-deployment-checklist" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ✅ Pre-Deployment Checklist
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="✅ Pre-Deployment Checklist">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#step-1-verify-prerequisites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1: Verify Prerequisites
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 1: Verify Prerequisites">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#system-requirements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        System Requirements
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#software-requirements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Software Requirements
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-2-prepare-cloud-infrastructure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2: Prepare Cloud Infrastructure
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 2: Prepare Cloud Infrastructure">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#aws-account-setup-if-using-aws" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AWS Account Setup (if using AWS)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#create-required-aws-resources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Create Required AWS Resources
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-3-prepare-domain-and-ssl" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3: Prepare Domain and SSL
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 3: Prepare Domain and SSL">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dns-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DNS Configuration
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ssl-certificate-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SSL Certificate Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#quick-start-deployment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🚀 Quick Start Deployment
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🚀 Quick Start Deployment">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#option-1-one-command-docker-deployment-recommended-for-testing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Option 1: One-Command Docker Deployment ⭐ Recommended for Testing
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#quick-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quick Validation
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#production-deployment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🏭 Production Deployment
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🏭 Production Deployment">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#step-1-clone-repository-and-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1: Clone Repository and Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-2-run-automated-deployment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2: Run Automated Deployment
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-3-database-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3: Database Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-4-redis-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 4: Redis Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-5-nginx-reverse-proxy-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 5: Nginx Reverse Proxy Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-6-ssl-certificate-with-lets-encrypt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 6: SSL Certificate with Let's Encrypt
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-7-firewall-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 7: Firewall Configuration
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-deployment-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ✅ Post-Deployment Validation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="✅ Post-Deployment Validation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#step-1-run-comprehensive-health-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1: Run Comprehensive Health Checks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-2-run-testing-frameworks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2: Run Testing Frameworks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 2: Run Testing Frameworks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#performance-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Performance Validation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#security-audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security Audit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#blockchain-integration-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Blockchain Integration Test
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#compliance-assessment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compliance Assessment
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-3-enterprise-integration-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3: Enterprise Integration Tests
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-4-user-acceptance-testing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 4: User Acceptance Testing
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#monitoring-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📊 Monitoring Setup
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="📊 Monitoring Setup">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#step-1-prometheus-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1: Prometheus Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-2-grafana-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2: Grafana Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-3-log-monitoring" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3: Log Monitoring
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🐛 Troubleshooting
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🐛 Troubleshooting">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#issue-1-service-wont-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Issue 1: Service Won't Start
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#issue-2-database-connection-errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Issue 2: Database Connection Errors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#issue-3-high-memory-usage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Issue 3: High Memory Usage
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#issue-4-ssl-certificate-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Issue 4: SSL Certificate Issues
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#deployment-complete" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🎉 Deployment Complete!
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🎉 Deployment Complete!">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#your-secureai-system-is-now-running" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Your SecureAI System is Now Running!
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="secureai-deepfake-detection-system">SecureAI DeepFake Detection System<a class="headerlink" href="#secureai-deepfake-detection-system" title="Permanent link">&para;</a></h1>
+<h2 id="complete-production-deployment-guide">Complete Production Deployment Guide<a class="headerlink" href="#complete-production-deployment-guide" title="Permanent link">&para;</a></h2>
+<h3 id="deployment-overview">🎯 Deployment Overview<a class="headerlink" href="#deployment-overview" title="Permanent link">&para;</a></h3>
+<p>This comprehensive guide will walk you through deploying the complete SecureAI DeepFake Detection System, including all testing frameworks, compliance tools, and enterprise integrations.</p>
+<hr />
+<h2 id="table-of-contents">📋 Table of Contents<a class="headerlink" href="#table-of-contents" title="Permanent link">&para;</a></h2>
+<ol>
+<li><a href="#pre-deployment-checklist">Pre-Deployment Checklist</a></li>
+<li><a href="#quick-start-deployment">Quick Start Deployment</a></li>
+<li><a href="#production-deployment">Production Deployment</a></li>
+<li><a href="#post-deployment-validation">Post-Deployment Validation</a></li>
+<li><a href="#monitoring-setup">Monitoring Setup</a></li>
+<li><a href="#troubleshooting">Troubleshooting</a></li>
+</ol>
+<hr />
+<h2 id="pre-deployment-checklist">✅ Pre-Deployment Checklist<a class="headerlink" href="#pre-deployment-checklist" title="Permanent link">&para;</a></h2>
+<h3 id="step-1-verify-prerequisites"><strong>Step 1: Verify Prerequisites</strong><a class="headerlink" href="#step-1-verify-prerequisites" title="Permanent link">&para;</a></h3>
+<h4 id="system-requirements"><strong>System Requirements</strong><a class="headerlink" href="#system-requirements" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># Check system specifications</span>
+cat<span class="w"> </span>/etc/os-release<span class="w">  </span><span class="c1"># Ubuntu 20.04+ or CentOS 7+</span>
+free<span class="w"> </span>-h<span class="w">              </span><span class="c1"># Minimum 8GB RAM</span>
+df<span class="w"> </span>-h<span class="w">                </span><span class="c1"># Minimum 100GB disk space</span>
+nproc<span class="w">                </span><span class="c1"># Minimum 4 CPU cores</span>
+</code></pre></div>
+<h4 id="software-requirements"><strong>Software Requirements</strong><a class="headerlink" href="#software-requirements" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># Check installed software</span>
+python3<span class="w"> </span>--version<span class="w">    </span><span class="c1"># Should be 3.11+</span>
+docker<span class="w"> </span>--version<span class="w">     </span><span class="c1"># Should be 24.0.0+</span>
+git<span class="w"> </span>--version<span class="w">        </span><span class="c1"># Should be 2.0+</span>
+node<span class="w"> </span>--version<span class="w">       </span><span class="c1"># Should be 18.0+</span>
+</code></pre></div>
+<h3 id="step-2-prepare-cloud-infrastructure"><strong>Step 2: Prepare Cloud Infrastructure</strong><a class="headerlink" href="#step-2-prepare-cloud-infrastructure" title="Permanent link">&para;</a></h3>
+<h4 id="aws-account-setup-if-using-aws"><strong>AWS Account Setup</strong> (if using AWS)<a class="headerlink" href="#aws-account-setup-if-using-aws" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># Install AWS CLI</span>
+curl<span class="w"> </span><span class="s2">"https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip"</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">"awscliv2.zip"</span>
+unzip<span class="w"> </span>awscliv2.zip
+sudo<span class="w"> </span>./aws/install
+
+<span class="c1"># Configure AWS credentials</span>
+aws<span class="w"> </span>configure
+<span class="c1"># Enter your AWS Access Key ID</span>
+<span class="c1"># Enter your AWS Secret Access Key</span>
+<span class="c1"># Enter Default region: us-west-2</span>
+<span class="c1"># Enter Default output format: json</span>
+
+<span class="c1"># Verify AWS access</span>
+aws<span class="w"> </span>sts<span class="w"> </span>get-caller-identity
+</code></pre></div>
+<h4 id="create-required-aws-resources"><strong>Create Required AWS Resources</strong><a class="headerlink" href="#create-required-aws-resources" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># Create S3 buckets for video storage</span>
+aws<span class="w"> </span>s3<span class="w"> </span>mb<span class="w"> </span>s3://secureai-videos-production<span class="w"> </span>--region<span class="w"> </span>us-west-2
+aws<span class="w"> </span>s3<span class="w"> </span>mb<span class="w"> </span>s3://secureai-results-production<span class="w"> </span>--region<span class="w"> </span>us-west-2
+aws<span class="w"> </span>s3<span class="w"> </span>mb<span class="w"> </span>s3://secureai-backups-production<span class="w"> </span>--region<span class="w"> </span>us-west-2
+
+<span class="c1"># Enable versioning on backup bucket</span>
+aws<span class="w"> </span>s3api<span class="w"> </span>put-bucket-versioning<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--bucket<span class="w"> </span>secureai-backups-production<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--versioning-configuration<span class="w"> </span><span class="nv">Status</span><span class="o">=</span>Enabled
+
+<span class="c1"># Set up lifecycle policies</span>
+cat<span class="w"> </span>&gt;<span class="w"> </span>lifecycle-policy.json<span class="w"> </span><span class="s">&lt;&lt; 'EOF'</span>
+<span class="s">{</span>
+<span class="s">  "Rules": [</span>
+<span class="s">    {</span>
+<span class="s">      "Id": "MoveToGlacier",</span>
+<span class="s">      "Status": "Enabled",</span>
+<span class="s">      "Transitions": [</span>
+<span class="s">        {</span>
+<span class="s">          "Days": 90,</span>
+<span class="s">          "StorageClass": "GLACIER"</span>
+<span class="s">        }</span>
+<span class="s">      ]</span>
+<span class="s">    }</span>
+<span class="s">  ]</span>
+<span class="s">}</span>
+<span class="s">EOF</span>
+
+aws<span class="w"> </span>s3api<span class="w"> </span>put-bucket-lifecycle-configuration<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--bucket<span class="w"> </span>secureai-backups-production<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--lifecycle-configuration<span class="w"> </span>file://lifecycle-policy.json
+</code></pre></div>
+<h3 id="step-3-prepare-domain-and-ssl"><strong>Step 3: Prepare Domain and SSL</strong><a class="headerlink" href="#step-3-prepare-domain-and-ssl" title="Permanent link">&para;</a></h3>
+<h4 id="dns-configuration"><strong>DNS Configuration</strong><a class="headerlink" href="#dns-configuration" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># Point your domain to your server IP</span>
+<span class="c1"># Example: secureai.yourdomain.com -&gt; YOUR_SERVER_IP</span>
+
+<span class="c1"># Verify DNS propagation</span>
+nslookup<span class="w"> </span>secureai.yourdomain.com
+dig<span class="w"> </span>secureai.yourdomain.com
+</code></pre></div>
+<h4 id="ssl-certificate-setup"><strong>SSL Certificate Setup</strong><a class="headerlink" href="#ssl-certificate-setup" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># Install Certbot</span>
+sudo<span class="w"> </span>apt<span class="w"> </span>update
+sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>certbot<span class="w"> </span>python3-certbot-nginx<span class="w"> </span>-y
+
+<span class="c1"># Obtain SSL certificate (you'll do this after nginx is configured)</span>
+<span class="c1"># sudo certbot --nginx -d secureai.yourdomain.com</span>
+</code></pre></div>
+<hr />
+<h2 id="quick-start-deployment">🚀 Quick Start Deployment<a class="headerlink" href="#quick-start-deployment" title="Permanent link">&para;</a></h2>
+<h3 id="option-1-one-command-docker-deployment-recommended-for-testing"><strong>Option 1: One-Command Docker Deployment</strong> ⭐ Recommended for Testing<a class="headerlink" href="#option-1-one-command-docker-deployment-recommended-for-testing" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># Clone the repository</span>
+git<span class="w"> </span>clone<span class="w"> </span>https://github.com/yourusername/secureai-deepfake-detection.git
+<span class="nb">cd</span><span class="w"> </span>secureai-deepfake-detection
+
+<span class="c1"># Create environment file</span>
+cat<span class="w"> </span>&gt;<span class="w"> </span>.env<span class="w"> </span><span class="s">&lt;&lt; 'EOF'</span>
+<span class="s"># Production Settings</span>
+<span class="s">SECRET_KEY=$(openssl rand -hex 32)</span>
+<span class="s">DEBUG=false</span>
+<span class="s">FLASK_ENV=production</span>
+
+<span class="s"># AWS Configuration (Optional - use local storage for testing)</span>
+<span class="s">USE_LOCAL_STORAGE=true</span>
+<span class="s">AWS_ACCESS_KEY_ID=your_access_key_here</span>
+<span class="s">AWS_SECRET_ACCESS_KEY=your_secret_key_here</span>
+<span class="s">AWS_DEFAULT_REGION=us-west-2</span>
+<span class="s">S3_BUCKET_NAME=secureai-videos-production</span>
+<span class="s">S3_RESULTS_BUCKET_NAME=secureai-results-production</span>
+
+<span class="s"># Database Configuration</span>
+<span class="s">DATABASE_URL=postgresql://secureai:secureai_password@localhost:5432/secureai_production</span>
+<span class="s">REDIS_URL=redis://localhost:6379</span>
+
+<span class="s"># Application Settings</span>
+<span class="s">MAX_CONTENT_LENGTH=524288000</span>
+<span class="s">UPLOAD_FOLDER=./uploads</span>
+<span class="s">RESULTS_FOLDER=./results</span>
+
+<span class="s"># Blockchain Configuration (Solana)</span>
+<span class="s">SOLANA_NETWORK=devnet</span>
+<span class="s">SOLANA_RPC_URL=https://api.devnet.solana.com</span>
+
+<span class="s"># Security Settings</span>
+<span class="s">SESSION_COOKIE_SECURE=true</span>
+<span class="s">SESSION_COOKIE_HTTPONLY=true</span>
+<span class="s">SESSION_COOKIE_SAMESITE=Lax</span>
+<span class="s">EOF</span>
+
+<span class="c1"># Build and run with Docker Compose</span>
+docker-compose<span class="w"> </span>up<span class="w"> </span>-d
+
+<span class="c1"># Wait for services to start</span>
+<span class="nb">echo</span><span class="w"> </span><span class="s2">"Waiting for services to start..."</span>
+sleep<span class="w"> </span><span class="m">30</span>
+
+<span class="c1"># Verify deployment</span>
+docker-compose<span class="w"> </span>ps
+docker-compose<span class="w"> </span>logs<span class="w"> </span>secureai<span class="w"> </span><span class="p">|</span><span class="w"> </span>tail<span class="w"> </span>-20
+
+<span class="c1"># Access the application</span>
+<span class="nb">echo</span><span class="w"> </span><span class="s2">"Application is running at: http://localhost:8000"</span>
+<span class="nb">echo</span><span class="w"> </span><span class="s2">"API documentation: http://localhost:8000/api/docs"</span>
+</code></pre></div>
+<h3 id="quick-validation"><strong>Quick Validation</strong><a class="headerlink" href="#quick-validation" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># Test API health endpoint</span>
+curl<span class="w"> </span>http://localhost:8000/health
+
+<span class="c1"># Test video analysis endpoint</span>
+curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://localhost:8000/api/v1/detect<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: multipart/form-data"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-F<span class="w"> </span><span class="s2">"video=@test_video.mp4"</span>
+
+<span class="c1"># View logs</span>
+docker-compose<span class="w"> </span>logs<span class="w"> </span>-f<span class="w"> </span>secureai
+</code></pre></div>
+<hr />
+<h2 id="production-deployment">🏭 Production Deployment<a class="headerlink" href="#production-deployment" title="Permanent link">&para;</a></h2>
+<h3 id="step-1-clone-repository-and-setup"><strong>Step 1: Clone Repository and Setup</strong><a class="headerlink" href="#step-1-clone-repository-and-setup" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># Create application directory</span>
+sudo<span class="w"> </span>mkdir<span class="w"> </span>-p<span class="w"> </span>/opt/secureai-deepfake-detection
+sudo<span class="w"> </span>chown<span class="w"> </span><span class="nv">$USER</span>:<span class="nv">$USER</span><span class="w"> </span>/opt/secureai-deepfake-detection
+
+<span class="c1"># Clone repository</span>
+<span class="nb">cd</span><span class="w"> </span>/opt/secureai-deepfake-detection
+git<span class="w"> </span>clone<span class="w"> </span>https://github.com/yourusername/secureai-deepfake-detection.git<span class="w"> </span>.
+
+<span class="c1"># Make deployment script executable</span>
+chmod<span class="w"> </span>+x<span class="w"> </span>deploy.sh
+
+<span class="c1"># Create production environment file</span>
+cat<span class="w"> </span>&gt;<span class="w"> </span>.env.production<span class="w"> </span><span class="s">&lt;&lt; 'EOF'</span>
+<span class="s"># Production Settings</span>
+<span class="s">SECRET_KEY=$(openssl rand -hex 32)</span>
+<span class="s">DEBUG=false</span>
+<span class="s">FLASK_ENV=production</span>
+<span class="s">LOG_LEVEL=INFO</span>
+
+<span class="s"># AWS Configuration</span>
+<span class="s">USE_LOCAL_STORAGE=false</span>
+<span class="s">AWS_ACCESS_KEY_ID=YOUR_ACTUAL_ACCESS_KEY</span>
+<span class="s">AWS_SECRET_ACCESS_KEY=YOUR_ACTUAL_SECRET_KEY</span>
+<span class="s">AWS_DEFAULT_REGION=us-west-2</span>
+<span class="s">S3_BUCKET_NAME=secureai-videos-production</span>
+<span class="s">S3_RESULTS_BUCKET_NAME=secureai-results-production</span>
+
+<span class="s"># Database Configuration</span>
+<span class="s">DATABASE_URL=postgresql://secureai_admin:YOUR_DB_PASSWORD@localhost:5432/secureai_production</span>
+<span class="s">REDIS_URL=redis://localhost:6379</span>
+
+<span class="s"># Blockchain Configuration (Solana)</span>
+<span class="s">SOLANA_NETWORK=mainnet-beta</span>
+<span class="s">SOLANA_RPC_URL=https://api.mainnet-beta.solana.com</span>
+<span class="s">SOLANA_PROGRAM_ID=YOUR_PROGRAM_ID</span>
+
+<span class="s"># Security Settings</span>
+<span class="s">SESSION_COOKIE_SECURE=true</span>
+<span class="s">SESSION_COOKIE_HTTPONLY=true</span>
+<span class="s">SESSION_COOKIE_SAMESITE=Strict</span>
+<span class="s">CORS_ORIGINS=https://secureai.yourdomain.com</span>
+
+<span class="s"># Performance Settings</span>
+<span class="s">GUNICORN_WORKERS=4</span>
+<span class="s">GUNICORN_THREADS=2</span>
+<span class="s">GUNICORN_TIMEOUT=300</span>
+
+<span class="s"># Monitoring Settings</span>
+<span class="s">ENABLE_PROMETHEUS=true</span>
+<span class="s">PROMETHEUS_PORT=9090</span>
+<span class="s">ENABLE_GRAFANA=true</span>
+<span class="s">GRAFANA_PORT=3000</span>
+
+<span class="s"># Compliance Settings</span>
+<span class="s">GDPR_ENABLED=true</span>
+<span class="s">CCPA_ENABLED=true</span>
+<span class="s">AI_ACT_COMPLIANCE=true</span>
+<span class="s">AUDIT_LOGGING=true</span>
+<span class="s">EOF</span>
+
+<span class="c1"># Copy to .env</span>
+cp<span class="w"> </span>.env.production<span class="w"> </span>.env
+
+<span class="c1"># IMPORTANT: Edit .env with your actual credentials</span>
+nano<span class="w"> </span>.env
+</code></pre></div>
+<h3 id="step-2-run-automated-deployment"><strong>Step 2: Run Automated Deployment</strong><a class="headerlink" href="#step-2-run-automated-deployment" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># Run the deployment script</span>
+sudo<span class="w"> </span>./deploy.sh
+
+<span class="c1"># The script will:</span>
+<span class="c1"># ✅ Install system dependencies</span>
+<span class="c1"># ✅ Create virtual environment</span>
+<span class="c1"># ✅ Install Python packages</span>
+<span class="c1"># ✅ Set up systemd service</span>
+<span class="c1"># ✅ Configure permissions</span>
+<span class="c1"># ✅ Start the application</span>
+
+<span class="c1"># Verify service is running</span>
+sudo<span class="w"> </span>systemctl<span class="w"> </span>status<span class="w"> </span>secureai
+</code></pre></div>
+<h3 id="step-3-database-setup"><strong>Step 3: Database Setup</strong><a class="headerlink" href="#step-3-database-setup" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># Install PostgreSQL</span>
+sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>postgresql<span class="w"> </span>postgresql-contrib<span class="w"> </span>-y
+
+<span class="c1"># Start and enable PostgreSQL</span>
+sudo<span class="w"> </span>systemctl<span class="w"> </span>start<span class="w"> </span>postgresql
+sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>postgresql
+
+<span class="c1"># Create database and user</span>
+sudo<span class="w"> </span>-u<span class="w"> </span>postgres<span class="w"> </span>psql<span class="w"> </span><span class="s">&lt;&lt; 'EOF'</span>
+<span class="s">CREATE DATABASE secureai_production;</span>
+<span class="s">CREATE USER secureai_admin WITH ENCRYPTED PASSWORD 'YOUR_SECURE_PASSWORD';</span>
+<span class="s">GRANT ALL PRIVILEGES ON DATABASE secureai_production TO secureai_admin;</span>
+<span class="s">\q</span>
+<span class="s">EOF</span>
+
+<span class="c1"># Run database migrations (if you have them)</span>
+<span class="nb">source</span><span class="w"> </span>.venv/bin/activate
+<span class="c1"># python manage.py db upgrade  # If using Flask-Migrate</span>
+</code></pre></div>
+<h3 id="step-4-redis-setup"><strong>Step 4: Redis Setup</strong><a class="headerlink" href="#step-4-redis-setup" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># Install Redis</span>
+sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>redis-server<span class="w"> </span>-y
+
+<span class="c1"># Configure Redis for production</span>
+sudo<span class="w"> </span>nano<span class="w"> </span>/etc/redis/redis.conf
+<span class="c1"># Set: maxmemory 2gb</span>
+<span class="c1"># Set: maxmemory-policy allkeys-lru</span>
+<span class="c1"># Set: bind 127.0.0.1</span>
+
+<span class="c1"># Restart Redis</span>
+sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>redis-server
+sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>redis-server
+
+<span class="c1"># Verify Redis</span>
+redis-cli<span class="w"> </span>ping<span class="w">  </span><span class="c1"># Should return PONG</span>
+</code></pre></div>
+<h3 id="step-5-nginx-reverse-proxy-setup"><strong>Step 5: Nginx Reverse Proxy Setup</strong><a class="headerlink" href="#step-5-nginx-reverse-proxy-setup" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># Install Nginx</span>
+sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>nginx<span class="w"> </span>-y
+
+<span class="c1"># Create Nginx configuration</span>
+sudo<span class="w"> </span>tee<span class="w"> </span>/etc/nginx/sites-available/secureai<span class="w"> </span><span class="s">&lt;&lt; 'EOF'</span>
+<span class="s"># Rate limiting</span>
+<span class="s">limit_req_zone $binary_remote_addr zone=api_limit:10m rate=10r/s;</span>
+<span class="s">limit_req_zone $binary_remote_addr zone=upload_limit:10m rate=1r/s;</span>
+
+<span class="s">upstream secureai_backend {</span>
+<span class="s">    server 127.0.0.1:8000 fail_timeout=0;</span>
+<span class="s">}</span>
+
+<span class="s">server {</span>
+<span class="s">    listen 80;</span>
+<span class="s">    server_name secureai.yourdomain.com;</span>
+
+<span class="s">    # Redirect HTTP to HTTPS</span>
+<span class="s">    return 301 https://$server_name$request_uri;</span>
+<span class="s">}</span>
+
+<span class="s">server {</span>
+<span class="s">    listen 443 ssl http2;</span>
+<span class="s">    server_name secureai.yourdomain.com;</span>
+
+<span class="s">    # SSL Configuration (Certbot will add these)</span>
+<span class="s">    ssl_certificate /etc/letsencrypt/live/secureai.yourdomain.com/fullchain.pem;</span>
+<span class="s">    ssl_certificate_key /etc/letsencrypt/live/secureai.yourdomain.com/privkey.pem;</span>
+<span class="s">    ssl_protocols TLSv1.2 TLSv1.3;</span>
+<span class="s">    ssl_ciphers HIGH:!aNULL:!MD5;</span>
+<span class="s">    ssl_prefer_server_ciphers on;</span>
+
+<span class="s">    # Security headers</span>
+<span class="s">    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;</span>
+<span class="s">    add_header X-Frame-Options "SAMEORIGIN" always;</span>
+<span class="s">    add_header X-Content-Type-Options "nosniff" always;</span>
+<span class="s">    add_header X-XSS-Protection "1; mode=block" always;</span>
+<span class="s">    add_header Referrer-Policy "no-referrer-when-downgrade" always;</span>
+
+<span class="s">    # Large file uploads for videos</span>
+<span class="s">    client_max_body_size 500M;</span>
+<span class="s">    client_body_timeout 300s;</span>
+
+<span class="s">    # Logs</span>
+<span class="s">    access_log /var/log/nginx/secureai-access.log;</span>
+<span class="s">    error_log /var/log/nginx/secureai-error.log;</span>
+
+<span class="s">    # Static files</span>
+<span class="s">    location /static {</span>
+<span class="s">        alias /opt/secureai-deepfake-detection/static;</span>
+<span class="s">        expires 1y;</span>
+<span class="s">        add_header Cache-Control "public, immutable";</span>
+<span class="s">    }</span>
+
+<span class="s">    # API endpoints with rate limiting</span>
+<span class="s">    location /api/v1/detect {</span>
+<span class="s">        limit_req zone=upload_limit burst=5 nodelay;</span>
+<span class="s">        proxy_pass http://secureai_backend;</span>
+<span class="s">        proxy_set_header Host $host;</span>
+<span class="s">        proxy_set_header X-Real-IP $remote_addr;</span>
+<span class="s">        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;</span>
+<span class="s">        proxy_set_header X-Forwarded-Proto $scheme;</span>
+<span class="s">        proxy_read_timeout 300s;</span>
+<span class="s">        proxy_connect_timeout 300s;</span>
+<span class="s">    }</span>
+
+<span class="s">    location /api {</span>
+<span class="s">        limit_req zone=api_limit burst=20 nodelay;</span>
+<span class="s">        proxy_pass http://secureai_backend;</span>
+<span class="s">        proxy_set_header Host $host;</span>
+<span class="s">        proxy_set_header X-Real-IP $remote_addr;</span>
+<span class="s">        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;</span>
+<span class="s">        proxy_set_header X-Forwarded-Proto $scheme;</span>
+<span class="s">    }</span>
+
+<span class="s">    # Main application</span>
+<span class="s">    location / {</span>
+<span class="s">        proxy_pass http://secureai_backend;</span>
+<span class="s">        proxy_set_header Host $host;</span>
+<span class="s">        proxy_set_header X-Real-IP $remote_addr;</span>
+<span class="s">        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;</span>
+<span class="s">        proxy_set_header X-Forwarded-Proto $scheme;</span>
+
+<span class="s">        # WebSocket support</span>
+<span class="s">        proxy_http_version 1.1;</span>
+<span class="s">        proxy_set_header Upgrade $http_upgrade;</span>
+<span class="s">        proxy_set_header Connection "upgrade";</span>
+<span class="s">    }</span>
+
+<span class="s">    # Health check endpoint (no rate limiting)</span>
+<span class="s">    location /health {</span>
+<span class="s">        proxy_pass http://secureai_backend;</span>
+<span class="s">        access_log off;</span>
+<span class="s">    }</span>
+<span class="s">}</span>
+<span class="s">EOF</span>
+
+<span class="c1"># Enable the site</span>
+sudo<span class="w"> </span>ln<span class="w"> </span>-sf<span class="w"> </span>/etc/nginx/sites-available/secureai<span class="w"> </span>/etc/nginx/sites-enabled/
+sudo<span class="w"> </span>rm<span class="w"> </span>-f<span class="w"> </span>/etc/nginx/sites-enabled/default
+
+<span class="c1"># Test Nginx configuration</span>
+sudo<span class="w"> </span>nginx<span class="w"> </span>-t
+
+<span class="c1"># Reload Nginx</span>
+sudo<span class="w"> </span>systemctl<span class="w"> </span>reload<span class="w"> </span>nginx
+</code></pre></div>
+<h3 id="step-6-ssl-certificate-with-lets-encrypt"><strong>Step 6: SSL Certificate with Let's Encrypt</strong><a class="headerlink" href="#step-6-ssl-certificate-with-lets-encrypt" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># Install Certbot</span>
+sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>certbot<span class="w"> </span>python3-certbot-nginx<span class="w"> </span>-y
+
+<span class="c1"># Obtain SSL certificate</span>
+sudo<span class="w"> </span>certbot<span class="w"> </span>--nginx<span class="w"> </span>-d<span class="w"> </span>secureai.yourdomain.com
+
+<span class="c1"># Certbot will:</span>
+<span class="c1"># ✅ Obtain SSL certificate</span>
+<span class="c1"># ✅ Update Nginx configuration</span>
+<span class="c1"># ✅ Set up auto-renewal</span>
+
+<span class="c1"># Test renewal</span>
+sudo<span class="w"> </span>certbot<span class="w"> </span>renew<span class="w"> </span>--dry-run
+
+<span class="c1"># Verify SSL</span>
+curl<span class="w"> </span>-I<span class="w"> </span>https://secureai.yourdomain.com
+</code></pre></div>
+<h3 id="step-7-firewall-configuration"><strong>Step 7: Firewall Configuration</strong><a class="headerlink" href="#step-7-firewall-configuration" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># Configure UFW firewall</span>
+sudo<span class="w"> </span>ufw<span class="w"> </span>default<span class="w"> </span>deny<span class="w"> </span>incoming
+sudo<span class="w"> </span>ufw<span class="w"> </span>default<span class="w"> </span>allow<span class="w"> </span>outgoing
+sudo<span class="w"> </span>ufw<span class="w"> </span>allow<span class="w"> </span>ssh
+sudo<span class="w"> </span>ufw<span class="w"> </span>allow<span class="w"> </span><span class="s1">'Nginx Full'</span>
+sudo<span class="w"> </span>ufw<span class="w"> </span>--force<span class="w"> </span><span class="nb">enable</span>
+
+<span class="c1"># Verify firewall status</span>
+sudo<span class="w"> </span>ufw<span class="w"> </span>status<span class="w"> </span>verbose
+</code></pre></div>
+<hr />
+<h2 id="post-deployment-validation">✅ Post-Deployment Validation<a class="headerlink" href="#post-deployment-validation" title="Permanent link">&para;</a></h2>
+<h3 id="step-1-run-comprehensive-health-checks"><strong>Step 1: Run Comprehensive Health Checks</strong><a class="headerlink" href="#step-1-run-comprehensive-health-checks" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># Create health check script</span>
+cat<span class="w"> </span>&gt;<span class="w"> </span>/opt/secureai-deepfake-detection/health-check.sh<span class="w"> </span><span class="s">&lt;&lt; 'EOF'</span>
+<span class="s">#!/bin/bash</span>
+<span class="s">echo "=== SecureAI Health Check ==="</span>
+
+<span class="s"># Check service status</span>
+<span class="s">echo "1. Checking service status..."</span>
+<span class="s">sudo systemctl is-active secureai &amp;&amp; echo "✅ SecureAI service: RUNNING" || echo "❌ SecureAI service: STOPPED"</span>
+<span class="s">sudo systemctl is-active nginx &amp;&amp; echo "✅ Nginx: RUNNING" || echo "❌ Nginx: STOPPED"</span>
+<span class="s">sudo systemctl is-active postgresql &amp;&amp; echo "✅ PostgreSQL: RUNNING" || echo "❌ PostgreSQL: STOPPED"</span>
+<span class="s">sudo systemctl is-active redis-server &amp;&amp; echo "✅ Redis: RUNNING" || echo "❌ Redis: STOPPED"</span>
+
+<span class="s"># Check API health</span>
+<span class="s">echo -e "\n2. Checking API health..."</span>
+<span class="s">curl -f http://localhost:8000/health &amp;&amp; echo "✅ API health check: PASSED" || echo "❌ API health check: FAILED"</span>
+
+<span class="s"># Check database connection</span>
+<span class="s">echo -e "\n3. Checking database connection..."</span>
+<span class="s">sudo -u postgres psql -d secureai_production -c "SELECT 1;" &gt; /dev/null 2&gt;&amp;1 &amp;&amp; echo "✅ Database connection: OK" || echo "❌ Database connection: FAILED"</span>
+
+<span class="s"># Check Redis connection</span>
+<span class="s">echo -e "\n4. Checking Redis connection..."</span>
+<span class="s">redis-cli ping &gt; /dev/null 2&gt;&amp;1 &amp;&amp; echo "✅ Redis connection: OK" || echo "❌ Redis connection: FAILED"</span>
+
+<span class="s"># Check disk space</span>
+<span class="s">echo -e "\n5. Checking disk space..."</span>
+<span class="s">df -h / | awk 'NR==2 {if ($5+0 &lt; 80) print "✅ Disk space: OK ("$5" used)"; else print "⚠️ Disk space: WARNING ("$5" used)"}'</span>
+
+<span class="s"># Check memory</span>
+<span class="s">echo -e "\n6. Checking memory..."</span>
+<span class="s">free -m | awk 'NR==2 {if ($3/$2*100 &lt; 80) print "✅ Memory usage: OK ("int($3/$2*100)"% used)"; else print "⚠️ Memory usage: HIGH ("int($3/$2*100)"% used)"}'</span>
+
+<span class="s"># Check SSL certificate</span>
+<span class="s">echo -e "\n7. Checking SSL certificate..."</span>
+<span class="s">if [ -f "/etc/letsencrypt/live/secureai.yourdomain.com/fullchain.pem" ]; then</span>
+<span class="s">    EXPIRY=$(openssl x509 -enddate -noout -in /etc/letsencrypt/live/secureai.yourdomain.com/fullchain.pem | cut -d= -f2)</span>
+<span class="s">    echo "✅ SSL certificate: OK (expires: $EXPIRY)"</span>
+<span class="s">else</span>
+<span class="s">    echo "⚠️ SSL certificate: NOT FOUND"</span>
+<span class="s">fi</span>
+
+<span class="s">echo -e "\n=== Health Check Complete ==="</span>
+<span class="s">EOF</span>
+
+chmod<span class="w"> </span>+x<span class="w"> </span>/opt/secureai-deepfake-detection/health-check.sh
+
+<span class="c1"># Run health check</span>
+/opt/secureai-deepfake-detection/health-check.sh
+</code></pre></div>
+<h3 id="step-2-run-testing-frameworks"><strong>Step 2: Run Testing Frameworks</strong><a class="headerlink" href="#step-2-run-testing-frameworks" title="Permanent link">&para;</a></h3>
+<h4 id="performance-validation"><strong>Performance Validation</strong><a class="headerlink" href="#performance-validation" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/opt/secureai-deepfake-detection
+<span class="nb">source</span><span class="w"> </span>.venv/bin/activate
+
+<span class="c1"># Run performance validation</span>
+python<span class="w"> </span>performance_validator.py
+
+<span class="c1"># Expected output:</span>
+<span class="c1"># ✅ Detection accuracy: &gt;95%</span>
+<span class="c1"># ✅ Processing time: &lt;100ms per frame</span>
+<span class="c1"># ✅ Throughput: &gt;1000 videos/hour</span>
+<span class="c1"># ✅ Memory usage: &lt;4GB</span>
+</code></pre></div>
+<h4 id="security-audit"><strong>Security Audit</strong><a class="headerlink" href="#security-audit" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># Run security audit</span>
+python<span class="w"> </span>security_auditor.py
+
+<span class="c1"># Expected output:</span>
+<span class="c1"># ✅ Network security: PASSED</span>
+<span class="c1"># ✅ Application security: PASSED</span>
+<span class="c1"># ✅ Data protection: PASSED</span>
+<span class="c1"># ✅ Access controls: PASSED</span>
+</code></pre></div>
+<h4 id="blockchain-integration-test"><strong>Blockchain Integration Test</strong><a class="headerlink" href="#blockchain-integration-test" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># Run blockchain integration tests</span>
+python<span class="w"> </span>solana_integration_tester.py
+
+<span class="c1"># Expected output:</span>
+<span class="c1"># ✅ RPC connectivity: OK</span>
+<span class="c1"># ✅ Transaction processing: OK</span>
+<span class="c1"># ✅ Audit trail immutability: OK</span>
+</code></pre></div>
+<h4 id="compliance-assessment"><strong>Compliance Assessment</strong><a class="headerlink" href="#compliance-assessment" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># Run compliance assessment</span>
+python<span class="w"> </span>Compliance_Assessment_Tool.py<span class="w"> </span>--config<span class="w"> </span>compliance_config.yaml
+
+<span class="c1"># Expected output:</span>
+<span class="c1"># ✅ GDPR compliance: 98%</span>
+<span class="c1"># ✅ CCPA compliance: 92%</span>
+<span class="c1"># ✅ AI Act compliance: 94%</span>
+<span class="c1"># ✅ Overall compliance score: 96.5%</span>
+</code></pre></div>
+<h3 id="step-3-enterprise-integration-tests"><strong>Step 3: Enterprise Integration Tests</strong><a class="headerlink" href="#step-3-enterprise-integration-tests" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># Run enterprise integration tests</span>
+python<span class="w"> </span>Integration_Test_Runner.py<span class="w"> </span>--config<span class="w"> </span>integration_test_config.yaml
+
+<span class="c1"># This will test:</span>
+<span class="c1"># ✅ SIEM integrations (Splunk, QRadar)</span>
+<span class="c1"># ✅ SOAR integrations (Phantom, Demisto)</span>
+<span class="c1"># ✅ Identity providers (AD, Okta)</span>
+<span class="c1"># ✅ Enterprise APIs (ServiceNow, Teams)</span>
+</code></pre></div>
+<h3 id="step-4-user-acceptance-testing"><strong>Step 4: User Acceptance Testing</strong><a class="headerlink" href="#step-4-user-acceptance-testing" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># Run UAT test suite</span>
+python<span class="w"> </span>uat_test_runner.py
+
+<span class="c1"># This will execute:</span>
+<span class="c1"># ✅ Security professional scenarios</span>
+<span class="c1"># ✅ Compliance officer scenarios</span>
+<span class="c1"># ✅ Content moderator scenarios</span>
+</code></pre></div>
+<hr />
+<h2 id="monitoring-setup">📊 Monitoring Setup<a class="headerlink" href="#monitoring-setup" title="Permanent link">&para;</a></h2>
+<h3 id="step-1-prometheus-setup"><strong>Step 1: Prometheus Setup</strong><a class="headerlink" href="#step-1-prometheus-setup" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># Install Prometheus</span>
+wget<span class="w"> </span>https://github.com/prometheus/prometheus/releases/download/v2.47.0/prometheus-2.47.0.linux-amd64.tar.gz
+tar<span class="w"> </span>xvfz<span class="w"> </span>prometheus-*.tar.gz
+<span class="nb">cd</span><span class="w"> </span>prometheus-*
+
+<span class="c1"># Create configuration</span>
+cat<span class="w"> </span>&gt;<span class="w"> </span>prometheus.yml<span class="w"> </span><span class="s">&lt;&lt; 'EOF'</span>
+<span class="s">global:</span>
+<span class="s">  scrape_interval: 15s</span>
+
+<span class="s">scrape_configs:</span>
+<span class="s">  - job_name: 'secureai'</span>
+<span class="s">    static_configs:</span>
+<span class="s">      - targets: ['localhost:8000']</span>
+<span class="s">    metrics_path: /metrics</span>
+<span class="s">EOF</span>
+
+<span class="c1"># Start Prometheus</span>
+./prometheus<span class="w"> </span>--config.file<span class="o">=</span>prometheus.yml<span class="w"> </span><span class="p">&amp;</span>
+
+<span class="c1"># Access Prometheus at http://your-server-ip:9090</span>
+</code></pre></div>
+<h3 id="step-2-grafana-setup"><strong>Step 2: Grafana Setup</strong><a class="headerlink" href="#step-2-grafana-setup" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># Install Grafana</span>
+sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>software-properties-common
+sudo<span class="w"> </span>add-apt-repository<span class="w"> </span><span class="s2">"deb https://packages.grafana.com/oss/deb stable main"</span>
+wget<span class="w"> </span>-q<span class="w"> </span>-O<span class="w"> </span>-<span class="w"> </span>https://packages.grafana.com/gpg.key<span class="w"> </span><span class="p">|</span><span class="w"> </span>sudo<span class="w"> </span>apt-key<span class="w"> </span>add<span class="w"> </span>-
+sudo<span class="w"> </span>apt-get<span class="w"> </span>update
+sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>grafana<span class="w"> </span>-y
+
+<span class="c1"># Start Grafana</span>
+sudo<span class="w"> </span>systemctl<span class="w"> </span>start<span class="w"> </span>grafana-server
+sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>grafana-server
+
+<span class="c1"># Access Grafana at http://your-server-ip:3000</span>
+<span class="c1"># Default credentials: admin/admin</span>
+</code></pre></div>
+<h3 id="step-3-log-monitoring"><strong>Step 3: Log Monitoring</strong><a class="headerlink" href="#step-3-log-monitoring" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># Set up log rotation</span>
+sudo<span class="w"> </span>tee<span class="w"> </span>/etc/logrotate.d/secureai<span class="w"> </span><span class="s">&lt;&lt; 'EOF'</span>
+<span class="s">/var/log/secureai/*.log {</span>
+<span class="s">    daily</span>
+<span class="s">    missingok</span>
+<span class="s">    rotate 52</span>
+<span class="s">    compress</span>
+<span class="s">    delaycompress</span>
+<span class="s">    notifempty</span>
+<span class="s">    create 644 www-data www-data</span>
+<span class="s">    postrotate</span>
+<span class="s">        systemctl reload secureai</span>
+<span class="s">    endscript</span>
+<span class="s">}</span>
+<span class="s">EOF</span>
+
+<span class="c1"># View real-time logs</span>
+sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>secureai<span class="w"> </span>-f
+</code></pre></div>
+<hr />
+<h2 id="troubleshooting">🐛 Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<h3 id="issue-1-service-wont-start"><strong>Issue 1: Service Won't Start</strong><a class="headerlink" href="#issue-1-service-wont-start" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># Check service status</span>
+sudo<span class="w"> </span>systemctl<span class="w"> </span>status<span class="w"> </span>secureai
+
+<span class="c1"># View detailed logs</span>
+sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>secureai<span class="w"> </span>-n<span class="w"> </span><span class="m">100</span><span class="w"> </span>--no-pager
+
+<span class="c1"># Check Python environment</span>
+sudo<span class="w"> </span>-u<span class="w"> </span>www-data<span class="w"> </span>/opt/secureai-deepfake-detection/.venv/bin/python<span class="w"> </span>--version
+
+<span class="c1"># Verify dependencies</span>
+sudo<span class="w"> </span>-u<span class="w"> </span>www-data<span class="w"> </span>/opt/secureai-deepfake-detection/.venv/bin/pip<span class="w"> </span>check
+
+<span class="c1"># Test manual startup</span>
+<span class="nb">cd</span><span class="w"> </span>/opt/secureai-deepfake-detection
+<span class="nb">source</span><span class="w"> </span>.venv/bin/activate
+gunicorn<span class="w"> </span>-c<span class="w"> </span>gunicorn.conf.py<span class="w"> </span>wsgi:app
+</code></pre></div>
+<h3 id="issue-2-database-connection-errors"><strong>Issue 2: Database Connection Errors</strong><a class="headerlink" href="#issue-2-database-connection-errors" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># Check PostgreSQL status</span>
+sudo<span class="w"> </span>systemctl<span class="w"> </span>status<span class="w"> </span>postgresql
+
+<span class="c1"># Test database connection</span>
+sudo<span class="w"> </span>-u<span class="w"> </span>postgres<span class="w"> </span>psql<span class="w"> </span>-d<span class="w"> </span>secureai_production<span class="w"> </span>-c<span class="w"> </span><span class="s2">"SELECT 1;"</span>
+
+<span class="c1"># Check database credentials in .env</span>
+grep<span class="w"> </span>DATABASE_URL<span class="w"> </span>/opt/secureai-deepfake-detection/.env
+
+<span class="c1"># Reset database password if needed</span>
+sudo<span class="w"> </span>-u<span class="w"> </span>postgres<span class="w"> </span>psql<span class="w"> </span>-c<span class="w"> </span><span class="s2">"ALTER USER secureai_admin WITH PASSWORD 'NEW_PASSWORD';"</span>
+</code></pre></div>
+<h3 id="issue-3-high-memory-usage"><strong>Issue 3: High Memory Usage</strong><a class="headerlink" href="#issue-3-high-memory-usage" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># Check memory usage</span>
+free<span class="w"> </span>-m
+ps<span class="w"> </span>aux<span class="w"> </span>--sort<span class="o">=</span>-%mem<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-10
+
+<span class="c1"># Reduce Gunicorn workers</span>
+nano<span class="w"> </span>/opt/secureai-deepfake-detection/gunicorn.conf.py
+<span class="c1"># Set: workers = 2</span>
+
+<span class="c1"># Restart service</span>
+sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>secureai
+</code></pre></div>
+<h3 id="issue-4-ssl-certificate-issues"><strong>Issue 4: SSL Certificate Issues</strong><a class="headerlink" href="#issue-4-ssl-certificate-issues" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># Check certificate status</span>
+sudo<span class="w"> </span>certbot<span class="w"> </span>certificates
+
+<span class="c1"># Renew certificate manually</span>
+sudo<span class="w"> </span>certbot<span class="w"> </span>renew<span class="w"> </span>--force-renewal
+
+<span class="c1"># Test certificate</span>
+curl<span class="w"> </span>-vI<span class="w"> </span>https://secureai.yourdomain.com<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A<span class="w"> </span><span class="m">10</span><span class="w"> </span><span class="s2">"SSL certificate"</span>
+</code></pre></div>
+<hr />
+<h2 id="deployment-complete">🎉 Deployment Complete!<a class="headerlink" href="#deployment-complete" title="Permanent link">&para;</a></h2>
+<h3 id="your-secureai-system-is-now-running"><strong>Your SecureAI System is Now Running!</strong><a class="headerlink" href="#your-secureai-system-is-now-running" title="Permanent link">&para;</a></h3>
+<p><strong>Access Points:</strong>
+- <strong>Application</strong>: https://secureai.yourdomain.com
+- <strong>API Documentation</strong>: https://secureai.yourdomain.com/api/docs
+- <strong>Health Check</strong>: https://secureai.yourdomain.com/health
+- <strong>Prometheus</strong>: http://your-server-ip:9090
+- <strong>Grafana</strong>: http://your-server-ip:3000</p>
+<p><strong>Next Steps:</strong>
+1. ✅ Run all validation tests
+2. ✅ Set up monitoring alerts
+3. ✅ Configure backup automation
+4. ✅ Train your team on the system
+5. ✅ Schedule compliance assessments
+6. ✅ Document your deployment</p>
+<p><strong>Support:</strong>
+- Check logs: <code>sudo journalctl -u secureai -f</code>
+- Health check: <code>/opt/secureai-deepfake-detection/health-check.sh</code>
+- Documentation: See all <code>*_Guide.md</code> files
+- Troubleshooting: See <code>Troubleshooting_Guide.md</code></p>
+<hr />
+<p><em>For additional support and advanced configuration, refer to the comprehensive documentation in the repository.</em></p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "search.suggest", "search.highlight"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
