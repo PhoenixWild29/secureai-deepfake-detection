@@ -88,7 +88,7 @@ open-clip-torch>=2.20.0
 # imgaug removed: unused (laa_net_loader inlines preprocess to avoid it) and
 # PYSEC-2026-356 / CVE-2026-31235 (insecure pickle in BackgroundAugmenter).
 albumentations>=1.1.0
-scikit-image>=0.17.2  # Use >= instead of == for compatibility
+scikit-image>=0.26.0  # Use >= instead of == for compatibility
 tensorboardX>=2.6.5
 
 # Face detection (MTCNN needs TensorFlow; tf_keras avoids recursion with TF_USE_LEGACY_KERAS)
