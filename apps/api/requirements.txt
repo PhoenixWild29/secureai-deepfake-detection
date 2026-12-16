@@ -14,7 +14,7 @@ boto3==1.44.23
 stripe==17.1.0
 fpdf2==2.9.0
 # WebAuthn for SecureAI Verify passkeys. Pinned 2026-12-14.
-webauthn==2.8.0
+webauthn==3.0.1
 # Bundled Public Suffix List for DKIM organizational-domain alignment.
 # Exact pin: the trailing date is the PSL snapshot shipped in the wheel.
 # No network fetch at runtime. Dependabot bumps this for a current list.
