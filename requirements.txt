@@ -87,7 +87,7 @@ open-clip-torch>=2.20.0
 # LAA-Net dependencies
 # imgaug removed: unused (laa_net_loader inlines preprocess to avoid it) and
 # PYSEC-2026-356 / CVE-2026-31235 (insecure pickle in BackgroundAugmenter).
-albumentations>=1.1.0
+albumentations>=2.0.8
 scikit-image>=0.26.0  # Use >= instead of == for compatibility
 tensorboardX>=2.6.5
 
