@@ -141,7 +141,7 @@ jobs:
         EOF
     
     - name: Create GitHub Release
-      uses: softprops/action-gh-release@v1
+      uses: softprops/action-gh-release@v3
       with:
         body_path: RELEASE_NOTES.md
         draft: false
@@ -199,7 +199,7 @@ jobs:
         zip -r secureai-deepfake-detection-${{ github.ref_name }}.zip release-package/
     
     - name: Upload release assets
-      uses: softprops/action-gh-release@v1
+      uses: softprops/action-gh-release@v3
       with:
         files: |
           secureai-deepfake-detection-${{ github.ref_name }}.tar.gz
