@@ -95,7 +95,7 @@ guardian | A | - | 4 hrs | 64.225.57.145
 
 3. **Run HTTPS setup on your server:**
    ```bash
-   sudo bash setup-https.sh
+   sudo bash scripts/deployment/setup-https.sh
    ```
    When prompted, enter: `guardian.secureai.dev`
 

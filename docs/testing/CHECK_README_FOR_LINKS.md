@@ -9,10 +9,10 @@ cd ~/secureai-deepfake-detection
 git pull origin master
 
 # Make script executable
-chmod +x check_laa_net_readme.sh
+chmod +x scripts/deployment/check_laa_net_readme.sh
 
 # Run the check script
-./check_laa_net_readme.sh
+./scripts/deployment/check_laa_net_readme.sh
 ```
 
 This will:

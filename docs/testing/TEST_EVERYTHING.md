@@ -171,7 +171,8 @@ After all tests, you should have:
 ### If V13 Fails to Load
 ```bash
 # Check if files are downloaded
-docker exec secureai-backend python3 check_v13_status.py
+docker cp scripts/diagnostic/check_v13_status.py secureai-backend:/app/
+docker exec secureai-backend python3 /app/check_v13_status.py
 ```
 
 ### If Ensemble Fails

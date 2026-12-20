@@ -82,8 +82,8 @@ python database/migrate_from_files.py
 ### 5. Set Up HTTPS
 
 ```bash
-chmod +x setup-https.sh
-sudo ./setup-https.sh
+chmod +x scripts/deployment/setup-https.sh
+sudo ./scripts/deployment/setup-https.sh
 ```
 
 ### 6. Build Frontend
@@ -100,8 +100,8 @@ cd ..
 ### 7. Set Up Production Server
 
 ```bash
-chmod +x setup-production-server.sh
-sudo ./setup-production-server.sh
+chmod +x scripts/deployment/setup-production-server.sh
+sudo ./scripts/deployment/setup-production-server.sh
 ```
 
 ### 8. Start Services

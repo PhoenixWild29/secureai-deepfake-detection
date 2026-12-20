@@ -1,7 +1,7 @@
 # SecureAI DeepFake Detection System
 ## Disaster Recovery & Business Continuity
 
-> **Repository note:** Commands that reference `terraform/` or `k8s/` are **illustrative**. Those directories are not present in this repository. Recover using the deploy notes and images that do exist (`deploy/`, `apps/*/Dockerfile`, database backups for your hosted Postgres).
+> **Repository note:** Commands that reference `terraform/`, `k8s/`, or helper scripts such as `scripts/restore-database.sh`, `scripts/restore-filesystem.sh`, `scripts/restore-configuration.sh`, `scripts/health-check.sh`, `scripts/test-database-recovery.sh`, `scripts/test-application-failover.sh`, `scripts/test-full-recovery.sh`, and `scripts/generate-dr-test-report.sh` are **illustrative**. Those paths are not checked in. Recover using the deploy notes and images that do exist (`deploy/`, `apps/*/Dockerfile`, database backups for your hosted Postgres).
 
 ### 🛡️ Comprehensive Disaster Recovery Strategy
 

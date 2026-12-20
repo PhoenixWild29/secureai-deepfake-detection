@@ -45,10 +45,10 @@ On your server, run:
 git pull origin master
 
 # Make script executable
-chmod +x setup-https.sh
+chmod +x scripts/deployment/setup-https.sh
 
 # Run the setup (replace with your subdomain)
-sudo bash setup-https.sh
+sudo bash scripts/deployment/setup-https.sh
 ```
 
 When prompted, enter: `guardian.secureai.dev`

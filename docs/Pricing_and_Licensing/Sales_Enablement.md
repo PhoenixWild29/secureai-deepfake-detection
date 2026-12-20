@@ -609,10 +609,10 @@ worth $[Amount] annually. Should we set up a pilot?"
 
 ```python
 # Use the ROI Calculator
-python Pricing_and_Licensing/ROI_Calculator.py --interactive
+python docs/Pricing_and_Licensing/ROI_Calculator.py --interactive
 
 # Or for quick estimate:
-python Pricing_and_Licensing/ROI_Calculator.py --output roi_report.txt
+python docs/Pricing_and_Licensing/ROI_Calculator.py --output roi_report.txt
 ```
 
 ### **ROI Presentation Template**
