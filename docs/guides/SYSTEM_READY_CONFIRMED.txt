@@ -50,7 +50,7 @@ WHAT YOU CAN DO RIGHT NOW:
    - Quick detection without web interface
 
 3. 📊 BATCH PROCESSING
-   - Run: PYTHONPATH=. python scripts/utilities/batch_processor.py --input_dir test_batch_videos/
+   - Run: PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output results/
    - Process multiple videos at once
 
 4. 🔧 SYSTEM VERIFICATION

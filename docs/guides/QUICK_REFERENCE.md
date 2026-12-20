@@ -26,7 +26,7 @@ PYTHONPATH=. python scripts/utilities/quick_start.py
 
 ### Batch Process Folder
 ```bash
-PYTHONPATH=. python scripts/utilities/batch_processor.py --input_dir test_batch_videos/
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output results/
 ```
 
 ## 💻 Python API

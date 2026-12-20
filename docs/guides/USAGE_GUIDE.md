@@ -253,14 +253,14 @@ for model, result in results.items():
 ### Using Batch Processor Script
 
 ```bash
-# Process entire folder
-PYTHONPATH=. python scripts/utilities/batch_processor.py --input_dir test_batch_videos/ --output_dir results/
+# Process entire folder (positional input; JSON/CSV under --output)
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output results/
 
-# With specific model
-PYTHONPATH=. python scripts/utilities/batch_processor.py --input_dir test_batch_videos/ --model_type enhanced
+# Recursive with a custom glob
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --pattern '*.mp4' --recursive --output results/
 
-# Generate report
-PYTHONPATH=. python scripts/utilities/batch_processor.py --input_dir test_batch_videos/ --generate_report
+# Optional concurrency (default --workers 1). Reports are always written to --output.
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --workers 1 --output results/
 ```
 
 ### Programmatic Batch Processing
@@ -587,7 +587,7 @@ def scan_video_library(library_path):
 
 3. **Batch processing**: Process multiple videos efficiently
    ```bash
-   PYTHONPATH=. python scripts/utilities/batch_processor.py --input_dir test_batch_videos/ --workers 4
+   PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --workers 4 --output results/
    ```
 
 ### Accuracy Improvements

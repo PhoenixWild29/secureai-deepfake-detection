@@ -92,7 +92,7 @@ Open http://localhost:5000 and upload videos
 
 ### 3. Batch Process Videos
 ```bash
-PYTHONPATH=. python scripts/utilities/batch_processor.py --input_dir test_batch_videos/
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output results/
 ```
 
 ### 4. Use in Your Code

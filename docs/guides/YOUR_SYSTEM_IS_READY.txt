@@ -48,7 +48,7 @@ METHOD 3: Quick Test (No Web Interface)
 
 ✓ Batch Process Multiple Videos
   - Upload multiple files at once
-  - Or use: set PYTHONPATH=. && py scripts/utilities/batch_processor.py --input_dir test_batch_videos/
+  - Or use: set PYTHONPATH=. && py scripts/utilities/batch_processor.py test_batch_videos/ --output results/
 
 ✓ View Results & Analytics
   - Real-time detection results

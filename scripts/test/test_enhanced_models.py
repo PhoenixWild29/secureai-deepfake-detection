@@ -18,7 +18,7 @@ import seaborn as sns
 import pandas as pd
 from tqdm import tqdm
 
-from enhanced_detector import EnsembleDetector
+from ensemble_detector import EnsembleDetector
 from deepfake_classifier import DeepfakeClassifier
 from detect import detect_fake, benchmark_models
 
@@ -40,17 +40,10 @@ class ModelEvaluator:
         # Load enhanced ensemble model
         if 'enhanced' in model_paths:
             try:
+                # EnsembleDetector is not a torch.nn.Module; it loads sub-models itself.
                 self.models['enhanced'] = EnsembleDetector(
-                    use_laa=True, use_clip=True, use_dm_aware=True
-                ).to(self.device)
-
-                checkpoint = torch.load(model_paths['enhanced'], map_location=self.device)
-                if 'model_state_dict' in checkpoint:
-                    self.models['enhanced'].load_state_dict(checkpoint['model_state_dict'])
-                else:
-                    self.models['enhanced'].load_state_dict(checkpoint)
-
-                self.models['enhanced'].eval()
+                    device=str(self.device)
+                )
                 print("✅ Loaded enhanced ensemble model")
             except Exception as e:
                 print(f"❌ Failed to load enhanced model: {e}")
@@ -117,7 +110,16 @@ class ModelEvaluator:
 
         model = self.models[model_name]
 
-        # Extract and preprocess frames
+        if model_name == 'enhanced':
+            # EnsembleDetector.detect() opens the video itself (not a tensor forward).
+            result = model.detect(video_path)
+            if result.get('error'):
+                return 0, 0.5
+            prediction = 1 if result.get('is_deepfake') else 0
+            confidence = float(result.get('confidence', 0.5))
+            return prediction, confidence
+
+        # Extract and preprocess frames for torch nn.Module models
         frames = self.extract_frames(video_path)
         if not frames:
             return 0, 0.5  # Default to real with 0.5 confidence
@@ -125,16 +127,11 @@ class ModelEvaluator:
         frames_tensor = self.preprocess_frames(frames).to(self.device)
 
         with torch.no_grad():
-            if model_name == 'enhanced':
-                # Enhanced model returns logits
-                outputs = model(frames_tensor)
-                probs = torch.softmax(outputs, dim=1)
-                confidence, prediction = torch.max(probs, 1)
-                return prediction.item(), confidence.item()
-            elif model_name == 'cnn':
+            if model_name == 'cnn':
                 # CNN model has predict_video method
                 prediction, confidence = model.predict_video(frames_tensor.squeeze(0))
                 return prediction, confidence
+            return 0, 0.5
 
     def evaluate_dataset(self, dataset_path: str, model_name: str) -> Dict:
         """Evaluate model on a dataset"""

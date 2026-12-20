@@ -239,7 +239,7 @@ python ai_model/train_enhanced.py --epochs 50
 ### 3. Batch Process Multiple Videos
 ```bash
 # Process a folder of videos
-PYTHONPATH=. python scripts/utilities/batch_processor.py --input_dir test_batch_videos/ --output_dir results/
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output results/
 ```
 
 ### 4. Integrate with Your App

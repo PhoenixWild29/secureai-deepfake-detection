@@ -178,7 +178,7 @@ python api.py
 ### Option 3: Batch Process Multiple Videos
 
 ```bash
-PYTHONPATH=. python scripts/utilities/batch_processor.py --input_dir test_batch_videos/
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output results/
 ```
 
 Processes all videos in folder and generates report.

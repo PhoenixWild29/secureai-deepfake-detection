@@ -84,7 +84,7 @@ python ai_model/train_enhanced.py --use_laa --use_clip --no_dm_aware
 
 ### Benchmark Models:
 ```bash
-# Test enhanced models on multiple datasets
+# test_enhanced_models.py imports bare modules under ai_model/, so both paths are required.
 # datasets/val is checked in. There is no datasets/test directory in this repository.
 PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py --test_datasets datasets/val
 
@@ -178,14 +178,14 @@ PYTHONPATH=. python scripts/test/test_system.py
 
 ### Enhanced Detection API
 ```python
-from ai_model.enhanced_detector import EnsembleDetector
+from ai_model.ensemble_detector import EnsembleDetector
 
-# Load enhanced model
-detector = EnsembleDetector(use_laa=True, use_clip=True, use_dm_aware=True)
+# Load ensemble (CPU is used when no CUDA device is available)
+detector = EnsembleDetector()
 
 # Detect deepfake in video
-result = detector.detect_video('path/to/video.mp4')
-print(f"Result: {result['prediction']} (confidence: {result['confidence']:.2f})")
+result = detector.detect('path/to/video.mp4')
+print(f"Deepfake: {result.get('is_deepfake')} (confidence: {result.get('confidence', 0):.2f})")
 ```
 
 ### Web Interface
@@ -199,11 +199,11 @@ python api.py
 
 ### Batch Processing
 ```bash
-# Process multiple videos
-PYTHONPATH=. python scripts/utilities/batch_processor.py --input_dir test_batch_videos/ --output_dir results/
+# Process multiple videos (positional input dir; JSON/CSV under --output)
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output results/
 
-# Generate analytics report
-PYTHONPATH=. python scripts/utilities/batch_processor.py --generate_report
+# Recursive + custom pattern
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --pattern '*.mp4' --recursive --output results/
 ```
 
 ## 🏗️ Project Structure
@@ -318,16 +318,16 @@ PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py
 
 # Test API helpers. This script looks for sample_video.mp4 in the current directory.
 # The checked-in clip is test_videos/sample_video.mp4.
-python scripts/test/test_api.py
+PYTHONPATH=. python scripts/test/test_api.py
 ```
 
 ### Validate on Custom Videos:
 ```bash
-# Test single video
-python -c "from ai_model.detect import detect_fake; print(detect_fake('your_video.mp4', model_type='enhanced'))"
+# Test single video (repo-root import)
+PYTHONPATH=. python -c "from ai_model.detect import detect_fake; print(detect_fake('your_video.mp4', model_type='enhanced'))"
 
 # Batch test directory
-PYTHONPATH=. python scripts/utilities/batch_processor.py --input_dir test_batch_videos/ --model_type enhanced
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output results/
 ```
 
 ## 🤝 Contributing
