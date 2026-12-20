@@ -525,27 +525,6 @@ def _delivery_view(request: Request, result: object) -> DeliveryView:
     )
 
 
-def _intake_delivery_view(request: Request, result: object) -> DeliveryView:
-    """Intake may surface the approve link when outbound delivery is only stubbed.
-
-    Authenticated create paths keep stripping links in clerk mode. Signed Slack
-    ephemeral replies need the URL until a real email/SMS provider ships.
-    """
-
-    settings = request.app.state.settings
-    status = getattr(result, "status", "") or ""
-    allow_link = (
-        settings.auth_mode == "dev" and settings.verify_delivery_provider == "console"
-    ) or status in {"stubbed", "not_configured"}
-    raw_link = getattr(result, "link", None)
-    return DeliveryView(
-        provider=getattr(result, "provider"),
-        status=status,
-        link=raw_link if allow_link else None,
-        detail=getattr(result, "detail"),
-    )
-
-
 def _assert_payload_integrity(row: object, *, require_challenge: bool = False) -> str:
     """Recompute digests so a tampered amount/account cannot ride an old challenge."""
 
@@ -1641,20 +1620,10 @@ def _create_from_intake(
         subject=row.action.display_summary,
         correlation_id=row.id,
     )
-    # Re-attach the mint token for stub delivery so Slack can echo the URL.
-    if getattr(delivery, "link", None) is None and getattr(delivery, "status", "") in {
-        "stubbed",
-        "not_configured",
-    }:
-        from secureai_shared.verify_delivery import DeliveryResult
-
-        delivery = DeliveryResult(
-            provider=delivery.provider,
-            status=delivery.status,
-            link=link,
-            detail=delivery.detail,
-        )
-    return _request_view(row, _intake_delivery_view(request, delivery))
+    # Never return the single-use approver bearer to the intake requester.
+    # ``_delivery_view`` already strips ``link`` unless AUTH_MODE=dev + console;
+    # clerk-mode Slack/email intake must keep that strip for stubbed delivery.
+    return _request_view(row, _delivery_view(request, delivery))
 
 
 def _slack_text_response(text: str, *, status_code: int = 200) -> JSONResponse:
@@ -1786,17 +1755,13 @@ async def slack_slash_verify(request: Request) -> JSONResponse:
             raise
         cache.put(dedupe_key, view.id, ttl_seconds=60 * 5)
         delivery = view.delivery
-        if delivery is not None and delivery.link:
+        if delivery is not None and delivery.status in {"stubbed", "not_configured"}:
             delivery_note = (
-                f"Approver link (delivery {delivery.status}): {delivery.link}"
-            )
-        elif delivery is not None and delivery.status in {"stubbed", "not_configured"}:
-            delivery_note = (
-                f"Outbound delivery is {delivery.status}; configure a production "
-                "email/SMS provider to send the approver link automatically."
+                f"Outbound delivery is {delivery.status}; the approver link is "
+                "not returned to the requester."
             )
         else:
-            delivery_note = "Approver link delivered to the enrolled contact."
+            delivery_note = "Approver notification sent to the enrolled contact."
         return _slack_text_response(
             f"Verify request {view.id} created ({view.action.display_summary}). "
             f"{delivery_note}"
