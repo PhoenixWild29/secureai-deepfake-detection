@@ -330,7 +330,7 @@ PYTHONPATH=. python scripts/test/test_api.py
 # Test single video (repo-root import)
 PYTHONPATH=. python -c "from ai_model.detect import detect_fake; print(detect_fake('your_video.mp4', model_type='enhanced'))"
 
-# Batch test directory
+# Batch test directory (no --model_type flag; detector chooses internally)
 PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output results/
 ```
 

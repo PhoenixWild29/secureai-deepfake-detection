@@ -130,7 +130,7 @@ source .venv/bin/activate
 python scripts/utilities/performance_validator.py
 
 # Security audit
-python scripts/utilities/security_auditor.py
+PYTHONPATH=. python scripts/utilities/security_auditor.py
 
 # Compliance assessment
 python scripts/utilities/Compliance_Assessment_Tool.py --config docs/compliance/compliance_config.yaml

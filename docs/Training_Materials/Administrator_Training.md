@@ -122,14 +122,14 @@ sudo DOMAIN=secureai.yourcompany.com ./scripts/deployment/quick-deploy.sh
 # Step 5: Run validation tests
 source .venv/bin/activate
 python scripts/utilities/performance_validator.py
-python scripts/utilities/security_auditor.py
+PYTHONPATH=. python scripts/utilities/security_auditor.py
 ```
 
 #### **✏️ Hands-On Exercise 1.1**
 ```
 Task: Deploy SecureAI in test environment
 1. Provision test server
-2. Run quick-deploy.sh script
+2. Run scripts/deployment/quick-deploy.sh script
 3. Verify all services running
 4. Access web interface
 5. Complete health checks

@@ -67,6 +67,7 @@ If the harness ever gets past the health check, look for:
 - Console output - Summary and recommendations
 
 On a current checkout the start command stops at the health-check failure above, so those result directories are not produced.
+
 ---
 
 ## 👥 Target Personas Ready for Testing
@@ -158,8 +159,8 @@ Edit: `uat_environment/config/uat_config.json`
 **Issue**: "Configuration file missing"
 **Solution**: Check that `uat_environment/config/uat_config.json` exists at the repository root.
 
-**Issue**: "Test execution fails"
-**Solution**: Do not expect `python main.py --mode=test --action=health` to pass on a current checkout (`video_processing` is archived). Prefer `curl http://localhost:8000/health` for the rebuild API.
+**Issue**: "System health validation failed" / "UAT Execution Failed"
+**Solution**: The legacy runner calls `python main.py --mode=test --action=health`. `main.py` imports `video_processing`, and that package is archived at `archive/video_processing/`, not on the import path. The legacy UAT runner cannot complete on the current tree. For the rebuild API, use `curl http://localhost:8000/health`.
 
 **Issue**: "Low test scores"
 **Solution**: Review test scenarios and adjust success criteria if appropriate

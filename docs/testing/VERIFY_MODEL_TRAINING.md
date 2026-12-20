@@ -33,8 +33,9 @@ else:
 ### Option 1: Run Benchmark Tests
 
 ```bash
-# On your server, if test script is available
-# Scores *.mp4 under each dataset's real/ and fake/ folders. datasets/val holds jpg frames.
+# On your server, if test script is available.
+# The script imports ai_model.ensemble_detector and scores *.mp4 under each dataset's real/ and fake/ folders.
+# datasets/val holds jpg frames, so that path scores no videos.
 docker exec -e PYTHONPATH=/app -w /app -it secureai-backend python scripts/test/test_enhanced_models.py --output_dir /tmp/benchmark_results --test_datasets /path/to/mp4_dataset
 ```
 

@@ -551,7 +551,7 @@ python scripts/utilities/performance_validator.py
 #### **Security Audit**
 ```bash
 # Run security audit
-python scripts/utilities/security_auditor.py
+PYTHONPATH=. python scripts/utilities/security_auditor.py
 
 # Expected output:
 # ✅ Network security: PASSED

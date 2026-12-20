@@ -39,6 +39,9 @@ pip install -r requirements.txt
 - `scripts/setup/TEST_DETECTION.bat` still calls `simple_demo.py`, which is not at the repository root. Use the command below instead.
 
 **Mac/Linux/Command Line:**
+
+> From the repository root, prefix nested legacy scripts with `PYTHONPATH=.` so `ai_model` and `integration` import correctly.
+
 ```bash
 PYTHONPATH=. python scripts/utilities/simple_demo.py
 ```

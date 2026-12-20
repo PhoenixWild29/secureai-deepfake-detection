@@ -30,9 +30,9 @@
 
 5. ✅ TEST VIDEOS - AVAILABLE
    - test_videos/sample_video.mp4 (253 KB) ✓
-   - test_videos/test_video_1.mp4 ✓
-   - test_videos/test_video_2.mp4 ✓
-   - test_videos/test_video_3.mp4 ✓
+   - test_videos/test_video_1.mp4 (94 KB) ✓
+   - test_videos/test_video_2.mp4 (201 KB) ✓
+   - test_videos/test_video_3.mp4 (7.6 MB) ✓
 
 ================================================================================
 🚀 YOUR SYSTEM IS 100% READY TO LAUNCH! 🚀

@@ -12,7 +12,7 @@ Given the security-critical nature of deepfake detection systems, this framework
 ### Step 1: Run Complete Security Audit
 ```bash
 # Execute comprehensive security audit
-python scripts/utilities/security_auditor.py
+PYTHONPATH=. python scripts/utilities/security_auditor.py
 ```
 
 This will:
@@ -268,7 +268,7 @@ python scripts/utilities/penetration_tester.py --target http://localhost:8000 --
 
 Your security audit framework is ready to thoroughly assess the SecureAI system's security posture.
 
-**Start with**: `python scripts/utilities/security_auditor.py`
+**Start with**: `PYTHONPATH=. python scripts/utilities/security_auditor.py`
 
 **Advanced testing**: `python scripts/utilities/penetration_tester.py --target http://localhost:8000`
 
