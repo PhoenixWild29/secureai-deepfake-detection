@@ -315,6 +315,32 @@ def test_clerk_oserror_fail_closed() -> None:
         )
 
 
+def test_clerk_lookup_sends_explicit_user_agent() -> None:
+    """Cloudflare in front of api.clerk.com blocks the default urllib UA (403/1010)."""
+    import io
+
+    seen: dict[str, str] = {}
+
+    class _Resp(io.BytesIO):
+        def __enter__(self) -> "_Resp":
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            return None
+
+    def _fake_urlopen(req: object, timeout: float = 0) -> _Resp:
+        seen.update({k.lower(): v for k, v in req.header_items()})  # type: ignore[attr-defined]
+        return _Resp(b'{"email_addresses": [], "phone_numbers": []}')
+
+    with patch("secureai_shared.verify_identity.urlopen", side_effect=_fake_urlopen):
+        from secureai_shared.verify_identity import fetch_clerk_user_identities
+
+        fetch_clerk_user_identities(secret_key="sk_test", user_id="user_x")
+    ua = seen.get("user-agent", "")
+    assert ua == "secureai-verify/1.0"
+    assert not ua.lower().startswith("python-urllib")
+
+
 def test_organizational_domain_fail_closed_without_psl() -> None:
     import builtins
 
