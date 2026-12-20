@@ -438,13 +438,15 @@ anchor test
 ### Phase 3: Integration Testing
 ```bash
 # Run comprehensive blockchain tests
-python blockchain_integration_tester.py
+python scripts/utilities/blockchain_integration_tester.py
 ```
 
 ### Phase 4: Security Testing
 ```bash
 # Run blockchain security tests
-python blockchain_security_tester.py
+# blockchain_security_tester.py is not in this repository.
+# Use the checked-in blockchain integration tester instead:
+python scripts/utilities/blockchain_integration_tester.py
 ```
 
 ---

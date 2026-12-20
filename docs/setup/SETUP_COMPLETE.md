@@ -22,7 +22,7 @@ You have **3 professionally trained models** already in your system:
    - Good for batch processing
    - Lower resource usage
 
-3. **YOLO Model** - `yolov8n.pt`
+3. **YOLO Model** - `ai_model/yolov8n.pt`
    - Face detection
    - Real-time capability
    - Integrated with other models
@@ -32,8 +32,8 @@ You have **3 professionally trained models** already in your system:
 ### ✅ Test Videos
 
 You have multiple test videos ready:
-- `sample_video.mp4`
-- `test_video_1.mp4`, `test_video_2.mp4`, `test_video_3.mp4`
+- `test_videos/sample_video.mp4`
+- `test_videos/test_video_1.mp4`, `test_videos/test_video_2.mp4`, `test_videos/test_video_3.mp4`
 - More in `test_batch_videos/` folder
 
 ### ✅ Complete Application Stack
@@ -84,9 +84,9 @@ You have multiple test videos ready:
    - See results immediately
 
 3. **Windows Batch Files** (for Windows users)
-   - `INSTALL_DEPENDENCIES.bat` - One-click install
-   - `START_WEB_INTERFACE.bat` - One-click start
-   - `TEST_DETECTION.bat` - One-click test
+   - `scripts/setup/INSTALL_DEPENDENCIES.bat` - run from the repository root
+   - `scripts/setup/START_WEB_INTERFACE.bat` - run from the repository root
+   - `scripts/setup/TEST_DETECTION.bat` - calls `simple_demo.py` at the repository root; use the Python command instead
 
 ### 📦 Updated Configuration
 
@@ -100,18 +100,18 @@ You have multiple test videos ready:
 
 1. **Install** (one time):
    ```
-   Double-click: INSTALL_DEPENDENCIES.bat
+   From the repository root: scripts\setup\INSTALL_DEPENDENCIES.bat
    Wait 5-10 minutes
    ```
 
 2. **Test it works**:
    ```
-   Double-click: TEST_DETECTION.bat
+   PYTHONPATH=. python scripts/utilities/simple_demo.py
    ```
 
 3. **Start using**:
    ```
-   Double-click: START_WEB_INTERFACE.bat
+   From the repository root: scripts\setup\START_WEB_INTERFACE.bat
    Open browser to: http://localhost:5000
    ```
 
@@ -140,7 +140,7 @@ You have multiple test videos ready:
 ### Option 1: Test Single Video (30 seconds)
 
 ```bash
-PYTHONPATH=. python scripts/utilities/simple_demo.py sample_video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py test_videos/sample_video.mp4
 ```
 
 **You'll see:**
@@ -148,7 +148,7 @@ PYTHONPATH=. python scripts/utilities/simple_demo.py sample_video.mp4
 🎯 SecureAI DeepFake Detection - Simple Demo
 ======================================================================
 
-📹 Analyzing video: sample_video.mp4
+📹 Analyzing video: test_videos/sample_video.mp4
 📊 File size: 5.23 MB
 
 ✓ ANALYSIS COMPLETE
@@ -260,7 +260,7 @@ pip install -r requirements.txt
 
 ### Step 2: Quick Test (1 minute)
 ```bash
-PYTHONPATH=. python scripts/utilities/simple_demo.py sample_video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py test_videos/sample_video.mp4
 ```
 
 ### Step 3: Start Web Interface (1 minute)

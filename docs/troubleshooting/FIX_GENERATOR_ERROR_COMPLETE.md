@@ -21,7 +21,7 @@ The error `TypeError: 'generator' object is not subscriptable` occurs because:
 
 ```bash
 cd ~/secureai-deepfake-detection
-docker cp test_ensemble_comprehensive.py secureai-backend:/app/
+docker cp scripts/test/test_ensemble_comprehensive.py secureai-backend:/app/
 ```
 
 **Note**: It's `docker cp` NOT `ocker cp` (missing the 'd').
@@ -43,7 +43,7 @@ git pull origin master
 
 ```bash
 cd ~/secureai-deepfake-detection
-grep -n "real_video_paths = list" test_ensemble_comprehensive.py
+grep -n "real_video_paths = list" scripts/test/test_ensemble_comprehensive.py
 ```
 
 **Expected**: Should show line 126 or similar
@@ -52,7 +52,7 @@ grep -n "real_video_paths = list" test_ensemble_comprehensive.py
 
 ```bash
 cd ~/secureai-deepfake-detection
-docker cp test_ensemble_comprehensive.py secureai-backend:/app/
+docker cp scripts/test/test_ensemble_comprehensive.py secureai-backend:/app/
 ```
 
 **IMPORTANT**: 
@@ -147,7 +147,7 @@ docker exec secureai-backend python3 /app/test_ensemble_comprehensive.py
 If you want to do everything at once:
 
 ```bash
-cd ~/secureai-deepfake-detection && git pull origin master && docker cp test_ensemble_comprehensive.py secureai-backend:/app/ && docker exec secureai-backend python3 -c "import sys; sys.path.insert(0, '/app'); import test_ensemble_comprehensive; print('✅ File loaded successfully')" && docker exec secureai-backend python3 /app/test_ensemble_comprehensive.py
+cd ~/secureai-deepfake-detection && git pull origin master && docker cp scripts/test/test_ensemble_comprehensive.py secureai-backend:/app/ && docker exec secureai-backend python3 -c "import sys; sys.path.insert(0, '/app'); import test_ensemble_comprehensive; print('✅ File loaded successfully')" && docker exec secureai-backend python3 /app/test_ensemble_comprehensive.py
 ```
 
 This will:

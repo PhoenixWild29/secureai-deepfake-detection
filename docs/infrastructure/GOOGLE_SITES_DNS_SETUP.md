@@ -186,7 +186,7 @@ Try these steps:
    ```
 3. **Run HTTPS setup on your server:**
    ```bash
-   sudo bash setup-https.sh
+   sudo bash scripts/deployment/setup-https.sh
    ```
 4. **Update your Google Site** to link to the new subdomain
 

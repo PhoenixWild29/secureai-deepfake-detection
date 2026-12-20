@@ -32,7 +32,7 @@ This guide provides step-by-step instructions for executing User Acceptance Test
 #### Step 1.1: Generate Test Data
 ```bash
 cd SecureAI-DeepFake-Detection
-python UAT_Test_Data_Generator.py
+python scripts/utilities/UAT_Test_Data_Generator.py
 ```
 
 **Expected Output**:
@@ -43,16 +43,15 @@ python UAT_Test_Data_Generator.py
 
 #### Step 1.2: Validate Test Environment
 ```bash
-# Test system health
-python main.py --mode=test --action=health
-
-# Verify all components
-python main.py --mode=test --action=metrics
+# python main.py --mode=test does not start on a current checkout.
+# main.py imports video_processing, which lives under archive/video_processing/.
+# Rebuild API health:
+curl http://localhost:8000/health
 ```
 
 **Success Criteria**:
-- ✅ System health check passes
-- ✅ All components operational
+- ✅ Rebuild API health responds
+- ✅ Components needed for the UAT harness are available
 - ✅ Performance metrics within acceptable ranges
 
 ---

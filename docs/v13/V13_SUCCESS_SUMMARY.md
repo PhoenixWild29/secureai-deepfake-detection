@@ -35,8 +35,10 @@ Your deepfake detection system now includes:
 
 1. **Test on Real Videos:**
    ```bash
-   # Test video detection with full ensemble
-   docker exec secureai-backend python3 test_video_detection.py
+   # test_video_detection.py is not in this repository.
+   # Copy and run a checked-in ensemble or V13 test instead:
+   docker cp scripts/test/test_ultimate_ensemble.py secureai-backend:/app/
+   docker exec secureai-backend python3 /app/test_ultimate_ensemble.py
    ```
 
 2. **Verify Ensemble Integration:**

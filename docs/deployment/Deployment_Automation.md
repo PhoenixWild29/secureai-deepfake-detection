@@ -1,7 +1,7 @@
 # SecureAI DeepFake Detection System
 ## Deployment Automation & CI/CD
 
-> **Repository note:** Workflow and `k8s/` / `terraform/` examples below are **illustrative**. This repository does **not** ship those directories. Real CI lives under `.github/workflows/` (for example `rebuild.yml`). SecureAI inference is CPU-only; do not provision GPUs for the product detector.
+> **Repository note:** Workflow and `k8s/` / `terraform/` examples below are **illustrative**. This repository does **not** ship those directories, and helper scripts such as `scripts/health-check.sh` and `scripts/performance-test.sh` are not checked in. Real CI lives under `.github/workflows/` (for example `rebuild.yml`). SecureAI inference is CPU-only; do not provision GPUs for the product detector.
 
 ### 🚀 Automated Deployment Pipeline
 

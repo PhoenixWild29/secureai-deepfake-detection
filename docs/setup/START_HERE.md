@@ -18,7 +18,7 @@ Let's get it running in **3 simple steps**!
 ### Step 1️⃣: Install Dependencies (5-10 minutes)
 
 **Windows Users:** 
-- Double-click `INSTALL_DEPENDENCIES.bat`
+- From the repository root, run `scripts\setup\INSTALL_DEPENDENCIES.bat`
 - Wait for installation to complete
 
 **Mac/Linux Users:**
@@ -35,7 +35,7 @@ pip install -r requirements.txt
 ### Step 2️⃣: Test It Works (30 seconds)
 
 **Windows Users:**
-- Double-click `TEST_DETECTION.bat`
+- `scripts/setup/TEST_DETECTION.bat` calls `simple_demo.py` at the repository root, which is not checked in there. Use the Python command below instead.
 
 **Mac/Linux/Command Line:**
 
@@ -55,7 +55,7 @@ PYTHONPATH=. python scripts/utilities/simple_demo.py
 
 **Option A: Web Interface (Recommended)**
 
-**Windows:** Double-click `START_WEB_INTERFACE.bat`
+**Windows:** From the repository root, run `scripts\setup\START_WEB_INTERFACE.bat`
 
 **Mac/Linux:**
 ```bash
@@ -83,7 +83,7 @@ PYTHONPATH=. python scripts/utilities/simple_demo.py your_video.mp4
 
 ### 1. Analyze a Single Video
 ```bash
-PYTHONPATH=. python scripts/utilities/simple_demo.py sample_video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py test_videos/sample_video.mp4
 ```
 
 ### 2. Start Web Server
@@ -114,24 +114,24 @@ else:
 
 ### Path A: "Just Make It Work!" (5 minutes)
 
-1. Run: `INSTALL_DEPENDENCIES.bat` (Windows) or `pip install -r requirements.txt`
-2. Run: `START_WEB_INTERFACE.bat` (Windows) or `python api.py`
+1. Run: `scripts\setup\INSTALL_DEPENDENCIES.bat` from the repository root (Windows) or `pip install -r requirements.txt`
+2. Run: `scripts\setup\START_WEB_INTERFACE.bat` from the repository root (Windows) or `python api.py`
 3. Open: http://localhost:5000
 4. Upload a video
 5. Done! 🎉
 
 ### Path B: "I Want to Understand" (15 minutes)
 
-1. Read: `GETTING_STARTED.md` (comprehensive setup guide)
-2. Read: `USAGE_GUIDE.md` (detailed usage instructions)
+1. Read: `docs/setup/GETTING_STARTED.md` (comprehensive setup guide)
+2. Read: `docs/guides/USAGE_GUIDE.md` (detailed usage instructions)
 3. Test: `PYTHONPATH=. python scripts/utilities/simple_demo.py`
 4. Explore: Web interface
-5. Read: `QUICK_REFERENCE.md` for commands
+5. Read: `docs/guides/QUICK_REFERENCE.md` for commands
 
 ### Path C: "I'm a Developer" (30 minutes)
 
 1. Review: `README.md` (technical overview)
-2. Check: `API_Documentation.md` (API reference)
+2. Check: `docs/guides/API_Documentation.md` (API reference)
 3. Explore: Code in `ai_model/` folder
 4. Test: All detection methods
 5. Integrate: Into your application
@@ -146,21 +146,21 @@ You already have these **trained models**:
 |-------|------|------|---------|
 | ResNet50 | `ai_model/resnet_resnet50_best.pth` | ~90MB | Most reliable |
 | CNN Classifier | `ai_model/deepfake_classifier_best.pth` | ~50MB | Fast detection |
-| YOLO | `yolov8n.pt` | ~6MB | Face detection |
+| YOLO | `ai_model/yolov8n.pt` | ~6MB | Face detection |
 
 You have these **test videos**:
-- `sample_video.mp4`
-- `test_video_1.mp4`
-- `test_video_2.mp4`
-- `test_video_3.mp4`
+- `test_videos/sample_video.mp4`
+- `test_videos/test_video_1.mp4`
+- `test_videos/test_video_2.mp4`
+- `test_videos/test_video_3.mp4`
 - More in `test_batch_videos/` folder
 
 You have these **startup scripts**:
-- `quick_start.py` - Interactive startup
-- `simple_demo.py` - Quick testing
+- `scripts/utilities/quick_start.py` - Interactive startup
+- `scripts/utilities/simple_demo.py` - Quick testing
 - `api.py` - Web interface
-- `START_WEB_INTERFACE.bat` - Windows easy start
-- `TEST_DETECTION.bat` - Windows quick test
+- `scripts/setup/START_WEB_INTERFACE.bat` - Windows start, run from the repository root
+- `scripts/setup/TEST_DETECTION.bat` - calls `simple_demo.py` at the repository root; use the Python command instead
 
 ---
 
@@ -267,7 +267,7 @@ Here's what to do right now:
 **1. Install dependencies** (if not done)
 ```bash
 # Windows
-INSTALL_DEPENDENCIES.bat
+scripts\setup\INSTALL_DEPENDENCIES.bat
 
 # Mac/Linux
 pip install -r requirements.txt
@@ -276,7 +276,7 @@ pip install -r requirements.txt
 **2. Test it works**
 ```bash
 # Windows
-TEST_DETECTION.bat
+PYTHONPATH=. python scripts/utilities/simple_demo.py
 
 # Mac/Linux
 PYTHONPATH=. python scripts/utilities/simple_demo.py
@@ -285,7 +285,7 @@ PYTHONPATH=. python scripts/utilities/simple_demo.py
 **3. Start web interface**
 ```bash
 # Windows
-START_WEB_INTERFACE.bat
+scripts\setup\START_WEB_INTERFACE.bat
 
 # Mac/Linux
 python api.py

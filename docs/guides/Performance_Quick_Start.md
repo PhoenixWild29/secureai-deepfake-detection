@@ -229,7 +229,7 @@ Before running performance tests, ensure:
 ### **Troubleshooting Resources**
 - **Performance Reports**: Detailed analysis in `performance_results/`
 - **Monitoring Logs**: Real-time data in `performance_monitoring/`
-- **System Health (legacy Flask tree)**: `python main.py --mode=test --action=health`
+- **System Health (legacy Flask tree)**: `python main.py --mode=test --action=health` does not start on a current checkout. `main.py` imports `video_processing`, which lives under `archive/video_processing/`.
 - **System Health (rebuild API)**: `curl http://localhost:8000/health`
 - **Documentation**: Refer to `docs/testing/Performance_Validation_Framework.md`
 

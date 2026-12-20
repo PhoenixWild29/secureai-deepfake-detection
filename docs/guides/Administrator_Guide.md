@@ -5,6 +5,8 @@
 
 This comprehensive administrator guide covers system setup, configuration, maintenance, monitoring, and operational procedures for the SecureAI DeepFake Detection System.
 
+> **Repository note:** This repository does not check in a root `.env.example`. The `./scripts/*.sh` helpers named below (`create-user.sh`, `import-users.sh`, `health-check.sh`, backup and incident scripts, and the others in the maintenance sections) are not checked in. `kubectl` examples assume a cluster this repository does not define. Checked-in helpers live under `scripts/ops/`, `scripts/deployment/`, `scripts/diagnostic/`, and `scripts/utilities/`.
+
 ---
 
 ## 🎯 Overview
@@ -109,7 +111,8 @@ git clone https://github.com/your-org/secureai-deepfake-detection.git
 cd secureai-deepfake-detection
 
 # Configure environment
-cp .env.example .env
+# No root .env.example is checked in.
+touch .env
 nano .env  # Edit configuration
 
 # Deploy with Docker Compose
@@ -131,8 +134,7 @@ This repository does **not** ship a `k8s/` manifest tree. For local dependencies
 
 #### **Create User Account**
 ```bash
-# Using CLI
-./scripts/create-user.sh --email admin@company.com --role admin --first-name John --last-name Doe
+# scripts/create-user.sh is not checked in. Do not run this path.
 
 # Using API
 curl -X POST https://api.secureai.com/admin/users \
@@ -194,14 +196,8 @@ roles:
 
 #### **Bulk User Operations**
 ```bash
-# Import users from CSV
-./scripts/import-users.sh --file users.csv --send-invitations
-
-# Export user data
-./scripts/export-users.sh --format csv --output users_backup.csv
-
-# Deactivate multiple users
-./scripts/bulk-deactivate.sh --user-ids user1,user2,user3 --reason "account_cleanup"
+# These scripts are not checked in:
+# scripts/import-users.sh, scripts/export-users.sh, scripts/bulk-deactivate.sh
 ```
 
 ### **Authentication & Security**
@@ -665,7 +661,7 @@ fi
 echo "Starting full system recovery from $BACKUP_DATE..."
 
 # 1. Restore database
-./scripts/restore-database.sh "/backups/database/secureai_full_${BACKUP_DATE}.backup"
+# not checked in: scripts/restore-database.sh "/backups/database/secureai_full_${BACKUP_DATE}.backup"
 
 # 2. Restore file system
 tar -xzf "/backups/filesystem/secureai_files_${BACKUP_DATE}.tar.gz" -C /
@@ -695,7 +691,7 @@ echo "Full system recovery completed"
 echo "Starting daily maintenance..."
 
 # 1. Check system health
-./scripts/health-check.sh
+# not checked in: scripts/health-check.sh
 
 # 2. Clean up old logs
 find /var/log/secureai -name "*.log" -mtime +7 -delete
@@ -704,7 +700,7 @@ find /var/log/secureai -name "*.log" -mtime +7 -delete
 apt update && apt upgrade -y
 
 # 4. Backup database
-./scripts/backup-database.sh
+# not checked in: scripts/backup-database.sh
 
 # 5. Check disk space
 df -h | awk '$5 > 80 {print $0}'
@@ -732,10 +728,10 @@ psql -U secureai_admin -d secureai_production -c "VACUUM ANALYZE;"
 find /backups -name "*.backup" -mtime +30 -delete
 
 # 4. Update SSL certificates if needed
-./scripts/update-ssl.sh
+# not checked in: scripts/update-ssl.sh
 
 # 5. Performance analysis
-./scripts/performance-analysis.sh
+# not checked in: scripts/performance-analysis.sh
 
 echo "Weekly maintenance completed"
 ```
@@ -748,19 +744,19 @@ echo "Weekly maintenance completed"
 echo "Starting monthly maintenance..."
 
 # 1. Full system backup
-./scripts/full-backup.sh
+# not checked in: scripts/full-backup.sh
 
 # 2. Security audit
-./scripts/security-audit.sh
+# not checked in: scripts/security-audit.sh
 
 # 3. Performance review
-./scripts/performance-review.sh
+# not checked in: scripts/performance-review.sh
 
 # 4. Update documentation
-./scripts/update-docs.sh
+# not checked in: scripts/update-docs.sh
 
 # 5. Capacity planning
-./scripts/capacity-planning.sh
+# not checked in: scripts/capacity-planning.sh
 
 echo "Monthly maintenance completed"
 ```
@@ -853,7 +849,7 @@ SERVICES=("secureai-backend" "postgres" "redis")
 for service in "${SERVICES[@]}"; do
     if ! kubectl get deployment $service -n secureai | grep -q "Running"; then
         echo "CRITICAL: $service is not running"
-        ./scripts/create-incident.sh --severity critical --service $service
+        # not checked in: scripts/create-incident.sh --severity critical --service $service
     fi
 done
 
@@ -861,14 +857,14 @@ done
 CPU_USAGE=$(kubectl top nodes | awk 'NR>1 {sum+=$2} END {print sum/NR}')
 if (( $(echo "$CPU_USAGE > 80" | bc -l) )); then
     echo "WARNING: High CPU usage: $CPU_USAGE%"
-    ./scripts/create-incident.sh --severity high --type "performance"
+    # not checked in: scripts/create-incident.sh --severity high --type "performance"
 fi
 
 # Check disk space
 DISK_USAGE=$(df / | awk 'NR==2 {print $5}' | sed 's/%//')
 if [ $DISK_USAGE -gt 80 ]; then
     echo "WARNING: High disk usage: $DISK_USAGE%"
-    ./scripts/create-incident.sh --severity high --type "storage"
+    # not checked in: scripts/create-incident.sh --severity high --type "storage"
 fi
 ```
 
@@ -890,7 +886,7 @@ case $SEVERITY in
           -d "{\"text\":\"🚨 CRITICAL INCIDENT: $INCIDENT_ID - $DESCRIPTION\"}"
         
         # Send SMS alerts
-        ./scripts/send-sms.sh --to "+1234567890" --message "CRITICAL: $DESCRIPTION"
+        # not checked in: scripts/send-sms.sh --to "+1234567890" --message "CRITICAL: $DESCRIPTION"
         ;;
     "high")
         # Send email alerts
@@ -899,7 +895,7 @@ case $SEVERITY in
 esac
 
 # Update status page
-./scripts/update-status-page.sh --incident-id $INCIDENT_ID --status "investigating"
+# not checked in: scripts/update-status-page.sh --incident-id $INCIDENT_ID --status "investigating"
 ```
 
 ### **Post-Incident Procedures**

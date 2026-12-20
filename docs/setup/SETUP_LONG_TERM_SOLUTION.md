@@ -15,7 +15,7 @@ This is a **comprehensive, long-term solution** for video file management that w
 
 ### 2. Updated Core Functions
 - `detect_fake()` - Now uses VideoPathManager for reliable path resolution
-- `test_ensemble_comprehensive.py` - Uses VideoPathManager for video discovery
+- `scripts/test/test_ensemble_comprehensive.py` - Uses VideoPathManager for video discovery
 - `api.py` - Integrated VideoPathManager for upload handling
 
 ### 3. Docker Configuration
@@ -40,7 +40,7 @@ git pull origin master
 ```bash
 # On your server (use python3, not python)
 cd ~/secureai-deepfake-detection
-python3 setup_video_management.py
+python3 scripts/setup/setup_video_management.py
 ```
 
 This will:
@@ -64,7 +64,7 @@ docker compose -f docker-compose.https.yml up -d secureai-backend
 docker cp utils/video_paths.py secureai-backend:/app/utils/
 
 # Copy updated test script
-docker cp test_ensemble_comprehensive.py secureai-backend:/app/
+docker cp scripts/test/test_ensemble_comprehensive.py secureai-backend:/app/
 
 # Copy updated detect.py
 docker cp ai_model/detect.py secureai-backend:/app/ai_model/

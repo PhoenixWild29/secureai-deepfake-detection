@@ -52,7 +52,7 @@ All components of the Priority 1 MVP Ensemble Detector implementation have been 
 ## 🧪 Test Scripts
 
 ### ✅ Test Implementation
-- **`test_ensemble_detector.py`** ✓
+- **`scripts/test/test_ensemble_detector.py`** ✓
   - Comprehensive testing: ✓
   - Auto-finds test videos: ✓
   - Error handling: ✓
@@ -223,7 +223,7 @@ All components of the Priority 1 MVP Ensemble Detector implementation have been 
 
 2. **Test Detector**
    ```cmd
-   python test_ensemble_detector.py
+   PYTHONPATH=. python scripts/test/test_ensemble_detector.py
    ```
 
 3. **Set Up LAA-Net (Optional)**

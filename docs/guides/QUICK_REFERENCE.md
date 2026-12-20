@@ -163,7 +163,7 @@ docker-compose up
 pip install -r requirements.txt
 
 # 2. Test it works
-PYTHONPATH=. python scripts/utilities/simple_demo.py sample_video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py test_videos/sample_video.mp4
 
 # 3. Start using it
 python api.py

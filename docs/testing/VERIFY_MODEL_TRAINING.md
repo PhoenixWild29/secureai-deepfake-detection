@@ -32,9 +32,11 @@ else:
 
 ### Option 1: Run Benchmark Tests
 
+`scripts/test/test_enhanced_models.py` is not runnable on the current tree. It imports `EnsembleDetector` from `enhanced_detector`; that class is in `ai_model/ensemble_detector.py`. The container command below is recorded only as the historical invocation.
+
 ```bash
-# On your server, if test script is available
-docker exec -it -e PYTHONPATH=/app:/app/ai_model secureai-backend python scripts/test/test_enhanced_models.py --output_dir /tmp/benchmark_results
+# Not runnable as written
+# docker exec -it -e PYTHONPATH=/app:/app/ai_model secureai-backend python scripts/test/test_enhanced_models.py --output_dir /tmp/benchmark_results
 ```
 
 ### Option 2: Test on Sample Video

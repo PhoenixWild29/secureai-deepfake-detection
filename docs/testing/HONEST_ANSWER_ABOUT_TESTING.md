@@ -68,7 +68,7 @@
 ## What I Actually Tested
 
 ```bash
-python demo_test_runner.py
+PYTHONPATH=. python scripts/utilities/demo_test_runner.py
 ```
 
 **Result:**

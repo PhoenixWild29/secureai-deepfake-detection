@@ -83,14 +83,11 @@ python ai_model/train_enhanced.py --use_laa --use_clip --no_dm_aware
 ```
 
 ### Benchmark Models:
-```bash
-# test_enhanced_models.py imports detector modules without the ai_model. prefix,
-# and ai_model/detect.py falls back to `from ai_model...` so both paths are required.
-# Test enhanced models on multiple datasets
-PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py --test_datasets datasets/val datasets/test
+`scripts/test/test_enhanced_models.py` is not runnable on the current tree. It imports `EnsembleDetector` from `enhanced_detector`, but that class lives in `ai_model/ensemble_detector.py` (`enhanced_detector.py` defines `EnhancedDetector`). There is also no `datasets/test` directory; `datasets/val` is the checked-in split. Fixing the script is a code change, outside this docs update.
 
-# Compare model performance
-PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py --output_dir benchmark_results
+```bash
+# Not runnable as written. Shown only so the broken import is visible:
+# PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py --test_datasets datasets/val
 ```
 
 ## 🔧 Installation & Setup
@@ -179,14 +176,14 @@ PYTHONPATH=. python scripts/test/test_system.py
 
 ### Enhanced Detection API
 ```python
-from enhanced_detector import EnsembleDetector
+from ai_model.ensemble_detector import EnsembleDetector
 
-# Load enhanced model
-detector = EnsembleDetector(use_laa=True, use_clip=True, use_dm_aware=True)
+# Load ensemble model (CLIP + ResNet50; optional constructor args are on the class)
+detector = EnsembleDetector()
 
 # Detect deepfake in video
-result = detector.detect_video('path/to/video.mp4')
-print(f"Result: {result['prediction']} (confidence: {result['confidence']:.2f})")
+result = detector.detect('path/to/video.mp4')
+print(result)
 ```
 
 ### Web Interface
@@ -314,8 +311,8 @@ print(f"Stored on blockchain: {tx_hash}")
 # Legacy component smoke tests (repo-root imports)
 PYTHONPATH=. python scripts/test/test_system.py
 
-# Test enhanced models (bare ai_model/ imports plus detect.py package fallback)
-PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py
+# test_enhanced_models.py is not runnable: it imports EnsembleDetector from enhanced_detector
+# PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py
 
 # Test API helpers
 PYTHONPATH=. python scripts/test/test_api.py

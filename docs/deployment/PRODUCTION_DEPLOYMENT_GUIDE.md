@@ -49,7 +49,8 @@ git clone <your-repo-url>
 cd SecureAI-DeepFake-Detection
 
 # Create .env file
-cp .env.example .env
+# No root .env.example is checked in.
+touch .env
 nano .env  # Edit with your production settings
 ```
 

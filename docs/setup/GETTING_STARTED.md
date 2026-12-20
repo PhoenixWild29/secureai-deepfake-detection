@@ -33,7 +33,7 @@ pip3 install -r requirements.txt
 
 **Note:** This may take 5-10 minutes as it downloads PyTorch and other libraries.
 
-**Import path note:** Legacy helpers under `scripts/utilities/` and `scripts/test/` import `ai_model` and `integration` from the repository root. Run them from the repo root with `PYTHONPATH=.`. `test_enhanced_models.py` needs `PYTHONPATH=.:ai_model`: it imports detector modules without the `ai_model.` prefix, and `ai_model/detect.py` falls back to `from ai_model...`.
+**Import path note:** Legacy helpers under `scripts/utilities/` and `scripts/test/` import `ai_model` and `integration` from the repository root. Run them from the repo root with `PYTHONPATH=.`. `scripts/test/test_enhanced_models.py` is not runnable on the current tree because it imports `EnsembleDetector` from `enhanced_detector`.
 
 ### Step 2: Verify Installation
 
@@ -79,10 +79,10 @@ You'll see a beautiful web interface where you can:
 
 ### Quick Test with Sample Video
 
-If you have `sample_video.mp4` in your project folder:
+The checked-in sample clip is `test_videos/sample_video.mp4`:
 
 ```bash
-PYTHONPATH=. python scripts/utilities/simple_demo.py sample_video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py test_videos/sample_video.mp4
 ```
 
 You'll see output like:
@@ -91,7 +91,7 @@ You'll see output like:
 🎯 SecureAI DeepFake Detection - Simple Demo
 ======================================================================
 
-📹 Analyzing video: sample_video.mp4
+📹 Analyzing video: test_videos/sample_video.mp4
 📊 File size: 5.23 MB
 
 🔄 Starting analysis...
@@ -305,7 +305,7 @@ PYTHONPATH=. python scripts/utilities/quick_start.py
 
 Or dive right into testing:
 ```bash
-PYTHONPATH=. python scripts/utilities/simple_demo.py sample_video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py test_videos/sample_video.mp4
 ```
 
 

@@ -36,7 +36,7 @@ All scripts:
                             TEST SCRIPTS
 ================================================================================
 
-✅ test_ensemble_detector.py
+✅ scripts/test/test_ensemble_detector.py
    - Comprehensive testing
    - Auto-finds test videos
    - Clear output format
@@ -101,7 +101,7 @@ Both ready for LAA-Net submodule setup.
    install_ensemble_dependencies_fixed.bat
 
 2. Test the detector:
-   python test_ensemble_detector.py
+   PYTHONPATH=. python scripts/test/test_ensemble_detector.py
 
 3. (Optional) Set up LAA-Net:
    setup_laa_net_complete.bat

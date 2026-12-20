@@ -53,11 +53,7 @@ ls uat_environment/
 PYTHONPATH=scripts/utilities python uat_environment/start_uat.py
 ```
 
-This will:
-- ✅ Validate system health
-- ✅ Execute tests for all personas
-- ✅ Generate comprehensive reports
-- ✅ Provide pass/fail recommendations
+These commands load the archived config and import `uat_test_runner`. The legacy runner then stops: it launches `python main.py --mode=test --action=health`, and `main.py` imports `video_processing`, which is checked in only at `archive/video_processing/`. The legacy UAT runner cannot complete on the current tree. For the rebuild API, use `curl http://localhost:8000/health`.
 
 ### Step 3: Review Results
 After execution, check:
@@ -153,8 +149,8 @@ Edit: `uat_environment/config/uat_config.json`
 **Issue**: "Configuration file missing"
 **Solution**: Check that `uat_environment/config/uat_config.json` exists at the repository root.
 
-**Issue**: "Test execution fails"
-**Solution**: Verify system health with `python main.py --mode=test --action=health`
+**Issue**: "System health validation failed" / "UAT Execution Failed"
+**Solution**: The legacy runner calls `python main.py --mode=test --action=health`. `main.py` imports `video_processing`, and that package is archived at `archive/video_processing/`, not on the import path. The legacy UAT runner cannot complete on the current tree. For the rebuild API, use `curl http://localhost:8000/health`.
 
 **Issue**: "Low test scores"
 **Solution**: Review test scenarios and adjust success criteria if appropriate
@@ -191,7 +187,7 @@ cp -a archive/uat_environment ./uat_environment
 PYTHONPATH=scripts/utilities python uat_environment/start_uat.py
 ```
 
-This will execute the complete UAT process across all personas and provide comprehensive results for your system validation.
+Those commands place the harness and import the runner. The legacy UAT process cannot complete on the current tree because the health check cannot import `video_processing`.
 
 **Good luck with your User Acceptance Testing! 🚀**
 

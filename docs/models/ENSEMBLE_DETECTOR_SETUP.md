@@ -45,7 +45,7 @@ For full ensemble detection with LAA-Net:
 
 ```bash
 # Run the setup script
-python setup_laa_net.py
+python scripts/setup/setup_laa_net.py
 
 # Or manually:
 git submodule add https://github.com/10Ring/LAA-Net external/laa_net

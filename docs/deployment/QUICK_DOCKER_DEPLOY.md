@@ -64,8 +64,8 @@ cd ..
 ### Step 5: Create Environment File
 
 ```bash
-# Copy example file
-cp .env.example .env
+# No root .env.example is checked in. Create .env, then set the variables below.
+touch .env
 
 # Generate a secure secret key
 SECRET_KEY=$(openssl rand -hex 32)
@@ -260,7 +260,8 @@ chmod +x scripts/deployment/quick-deploy-docker.sh
 
 # OR manual deployment:
 cd secureai-guardian && npm install && npm run build && cd ..
-cp .env.example .env
+# No root .env.example is checked in.
+touch .env
 echo "SECRET_KEY=$(openssl rand -hex 32)" >> .env
 docker-compose -f docker-compose.quick.yml up -d
 ```
