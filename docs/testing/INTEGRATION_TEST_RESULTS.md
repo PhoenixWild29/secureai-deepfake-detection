@@ -1,7 +1,7 @@
 # ✅ Integration Test Results
 
 **Date**: December 29, 2025  
-**Test Script**: `test_integration.py`
+**Test Script**: `scripts/test/test_integration.py` (run with `PYTHONPATH=.`)
 
 ## Test Summary
 

@@ -59,8 +59,8 @@
 # Start backend server
 py api.py
 
-# Then run tests again
-py test_production_readiness.py
+# Then run tests again (script lives under scripts/test/; needs repo-root imports)
+PYTHONPATH=. py scripts/test/test_production_readiness.py
 ```
 
 ---
@@ -237,19 +237,19 @@ The application is ready for production use with real data processing.
 ## Running the Test Suite
 
 ```bash
-# Run all tests
-py test_production_readiness.py
+# Run all tests (from repository root)
+PYTHONPATH=. py scripts/test/test_production_readiness.py
 
 # Run with backend server (for full coverage)
 # Terminal 1: Start backend
 py api.py
 
 # Terminal 2: Run tests
-py test_production_readiness.py
+PYTHONPATH=. py scripts/test/test_production_readiness.py
 ```
 
 ---
 
-**Test Suite Created:** `test_production_readiness.py`  
+**Test Suite Created:** `scripts/test/test_production_readiness.py`  
 **Last Updated:** $(Get-Date -Format "yyyy-MM-dd")
 
