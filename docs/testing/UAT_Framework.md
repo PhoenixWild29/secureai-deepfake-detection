@@ -66,7 +66,10 @@ This comprehensive UAT framework is designed for three key personas: **Security 
 # Installation
 cd SecureAI-DeepFake-Detection
 pip install -r requirements.txt
-python main.py --mode=test
+# python main.py --mode=test does not start on a current checkout.
+# main.py imports video_processing from archive/video_processing/.
+# Rebuild API health: curl http://localhost:8000/health
+# Archived UAT harness: cd archive && python uat_environment/start_uat.py
 ```
 
 ### Test Data Requirements

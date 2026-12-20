@@ -7,7 +7,7 @@ Run these commands on your server:
 ```bash
 cd ~/secureai-deepfake-detection
 git pull origin master
-docker cp verify_resnet50_benchmark.py secureai-backend:/app/
+docker cp scripts/utilities/verify_resnet50_benchmark.py secureai-backend:/app/
 docker exec secureai-backend python3 /app/verify_resnet50_benchmark.py
 ```
 
@@ -70,7 +70,7 @@ git submodule update --init --recursive
 # Step 1: Verify ResNet
 cd ~/secureai-deepfake-detection
 git pull origin master
-docker cp verify_resnet50_benchmark.py secureai-backend:/app/
+docker cp scripts/utilities/verify_resnet50_benchmark.py secureai-backend:/app/
 docker exec secureai-backend python3 /app/verify_resnet50_benchmark.py
 
 # Step 2: Activate LAA-Net (after you have repository info)

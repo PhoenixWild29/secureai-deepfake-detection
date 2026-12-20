@@ -22,10 +22,10 @@ git pull origin master
 
 ```bash
 # Copy test script
-docker cp test_v13_loading.py secureai-backend:/app/
+docker cp scripts/test/test_v13_loading.py secureai-backend:/app/
 
 # Test V13
-docker exec secureai-backend python3 test_v13_loading.py
+docker exec secureai-backend python3 /app/test_v13_loading.py
 ```
 
 **Expected Output:**
@@ -39,10 +39,10 @@ docker exec secureai-backend python3 test_v13_loading.py
 
 ```bash
 # Copy test script
-docker cp test_ultimate_ensemble.py secureai-backend:/app/
+docker cp scripts/test/test_ultimate_ensemble.py secureai-backend:/app/
 
 # Test all models
-docker exec secureai-backend python3 test_ultimate_ensemble.py
+docker exec secureai-backend python3 /app/test_ultimate_ensemble.py
 ```
 
 **Expected Output:**
@@ -124,10 +124,10 @@ else:
 
 ```bash
 # Copy comprehensive test script
-docker cp test_comprehensive.py secureai-backend:/app/
+docker cp scripts/test/test_comprehensive.py secureai-backend:/app/
 
 # Run comprehensive test
-docker exec secureai-backend python3 test_comprehensive.py
+docker exec secureai-backend python3 /app/test_comprehensive.py
 ```
 
 ---
@@ -136,12 +136,12 @@ docker exec secureai-backend python3 test_comprehensive.py
 
 ### Test V13 Only
 ```bash
-cd ~/secureai-deepfake-detection && git pull origin master && docker cp test_v13_loading.py secureai-backend:/app/ && docker exec secureai-backend python3 test_v13_loading.py
+cd ~/secureai-deepfake-detection && git pull origin master && docker cp scripts/test/test_v13_loading.py secureai-backend:/app/ && docker exec secureai-backend python3 /app/test_v13_loading.py
 ```
 
 ### Test Ultimate Ensemble
 ```bash
-cd ~/secureai-deepfake-detection && git pull origin master && docker cp test_ultimate_ensemble.py secureai-backend:/app/ && docker exec secureai-backend python3 test_ultimate_ensemble.py
+cd ~/secureai-deepfake-detection && git pull origin master && docker cp scripts/test/test_ultimate_ensemble.py secureai-backend:/app/ && docker exec secureai-backend python3 /app/test_ultimate_ensemble.py
 ```
 
 ### Test on Video

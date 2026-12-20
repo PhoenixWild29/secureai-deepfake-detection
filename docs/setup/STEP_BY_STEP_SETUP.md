@@ -33,7 +33,7 @@ python -m pip install mtcnn>=0.1.1
 Run the test script:
 
 ```cmd
-python test_ensemble_detector.py
+PYTHONPATH=. python scripts/test/test_ensemble_detector.py
 ```
 
 Or test directly:
@@ -42,7 +42,7 @@ Or test directly:
 from ai_model.enhanced_detector import EnhancedDetector
 
 detector = EnhancedDetector()
-result = detector.detect('sample_video.mp4')
+result = detector.detect('test_videos/sample_video.mp4')
 print(result)
 ```
 
@@ -144,7 +144,7 @@ python -c "from ai_model.enhanced_detector import EnhancedDetector; print('Impor
 python -c "from ai_model.enhanced_detector import EnhancedDetector; d = EnhancedDetector(); print(f'Detector ready on {d.device}')"
 
 # Test 3: Full test
-python test_ensemble_detector.py
+PYTHONPATH=. python scripts/test/test_ensemble_detector.py
 ```
 
 ---

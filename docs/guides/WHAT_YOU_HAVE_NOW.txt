@@ -37,7 +37,7 @@ WHAT I ACTUALLY TESTED
 
 I physically ran your detection on sample_video.mp4:
 
-Command: python demo_test_runner.py
+Command: python scripts/utilities/demo_test_runner.py
 
 Result:
   Video: sample_video.mp4 (253KB)

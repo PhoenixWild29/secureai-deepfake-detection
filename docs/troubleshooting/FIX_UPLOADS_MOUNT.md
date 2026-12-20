@@ -55,7 +55,8 @@ docker compose -f docker-compose.https.yml restart secureai-backend
 The script found 4 videos in root directory (`test_video_*.mp4`). You can test with those:
 
 ```bash
-# Test with the 4 videos found in root
+# Copy then test. docker cp into /app/ writes /app/test_ensemble_comprehensive.py
+docker cp scripts/test/test_ensemble_comprehensive.py secureai-backend:/app/
 docker exec secureai-backend bash -c "MAX_TEST_VIDEOS=4 python /app/test_ensemble_comprehensive.py 2>&1 | grep -v 'CUDA error' | grep -v 'cuInit' | grep -v 'stream_executor'"
 ```
 

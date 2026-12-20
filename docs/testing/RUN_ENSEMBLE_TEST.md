@@ -6,7 +6,7 @@ If you don't have any videos, create simple test videos:
 
 ```bash
 # Copy the video creation script
-docker cp create_test_video.py secureai-backend:/app/
+docker cp scripts/utilities/create_test_video.py secureai-backend:/app/
 
 # Create test videos
 docker exec secureai-backend python /app/create_test_video.py
@@ -19,7 +19,8 @@ This will create 3 test videos in the `uploads/` directory.
 The comprehensive test script can work even without videos - it will tell you what to do:
 
 ```bash
-# Run the ensemble test
+# Copy then run. docker cp into /app/ writes /app/test_ensemble_comprehensive.py
+docker cp scripts/test/test_ensemble_comprehensive.py secureai-backend:/app/
 docker exec secureai-backend python /app/test_ensemble_comprehensive.py
 ```
 
@@ -41,7 +42,8 @@ If you have images in `datasets/train/` or `datasets/val/`, we can create a vide
 After creating test videos (Option 1), run:
 
 ```bash
-# Test ensemble on the created videos
+# Copy then run the freshly copied file
+docker cp scripts/test/test_ensemble_comprehensive.py secureai-backend:/app/
 docker exec secureai-backend python /app/test_ensemble_comprehensive.py
 ```
 

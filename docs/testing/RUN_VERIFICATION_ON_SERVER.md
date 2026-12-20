@@ -19,7 +19,7 @@ git pull origin master
 
 ```bash
 # Copy the verification script into the container
-docker cp verify_resnet50_benchmark.py secureai-backend:/app/
+docker cp scripts/utilities/verify_resnet50_benchmark.py secureai-backend:/app/
 ```
 
 ## Step 3: Run Verification
@@ -41,7 +41,7 @@ docker exec secureai-backend ls -la /app/verify_resnet50_benchmark.py
 docker exec secureai-backend python /app/verify_resnet50_benchmark.py
 
 # If it doesn't exist, copy it first
-docker cp verify_resnet50_benchmark.py secureai-backend:/app/
+docker cp scripts/utilities/verify_resnet50_benchmark.py secureai-backend:/app/
 docker exec secureai-backend python /app/verify_resnet50_benchmark.py
 ```
 
@@ -51,7 +51,7 @@ docker exec secureai-backend python /app/verify_resnet50_benchmark.py
 
 1. **Check if file exists on server:**
    ```bash
-   ls -la verify_resnet50_benchmark.py
+   ls -la scripts/utilities/verify_resnet50_benchmark.py
    ```
 
 2. **If file doesn't exist, pull from GitHub:**
@@ -61,12 +61,12 @@ docker exec secureai-backend python /app/verify_resnet50_benchmark.py
 
 3. **Verify file is there:**
    ```bash
-   ls -la verify_resnet50_benchmark.py
+   ls -la scripts/utilities/verify_resnet50_benchmark.py
    ```
 
 4. **Then copy to container:**
    ```bash
-   docker cp verify_resnet50_benchmark.py secureai-backend:/app/
+   docker cp scripts/utilities/verify_resnet50_benchmark.py secureai-backend:/app/
    ```
 
 ### If script can't find model file:

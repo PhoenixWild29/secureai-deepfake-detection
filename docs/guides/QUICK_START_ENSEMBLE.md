@@ -20,7 +20,7 @@ print(f"Confidence: {result['ensemble_fake_probability']:.4f}")
 
 ### Step 3: (Optional) Add LAA-Net for Full Ensemble
 ```bash
-python setup_laa_net.py
+python scripts/setup/setup_laa_net.py
 # Then download weights and update code (see ENSEMBLE_DETECTOR_SETUP.md)
 ```
 

@@ -54,8 +54,8 @@ This keeps your existing droplet and data.
    docker cp ai_model/deepfake_detector_v13.py secureai-backend:/app/ai_model/
    
    # Test V13 loading
-   docker cp test_v13_fixed.py secureai-backend:/app/
-   docker exec secureai-backend python3 test_v13_fixed.py
+   docker cp scripts/test/test_v13_fixed.py secureai-backend:/app/
+   docker exec secureai-backend python3 /app/test_v13_fixed.py
    ```
 
 ## Method 2: Create New Droplet (If Resize Fails)

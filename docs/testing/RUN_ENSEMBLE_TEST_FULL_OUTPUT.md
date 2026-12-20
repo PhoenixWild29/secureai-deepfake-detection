@@ -11,7 +11,8 @@ To test more videos, you can:
 ### Option 1: Test All Videos in uploads/ (up to 10 by default)
 
 ```bash
-# Set environment variable to test more videos
+# Copy then run. docker cp into /app/ writes /app/test_ensemble_comprehensive.py
+docker cp scripts/test/test_ensemble_comprehensive.py secureai-backend:/app/
 docker exec secureai-backend bash -c "MAX_TEST_VIDEOS=20 python /app/test_ensemble_comprehensive.py 2>&1 | grep -v 'CUDA error' | grep -v 'cuInit'"
 ```
 
@@ -21,6 +22,7 @@ The test might be running but output is being filtered. Try this to see progress
 
 ```bash
 # See all output except CUDA errors
+docker cp scripts/test/test_ensemble_comprehensive.py secureai-backend:/app/
 docker exec secureai-backend python /app/test_ensemble_comprehensive.py 2>&1 | grep -v "CUDA error" | grep -v "cuInit" | grep -v "stream_executor"
 ```
 
@@ -37,6 +39,7 @@ docker exec secureai-backend ps aux | grep python
 
 ```bash
 # Run with 5 minute timeout, see what we get
+docker cp scripts/test/test_ensemble_comprehensive.py secureai-backend:/app/
 timeout 300 docker exec secureai-backend python /app/test_ensemble_comprehensive.py 2>&1 | grep -v "CUDA error" | grep -v "cuInit"
 ```
 

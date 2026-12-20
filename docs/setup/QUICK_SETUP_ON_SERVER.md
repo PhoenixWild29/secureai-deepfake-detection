@@ -8,7 +8,7 @@ git pull origin master
 ## Step 2: Run Setup Script (Use python3)
 ```bash
 # Use python3, not python
-python3 setup_video_management.py
+python3 scripts/setup/setup_video_management.py
 ```
 
 This will create all necessary directories.
@@ -16,7 +16,7 @@ This will create all necessary directories.
 ## Step 3: Copy Files to Container ✅ (Already Done)
 ```bash
 docker cp utils/video_paths.py secureai-backend:/app/utils/
-docker cp test_ensemble_comprehensive.py secureai-backend:/app/
+docker cp scripts/test/test_ensemble_comprehensive.py secureai-backend:/app/
 docker cp ai_model/detect.py secureai-backend:/app/ai_model/
 docker cp api.py secureai-backend:/app/
 ```

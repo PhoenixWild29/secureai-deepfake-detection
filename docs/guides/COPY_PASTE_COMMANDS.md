@@ -483,10 +483,11 @@ python -m api.app
 Or, if you use a run script:
 
 ```powershell
-python run_api.py
+# run_api.py is not in this repository. Start the legacy Flask API with:
+python api.py
 ```
 
-(Use whichever file you normally use to start the API.)
+(Use `python api.py` for the legacy tree, or the rebuild API instructions in `README.rebuild.md`.)
 
 ---
 

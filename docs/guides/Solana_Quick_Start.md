@@ -28,7 +28,7 @@ solana airdrop 2
 ### Step 2: Run Complete Solana Integration Test
 ```bash
 # Execute comprehensive Solana blockchain testing
-python solana_integration_tester.py --cluster testnet
+python scripts/utilities/solana_integration_tester.py --cluster testnet
 ```
 
 This will:
@@ -193,7 +193,7 @@ Check the generated reports in:
 ### **Custom Solana Program Testing**
 ```bash
 # Test specific Solana program functions
-python -c "
+PYTHONPATH=scripts/utilities python -c "
 from solana_integration_tester import SolanaIntegrationTester
 tester = SolanaIntegrationTester()
 result = tester.test_solana_program_deployment()
@@ -204,7 +204,7 @@ print('Solana Program Status:', result['status'])
 ### **Solana Transaction Load Testing**
 ```bash
 # Test Solana performance under load
-python -c "
+PYTHONPATH=scripts/utilities python -c "
 from solana_integration_tester import SolanaIntegrationTester
 tester = SolanaIntegrationTester()
 result = tester.test_solana_transactions()
@@ -215,7 +215,7 @@ print('Transaction Status:', result['status'])
 ### **Solana Audit Trail Verification**
 ```bash
 # Verify Solana audit trail immutability
-python -c "
+PYTHONPATH=scripts/utilities python -c "
 from solana_integration_tester import SolanaIntegrationTester
 tester = SolanaIntegrationTester()
 result = tester.test_solana_audit_trail()
@@ -300,7 +300,7 @@ Your Solana integration testing framework is ready to ensure immutable audit tra
 
 **Setup**: Install Solana CLI and configure testnet access
 
-**Start with**: `python solana_integration_tester.py --cluster testnet`
+**Start with**: `python scripts/utilities/solana_integration_tester.py --cluster testnet`
 
 **Verify audit trails**: Test immutability and completeness on Solana
 

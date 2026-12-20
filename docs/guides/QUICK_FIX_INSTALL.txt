@@ -46,7 +46,7 @@ VERIFY IT WORKS:
 ========================================
 
 python -c "import open_clip; print('✓ open-clip-torch OK')"
-python test_ensemble_detector.py
+PYTHONPATH=. python scripts/test/test_ensemble_detector.py
 
 ========================================
 NOTES:

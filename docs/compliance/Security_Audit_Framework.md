@@ -263,27 +263,22 @@ Given the security-critical nature of deepfake detection systems, this framework
 
 ### Phase 1: Security Assessment Setup
 ```bash
-# Setup security testing environment
-python security_setup.py
+# security_setup.py, security_scanner.py, and security_reporter.py are not in this repository.
+# Run the checked-in auditor instead:
+python scripts/utilities/security_auditor.py
 ```
 
 ### Phase 2: Automated Security Scanning
-```bash
-# Run comprehensive security scans
-python security_scanner.py --full-scan
-```
+Use the same auditor output under `security_audit_results/`. There is no separate `security_scanner.py` in this repository.
 
 ### Phase 3: Penetration Testing
 ```bash
 # Execute penetration testing suite
-python penetration_tester.py --comprehensive
+python scripts/utilities/penetration_tester.py --comprehensive
 ```
 
 ### Phase 4: Security Report Generation
-```bash
-# Generate security audit report
-python security_reporter.py --detailed
-```
+The auditor and penetration tester write under `security_audit_results/` and `penetration_test_results/` when they run. There is no separate `security_reporter.py` in this repository.
 
 ---
 
