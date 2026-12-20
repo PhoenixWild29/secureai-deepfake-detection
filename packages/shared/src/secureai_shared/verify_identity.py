@@ -19,19 +19,20 @@ from urllib.request import Request, urlopen
 
 logger = logging.getLogger("secureai.verify.identity")
 
-_EMAIL = re.compile(r"^[^@\s,;<>]+@(?:[^@\s,;<>.]+\.)+[^@\s,;<>.]+$")
+_EMAIL = re.compile(r"^[^@\s,;<>\"']+@(?:[^@\s,;<>\"'.]+\.)+[^@\s,;<>\"'.]+$")
 _PHONE = re.compile(r"^\+?[0-9][0-9\-().\s]{5,31}$")
 _GMAIL_DOMAINS = frozenset({"gmail.com", "googlemail.com"})
-_MAILBOX_REJECT = frozenset(",;<>")
+_MAILBOX_REJECT = frozenset(",;<>\"'")
 
 
 def parse_single_mailbox(value: str) -> str | None:
     """Return one bare mailbox, or None when the value is not exactly that address.
 
-    SMTP header parsing drops a trailing comma or semicolon, so a stored
-    ``user@example.com,`` would deliver to ``user@example.com`` while identity
-    matching still saw a different string. Reject list punctuation and require
-    ``parseaddr`` to round-trip the same mailbox.
+    SMTP header parsing drops a trailing comma, semicolon, or quotes, so a
+    stored ``user@example.com,`` or ``"user"@example.com`` would deliver to
+    ``user@example.com`` while identity matching still saw a different string.
+    Reject list punctuation, quotes, angle brackets, and display names, and
+    require ``parseaddr`` to round-trip the same mailbox.
     """
 
     cleaned = value.strip()
@@ -118,11 +119,12 @@ def normalize_email(address: str) -> str:
     cleaned = address.strip().lower()
     if "<" in cleaned and ">" in cleaned:
         cleaned = cleaned[cleaned.rfind("<") + 1 : cleaned.rfind(">")].strip()
-    # Trailing list punctuation must not hide a requester match.
-    cleaned = cleaned.strip(" \t,;")
+    # Trailing list punctuation or quotes must not hide a requester match.
+    cleaned = cleaned.strip(" \t,;\"'")
     if "@" not in cleaned:
         return cleaned
     local, domain = cleaned.rsplit("@", 1)
+    local = local.strip("\"'")
     domain = _idna_domain(domain)
     if "+" in local:
         local = local.split("+", 1)[0]

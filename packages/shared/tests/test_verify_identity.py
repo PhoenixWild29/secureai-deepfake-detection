@@ -40,6 +40,7 @@ def test_normalize_email_variants() -> None:
     assert normalize_email("Name <a.b+x@Gmail.com>") == "ab@gmail.com"
     assert normalize_email("user@example.com,") == "user@example.com"
     assert normalize_email("user@example.com;") == "user@example.com"
+    assert normalize_email('"user"@example.com') == "user@example.com"
 
 
 def test_parse_single_mailbox_rejects_list_punctuation() -> None:
@@ -49,6 +50,7 @@ def test_parse_single_mailbox_rejects_list_punctuation() -> None:
     assert parse_single_mailbox("user@example.com;") is None
     assert parse_single_mailbox("user@example.com.") is None
     assert parse_single_mailbox("Name <user@example.com>") is None
+    assert parse_single_mailbox('"user"@example.com') is None
     assert parse_single_mailbox("user@example.com,other@evil.example") is None
 
 
@@ -79,6 +81,9 @@ def test_parse_and_match_email_phone_credential() -> None:
     )
     assert contact_matches_requester(
         contact=_Contact(email="user_dev@acme.example,"), identities=identities
+    )
+    assert contact_matches_requester(
+        contact=_Contact(email="user_dev@acme.example;"), identities=identities
     )
 
 

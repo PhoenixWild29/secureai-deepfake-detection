@@ -649,6 +649,166 @@ def test_clerk_mode_contact_enrollment_sends_email_without_returning_link(
         assert "/v/" in str(sender.calls[1]["body"])
 
 
+def _clerk_email_stack(tmp_path: Path):
+    pem = _attestation_pem()
+    sender = _RecordingEmailSender()
+    settings = make_settings(
+        tmp_path,
+        auth_mode="clerk",
+        clerk_issuer="https://example.clerk.accounts.dev",
+        clerk_secret_key="sk_test_clerk",
+        public_app_url="http://localhost:3000",
+        attestation_private_key=pem,
+        attestation_key_id="v1",
+        quota_mode="unlimited",
+        verify_delivery_provider="email",
+        verify_email_from="verify@secureai.example",
+        verify_smtp_host="smtp.example.com",
+        verify_account_hmac_secret="test-verify-hmac",
+        verify_callback_provider="stub",
+    )
+    verify = MemoryVerifyStore()
+    app = create_app(
+        settings=settings,
+        store=MemoryJobStore(),
+        queue=MemoryJobQueue(),
+        storage=FileSystemStorage(tmp_path),
+        billing=MemoryBillingStore(),
+        verify=verify,
+        verify_delivery=EmailDeliveryProvider(
+            from_address="verify@secureai.example",
+            smtp_host="smtp.example.com",
+            sender=sender,
+        ),
+        verify_challenges=MemoryChallengeCache(),
+    )
+    app.state.attestation_key = load_attestation_key(pem, "v1")
+    return app, verify, sender
+
+
+def _assert_clerk_self_approval_blocked(client, verify, org_id: str, sender) -> None:
+    identities = MemberIdentities(
+        emails=frozenset({"user_clerk@acme.example"}),
+        phones=frozenset(),
+    )
+    control = client.post(
+        "/v1/verify/contacts",
+        headers={"X-Org-Id": org_id},
+        json={"display_name": "Self", "email": "user_clerk@acme.example"},
+    )
+    assert control.status_code == 201, control.text
+    assert control.json()["email"] == "user_clerk@acme.example"
+    assert (control.json().get("delivery") or {}).get("link") is None
+    assert "/enroll/" not in control.text
+    assert sender.calls[-1]["to"] == "user_clerk@acme.example"
+    verify.complete_enrollment(
+        control.json()["id"],
+        credential_id="cred_self_clerk",
+        public_key="dGVzdA==",
+        sign_count=0,
+        aaguid="00000000-0000-0000-0000-000000000000",
+        transports=["internal"],
+    )
+    with patch(
+        "secureai_shared.verify_identity.fetch_clerk_user_identities",
+        return_value=identities,
+    ):
+        blocked = client.post(
+            "/v1/verify/requests",
+            headers={"X-Org-Id": org_id},
+            json={
+                "contact_id": control.json()["id"],
+                "action_type": "payment",
+                "amount": "10",
+                "currency": "USD",
+                "payee": "ACME",
+                "account_number": "1111222233334444",
+            },
+        )
+    assert blocked.status_code == 409
+    assert "belongs to the requester" in blocked.json()["detail"].lower()
+    assert "/v/" not in blocked.text
+
+
+def _clerk_client_with_user(app):
+    def fake_user():
+        from secureai_shared.models import AuthContext
+
+        return AuthContext(subject="user_clerk", mode="clerk")
+
+    from app.auth import require_user
+
+    app.dependency_overrides[require_user] = fake_user
+    return TestClient(app)
+
+
+def test_clerk_mode_contact_create_rejects_trailing_comma_email(tmp_path: Path) -> None:
+    """AUTH_MODE=clerk: trailing comma is 400; exact requester email still 409."""
+
+    app, verify, sender = _clerk_email_stack(tmp_path)
+    client = _clerk_client_with_user(app)
+    with client:
+        org = client.post("/v1/orgs", json={"name": "Clerk Org"})
+        assert org.status_code == 201
+        org_id = org.json()["id"]
+        before = len(sender.calls)
+        rejected = client.post(
+            "/v1/verify/contacts",
+            headers={"X-Org-Id": org_id},
+            json={"display_name": "Bypass", "email": "user_clerk@acme.example,"},
+        )
+        assert rejected.status_code == 400
+        assert "email" in rejected.json()["detail"].lower()
+        assert "/enroll/" not in rejected.text
+        assert len(sender.calls) == before
+        listed = client.get("/v1/verify/contacts", headers={"X-Org-Id": org_id})
+        assert listed.json() == []
+        _assert_clerk_self_approval_blocked(client, verify, org_id, sender)
+
+
+def test_clerk_mode_contact_create_rejects_trailing_semicolon_email(
+    tmp_path: Path,
+) -> None:
+    """AUTH_MODE=clerk: trailing semicolon is 400; exact requester email still 409."""
+
+    app, verify, sender = _clerk_email_stack(tmp_path)
+    client = _clerk_client_with_user(app)
+    with client:
+        org = client.post("/v1/orgs", json={"name": "Clerk Org"})
+        assert org.status_code == 201
+        org_id = org.json()["id"]
+        before = len(sender.calls)
+        rejected = client.post(
+            "/v1/verify/contacts",
+            headers={"X-Org-Id": org_id},
+            json={"display_name": "Bypass", "email": "user_clerk@acme.example;"},
+        )
+        assert rejected.status_code == 400
+        assert "email" in rejected.json()["detail"].lower()
+        assert "/enroll/" not in rejected.text
+        assert len(sender.calls) == before
+        listed = client.get("/v1/verify/contacts", headers={"X-Org-Id": org_id})
+        assert listed.json() == []
+        _assert_clerk_self_approval_blocked(client, verify, org_id, sender)
+
+
+def test_clerk_mode_contact_create_requires_clerk_auth(tmp_path: Path) -> None:
+    app, _verify, _sender = _clerk_email_stack(tmp_path)
+    client = TestClient(app)
+    with client:
+        missing = client.post(
+            "/v1/verify/contacts",
+            json={"display_name": "CFO", "email": "cfo@example.com"},
+        )
+        assert missing.status_code == 401
+        dev_bearer = client.post(
+            "/v1/verify/contacts",
+            headers={"Authorization": "Bearer dev"},
+            json={"display_name": "CFO", "email": "cfo@example.com"},
+        )
+        assert dev_bearer.status_code == 401
+
+
 def test_approve_evidence_includes_challenge_nonce_and_receipt_verifies(tmp_path: Path) -> None:
     client, _billing, verify = _stack(tmp_path)
     with client:
