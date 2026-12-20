@@ -530,19 +530,35 @@ class PerformanceValidator:
             paths.append(path)
 
         process = psutil.Process(os.getpid())
-        cpu_before = psutil.cpu_percent(interval=0.1)
+        process.cpu_percent(interval=None)
         mem_before = process.memory_info().rss
 
         successes = 0
         failures = 0
+        in_flight = 0
+        peak_in_flight = 0
+        lock = threading.Lock()
+        start_together = threading.Barrier(workers)
         started = time.perf_counter()
 
         def _run(path: Path) -> bool:
+            nonlocal in_flight, peak_in_flight
+            try:
+                start_together.wait(timeout=30)
+            except threading.BrokenBarrierError:
+                return False
+            with lock:
+                in_flight += 1
+                if in_flight > peak_in_flight:
+                    peak_in_flight = in_flight
             try:
                 detect_video(str(path), mode="cpu")
                 return True
             except Exception:
                 return False
+            finally:
+                with lock:
+                    in_flight -= 1
 
         with ThreadPoolExecutor(max_workers=workers) as executor:
             futures = [executor.submit(_run, path) for path in paths]
@@ -553,7 +569,7 @@ class PerformanceValidator:
                     failures += 1
 
         elapsed = max(time.perf_counter() - started, 1e-9)
-        cpu_after = psutil.cpu_percent(interval=0.1)
+        cpu_after = process.cpu_percent(interval=None)
         mem_after = process.memory_info().rss
 
         average_concurrent_throughput = (successes / elapsed) * 60.0
@@ -561,10 +577,11 @@ class PerformanceValidator:
         gpu_usage = self._read_gpu_utilization()
 
         return {
-            "max_concurrent_videos": workers if successes == workers else successes,
+            # Peak overlapping detect_video calls, not completed-job count.
+            "max_concurrent_videos": peak_in_flight,
             "average_concurrent_throughput": average_concurrent_throughput,
             "resource_utilization": {
-                "cpu_usage": max(cpu_before, cpu_after) / 100.0,
+                "cpu_usage": cpu_after / 100.0,
                 "memory_usage": max(mem_before, mem_after)
                 / max(psutil.virtual_memory().total, 1),
                 "gpu_usage": gpu_usage if gpu_usage is not None else 0.0,
@@ -642,16 +659,18 @@ class PerformanceValidator:
         """Sample RSS while running detect_video; read GPU util when present."""
         process = psutil.Process(os.getpid())
         samples: List[int] = []
+        cpu_samples: List[float] = []
         stop = threading.Event()
 
         def _sample() -> None:
+            process.cpu_percent(interval=None)
             while not stop.is_set():
                 samples.append(process.memory_info().rss)
+                cpu_samples.append(process.cpu_percent(interval=None))
                 time.sleep(0.05)
 
         sampler = threading.Thread(target=_sample, daemon=True)
         sampler.start()
-        cpu_started = psutil.cpu_percent(interval=None)
         try:
             for index in range(16):
                 kind = "flat" if index % 2 == 0 else "noisy"
@@ -661,8 +680,8 @@ class PerformanceValidator:
         finally:
             stop.set()
             sampler.join(timeout=2.0)
-            cpu_usage = psutil.cpu_percent(interval=0.2) / 100.0
-            _ = cpu_started  # initial call arms the meter
+            cpu_samples.append(process.cpu_percent(interval=None))
+            cpu_usage = (max(cpu_samples) if cpu_samples else 0.0) / 100.0
 
         if not samples:
             samples = [process.memory_info().rss]
