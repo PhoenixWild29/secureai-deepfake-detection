@@ -226,6 +226,10 @@ def fetch_clerk_user_identities(
         headers={
             "Authorization": f"Bearer {cleaned_secret}",
             "Content-Type": "application/json",
+            # api.clerk.com sits behind Cloudflare, which rejects the default
+            # "Python-urllib/x.y" User-Agent with 403 (error 1010). Send an
+            # explicit product User-Agent so requester identity lookup works.
+            "User-Agent": "secureai-verify/1.0",
         },
         method="GET",
     )
