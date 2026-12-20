@@ -11,7 +11,8 @@ import json
 import logging
 import re
 from dataclasses import dataclass
-from email.utils import parseaddr
+from email.message import EmailMessage
+from email.utils import getaddresses, parseaddr
 from typing import Any, Mapping
 import http.client
 from urllib.error import HTTPError, URLError
@@ -19,33 +20,43 @@ from urllib.request import Request, urlopen
 
 logger = logging.getLogger("secureai.verify.identity")
 
-_EMAIL = re.compile(r"^[^@\s,;<>\"']+@(?:[^@\s,;<>\"'.]+\.)+[^@\s,;<>\"'.]+$")
+# Unquoted dot-atom local part and DNS labels only. No leading/trailing/doubled dots.
+_DOT_ATOM = r"[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+"
+_EMAIL = re.compile(
+    rf"^{_DOT_ATOM}(?:\.{_DOT_ATOM})*@"
+    rf"[A-Za-z0-9](?:[A-Za-z0-9-]{{0,61}}[A-Za-z0-9])?"
+    rf"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{{0,61}}[A-Za-z0-9])?)+$"
+)
 _PHONE = re.compile(r"^\+?[0-9][0-9\-().\s]{5,31}$")
 _GMAIL_DOMAINS = frozenset({"gmail.com", "googlemail.com"})
-_MAILBOX_REJECT = frozenset(",;<>\"'")
+
+
+def _smtp_envelope_recipients(mailbox: str) -> list[str]:
+    message = EmailMessage()
+    message["To"] = mailbox
+    return [addr for _name, addr in getaddresses([str(message["To"])]) if addr]
 
 
 def parse_single_mailbox(value: str) -> str | None:
-    """Return one bare mailbox, or None when the value is not exactly that address.
+    """Return one canonical mailbox, or None when SMTP would rewrite it.
 
-    SMTP header parsing drops a trailing comma, semicolon, or quotes, so a
-    stored ``user@example.com,`` or ``"user"@example.com`` would deliver to
-    ``user@example.com`` while identity matching still saw a different string.
-    Reject list punctuation, quotes, angle brackets, and display names, and
-    require ``parseaddr`` to round-trip the same mailbox.
+    Accept only an unquoted dot-atom address. Require ``parseaddr`` and the
+    SMTP envelope from ``getaddresses`` to equal that same mailbox, so a
+    trailing backslash, comma, quote, or display name cannot deliver to a
+    different inbox than the stored value used for self-approval.
     """
 
     cleaned = value.strip()
     if not cleaned or len(cleaned) > 255:
         return None
-    if any(ch in cleaned for ch in _MAILBOX_REJECT):
+    if _EMAIL.fullmatch(cleaned) is None:
         return None
     name, addr = parseaddr(cleaned)
     if name or addr != cleaned:
         return None
-    if _EMAIL.fullmatch(addr) is None:
+    if _smtp_envelope_recipients(cleaned) != [cleaned]:
         return None
-    return addr
+    return cleaned
 
 
 @dataclass(frozen=True)
@@ -119,8 +130,8 @@ def normalize_email(address: str) -> str:
     cleaned = address.strip().lower()
     if "<" in cleaned and ">" in cleaned:
         cleaned = cleaned[cleaned.rfind("<") + 1 : cleaned.rfind(">")].strip()
-    # Trailing list punctuation or quotes must not hide a requester match.
-    cleaned = cleaned.strip(" \t,;\"'")
+    # Trailing rewrite characters must not hide a requester match.
+    cleaned = cleaned.strip(" \t,;\"'\\")
     if "@" not in cleaned:
         return cleaned
     local, domain = cleaned.rsplit("@", 1)
