@@ -84,12 +84,15 @@ python ai_model/train_enhanced.py --use_laa --use_clip --no_dm_aware
 
 ### Benchmark Models:
 ```bash
-# test_enhanced_models.py imports bare modules under ai_model/, so both paths are required.
-# datasets/val is checked in. There is no datasets/test directory in this repository.
-PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py --test_datasets datasets/val
+# Script adds the repo root to sys.path and imports ai_model.ensemble_detector.
+# Needs torch, OpenCV, and the ensemble's CLIP dependencies; enhanced load fails hard if CLIP cannot start.
+# Scores *.mp4 under <dataset>/real and <dataset>/fake. datasets/val holds jpg frames, not mp4s.
+# There is no datasets/test directory in this repository.
+PYTHONPATH=. python scripts/test/test_enhanced_models.py --test_datasets /path/to/mp4_dataset
 
-# Compare model performance
-PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py --output_dir benchmark_results
+# Compare model performance (writes benchmark_results/benchmark_<timestamp>/benchmark_summary.csv
+# only when at least one *.mp4 was scored)
+PYTHONPATH=. python scripts/test/test_enhanced_models.py --output_dir benchmark_results --test_datasets /path/to/mp4_dataset
 ```
 
 ## 🔧 Installation & Setup
@@ -313,8 +316,9 @@ print(f"Stored on blockchain: {tx_hash}")
 # Legacy component smoke tests
 PYTHONPATH=. python scripts/test/test_system.py
 
-# Test enhanced models
-PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py
+# Test enhanced models (defaults datasets/train and datasets/val are jpg frames;
+# the script scores *.mp4, so pass an mp4 dataset with real/ and fake/ folders)
+PYTHONPATH=. python scripts/test/test_enhanced_models.py --test_datasets /path/to/mp4_dataset
 
 # Test API helpers. This script looks for sample_video.mp4 in the current directory.
 # The checked-in clip is test_videos/sample_video.mp4.

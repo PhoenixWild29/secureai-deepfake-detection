@@ -34,7 +34,8 @@ else:
 
 ```bash
 # On your server, if test script is available
-docker exec -e PYTHONPATH=/app:/app/ai_model -w /app -it secureai-backend python scripts/test/test_enhanced_models.py --output_dir /tmp/benchmark_results
+# Scores *.mp4 under each dataset's real/ and fake/ folders. datasets/val holds jpg frames.
+docker exec -e PYTHONPATH=/app -w /app -it secureai-backend python scripts/test/test_enhanced_models.py --output_dir /tmp/benchmark_results --test_datasets /path/to/mp4_dataset
 ```
 
 ### Option 2: Test on Sample Video

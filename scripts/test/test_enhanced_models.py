@@ -3,6 +3,7 @@
 Test Enhanced Deepfake Detection Models
 Evaluate performance on advanced datasets from reviewed repositories
 """
+import sys
 import torch
 import numpy as np
 import cv2
@@ -18,9 +19,15 @@ import seaborn as sns
 import pandas as pd
 from tqdm import tqdm
 
-from ensemble_detector import EnsembleDetector
-from deepfake_classifier import DeepfakeClassifier
-from detect import detect_fake, benchmark_models
+# Nested under scripts/test/; put the repository root on sys.path so
+# ai_model.* package imports work and EnsembleDetector relative imports resolve.
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from ai_model.ensemble_detector import EnsembleDetector
+from ai_model.deepfake_classifier import DeepfakeClassifier
+from ai_model.detect import detect_fake, benchmark_models
 
 class ModelEvaluator:
     """Evaluate deepfake detection models on test datasets"""
@@ -37,17 +44,16 @@ class ModelEvaluator:
         """Load all models"""
         print("Loading models...")
 
-        # Load enhanced ensemble model
+        # Load enhanced ensemble model. EnsembleDetector is not an nn.Module and
+        # loads its own sub-models; --enhanced_model only gates whether we try.
         if 'enhanced' in model_paths:
             try:
-                # EnsembleDetector is not a torch.nn.Module; it loads sub-models itself.
                 self.models['enhanced'] = EnsembleDetector(
                     device=str(self.device)
                 )
                 print("✅ Loaded enhanced ensemble model")
             except Exception as e:
-                print(f"❌ Failed to load enhanced model: {e}")
-
+                raise RuntimeError(f"Failed to load enhanced model: {e}") from e
         # Load CNN model
         if 'cnn' in model_paths:
             try:
@@ -95,16 +101,16 @@ class ModelEvaluator:
         frames_tensor = []
         for frame in frames:
             frame_tensor = torch.from_numpy(frame).float().permute(2, 0, 1) / 255.0
-            # Normalize with ImageNet stats
-            frame_tensor = torch.nn.functional.normalize(
-                frame_tensor, mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]
-            )
+            # ImageNet channel-wise normalize (F.normalize is L2, not mean/std).
+            mean = torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1)
+            std = torch.tensor([0.229, 0.224, 0.225]).view(3, 1, 1)
+            frame_tensor = (frame_tensor - mean) / std
             frames_tensor.append(frame_tensor)
 
         return torch.stack(frames_tensor).unsqueeze(0)  # Add batch dimension
 
-    def predict_video(self, video_path: str, model_name: str) -> Tuple[int, float]:
-        """Predict if video is fake using specified model"""
+    def predict_video(self, video_path: str, model_name: str) -> Optional[Tuple[int, float]]:
+        """Predict if video is fake. Returns None when detection fails."""
         if model_name not in self.models:
             raise ValueError(f"Model {model_name} not loaded")
 
@@ -112,26 +118,38 @@ class ModelEvaluator:
 
         if model_name == 'enhanced':
             # EnsembleDetector.detect() opens the video itself (not a tensor forward).
-            result = model.detect(video_path)
+            try:
+                result = model.detect(video_path)
+            except Exception as e:
+                print(f"⚠️  Enhanced detection exception on {video_path}: {e}")
+                return None
             if result.get('error'):
-                return 0, 0.5
+                print(f"⚠️  Enhanced detection error on {video_path}: {result.get('error')}")
+                return None
             prediction = 1 if result.get('is_deepfake') else 0
             confidence = float(result.get('confidence', 0.5))
             return prediction, confidence
 
-        # Extract and preprocess frames for torch nn.Module models
-        frames = self.extract_frames(video_path)
-        if not frames:
-            return 0, 0.5  # Default to real with 0.5 confidence
-
-        frames_tensor = self.preprocess_frames(frames).to(self.device)
-
-        with torch.no_grad():
-            if model_name == 'cnn':
-                # CNN model has predict_video method
-                prediction, confidence = model.predict_video(frames_tensor.squeeze(0))
+        if model_name == 'cnn':
+            # DeepfakeClassifier is an nn.Module; score frames with forward().
+            frames = self.extract_frames(video_path)
+            if not frames:
+                print(f"⚠️  No frames extracted from {video_path}")
+                return None
+            try:
+                frames_tensor = self.preprocess_frames(frames).to(self.device).squeeze(0)
+                with torch.no_grad():
+                    outputs = model(frames_tensor)
+                    probs = torch.softmax(outputs, dim=1).mean(dim=0)
+                    prediction = int(torch.argmax(probs).item())
+                    confidence = float(probs[prediction].item())
                 return prediction, confidence
-            return 0, 0.5
+            except Exception as e:
+                print(f"⚠️  CNN detection exception on {video_path}: {e}")
+                return None
+
+        print(f"⚠️  Unsupported model for prediction: {model_name}")
+        return None
 
     def evaluate_dataset(self, dataset_path: str, model_name: str) -> Dict:
         """Evaluate model on a dataset"""
@@ -144,39 +162,52 @@ class ModelEvaluator:
             'predictions': [],
             'labels': [],
             'confidences': [],
-            'processing_times': []
+            'processing_times': [],
+            'errors': [],
         }
+
+        def _record(video_file: Path, label: int) -> None:
+            start_time = time.time()
+            outcome = self.predict_video(str(video_file), model_name)
+            processing_time = time.time() - start_time
+            if outcome is None:
+                results['errors'].append(str(video_file))
+                return
+            pred, conf = outcome
+            results['predictions'].append(pred)
+            results['labels'].append(label)
+            results['confidences'].append(conf)
+            results['processing_times'].append(processing_time)
 
         # Evaluate real videos
         real_dir = dataset_path / 'real'
         if real_dir.exists():
             for video_file in tqdm(list(real_dir.glob('*.mp4')), desc=f'{model_name} - Real videos'):
-                start_time = time.time()
-                pred, conf = self.predict_video(str(video_file), model_name)
-                processing_time = time.time() - start_time
-
-                results['predictions'].append(pred)
-                results['labels'].append(0)  # 0 = real
-                results['confidences'].append(conf)
-                results['processing_times'].append(processing_time)
+                _record(video_file, 0)  # 0 = real
 
         # Evaluate fake videos
         fake_dir = dataset_path / 'fake'
         if fake_dir.exists():
             for video_file in tqdm(list(fake_dir.glob('*.mp4')), desc=f'{model_name} - Fake videos'):
-                start_time = time.time()
-                pred, conf = self.predict_video(str(video_file), model_name)
-                processing_time = time.time() - start_time
+                _record(video_file, 1)  # 1 = fake
 
-                results['predictions'].append(pred)
-                results['labels'].append(1)  # 1 = fake
-                results['confidences'].append(conf)
-                results['processing_times'].append(processing_time)
+        if results['errors']:
+            print(
+                f"⚠️  Skipped {len(results['errors'])} failed detections "
+                f"for {model_name} on {dataset_path.name} (not scored as real)"
+            )
 
         return results
 
     def calculate_metrics(self, results: Dict) -> Dict:
         """Calculate evaluation metrics"""
+        if not results['predictions']:
+            raise ValueError(
+                f"No successful predictions for {results.get('model')} "
+                f"on {results.get('dataset')} "
+                f"({len(results.get('errors', []))} detection errors)"
+            )
+
         predictions = np.array(results['predictions'])
         labels = np.array(results['labels'])
         confidences = np.array(results['confidences'])
@@ -212,7 +243,8 @@ class ModelEvaluator:
             'avg_processing_time': avg_time,
             'fps': fps,
             'confusion_matrix': cm.tolist(),
-            'classification_report': report
+            'classification_report': report,
+            'error_count': len(results.get('errors', [])),
         }
 
         return metrics
@@ -287,6 +319,13 @@ class ModelEvaluator:
 
                 try:
                     result = self.evaluate_dataset(dataset_path, model_name)
+                    if not result['predictions']:
+                        print(
+                            f"⚠️  No scored videos for {model_name} on {dataset_path} "
+                            f"(script looks for *.mp4 under real/ and fake/; "
+                            f"{len(result.get('errors', []))} detection errors)"
+                        )
+                        continue
                     all_results.append(result)
 
                     # Save individual results
@@ -299,6 +338,9 @@ class ModelEvaluator:
 
         # Calculate and save metrics
         summary_results = []
+        if not all_results:
+            print("❌ No benchmark results: no scored *.mp4 files under the given datasets.")
+            return summary_results
         for result in all_results:
             metrics = self.calculate_metrics(result)
             summary_result = {
@@ -344,20 +386,25 @@ def main():
     # Find model paths (handle wildcards)
     model_paths = {}
 
+    # EnsembleDetector loads its own sub-model weights; it does not consume
+    # --enhanced_model as an nn.Module checkpoint. Always evaluate the ensemble.
+    # If a checkpoint path is given and exists, record it for the run log only.
+    enhanced_note = 'ensemble (self-loaded weights)'
     if args.enhanced_model:
         enhanced_path = Path(args.enhanced_model)
         if enhanced_path.exists():
-            model_paths['enhanced'] = str(enhanced_path)
+            enhanced_note = str(enhanced_path)
         else:
-            # Try to find latest enhanced model
             training_runs = Path('training_runs')
             if training_runs.exists():
                 enhanced_dirs = list(training_runs.glob('enhanced_*'))
                 if enhanced_dirs:
                     latest_dir = max(enhanced_dirs, key=lambda x: x.stat().st_mtime)
-                    best_model = latest_dir / 'best_model.pth'
-                    if best_model.exists():
-                        model_paths['enhanced'] = str(best_model)
+                    for candidate in (latest_dir / 'best_model.pth', latest_dir / 'final_model.pth'):
+                        if candidate.exists():
+                            enhanced_note = str(candidate)
+                            break
+    model_paths['enhanced'] = enhanced_note
 
     if args.cnn_model and Path(args.cnn_model).exists():
         model_paths['cnn'] = args.cnn_model
@@ -369,7 +416,11 @@ def main():
     print(f"Found models: {model_paths}")
 
     # Create evaluator
-    evaluator = ModelEvaluator(model_paths, args.device)
+    try:
+        evaluator = ModelEvaluator(model_paths, args.device)
+    except RuntimeError as e:
+        print(f"❌ {e}")
+        sys.exit(1)
 
     # Run benchmarking
     results = evaluator.benchmark_all(args.test_datasets, args.output_dir)

@@ -280,11 +280,13 @@ The code references these standard benchmarks:
 ### Test on Known Datasets
 
 ```bash
-# Run benchmark tests
-PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py --output_dir benchmark_results
+# Run benchmark tests (repo-root imports; script also inserts the repo root itself)
+# Default datasets are datasets/train and datasets/val (jpg frames). This script
+# scores *.mp4 under real/ and fake/, so those defaults produce no scored videos.
+PYTHONPATH=. python scripts/test/test_enhanced_models.py --output_dir benchmark_results --test_datasets /path/to/mp4_dataset
 
-# Check accuracy metrics
-cat benchmark_results/metrics.json
+# Check accuracy metrics (timestamped run directory; omitted if nothing was scored)
+cat benchmark_results/benchmark_*/benchmark_summary.csv
 ```
 
 ### Expected Metrics
