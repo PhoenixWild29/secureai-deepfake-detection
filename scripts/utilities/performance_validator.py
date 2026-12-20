@@ -1,38 +1,52 @@
 #!/usr/bin/env python3
 """
 Performance Validator for SecureAI DeepFake Detection System
-Validates system performance against stated targets:
+
+Measures the rebuild CPU detector (packages/detector) against the stated
+targets. Targets are not lowered here:
+
 - 95% detection accuracy
 - <100ms per frame processing
-- System throughput and resource utilization
+- ≥10 videos per minute throughput
+- system throughput and resource utilization
+
+Accuracy is fixture classification for the rebuild heuristic (synthetic
+flat clips labeled real; high-frequency noise labeled fake). That matches
+packages/detector unit tests. It is not a Celeb-DF++ / FaceForensics++
+benchmark; README.rebuild.md says the CPU detector has no published
+labeled-set accuracy.
 """
 
-import os
-import sys
-import time
-import json
+from __future__ import annotations
+
 import logging
+import os
 import statistics
-import psutil
-import threading
-from pathlib import Path
-from datetime import datetime, timedelta
-from typing import Dict, List, Any, Optional, Tuple
-import numpy as np
-import pandas as pd
-from concurrent.futures import ThreadPoolExecutor, as_completed
 import subprocess
+import sys
+import tempfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+import numpy as np
+import psutil
+
+# Detector samples at most this many frames per clip (packages/detector/cpu.py).
+_DETECTOR_SAMPLE_LIMIT = 8
+
 
 class PerformanceValidator:
-    """
-    Comprehensive performance validation for the SecureAI system
-    """
-    
+    """Measure rebuild detector performance against fixed product targets."""
+
     def __init__(self, output_dir: str = "performance_results"):
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(exist_ok=True)
-        
-        # Performance targets
+
+        # Performance targets — do not lower, remove, or bypass.
         self.targets = {
             "detection_accuracy": 0.95,  # 95%
             "frame_processing_time": 0.100,  # 100ms
@@ -42,72 +56,80 @@ class PerformanceValidator:
             "false_positive_rate": 0.05,  # 5%
             "end_to_end_processing": 30,  # 30 seconds per video
             "concurrent_processing": 10,  # 10 simultaneous videos
-            "system_uptime": 0.999  # 99.9%
+            "system_uptime": 0.999,  # 99.9%
         }
-        
-        # Setup logging
+
         self.setup_logging()
         self.logger = logging.getLogger(__name__)
-        
-        # Performance metrics storage
-        self.accuracy_metrics = []
-        self.speed_metrics = []
-        self.system_metrics = []
-        self.resource_metrics = []
-        
-        # Test data configuration
+
+        self.accuracy_metrics: List[Any] = []
+        self.speed_metrics: List[Any] = []
+        self.system_metrics: List[Any] = []
+        self.resource_metrics: List[Any] = []
+
         self.test_config = self.load_test_configuration()
-        
-    def setup_logging(self):
+        self._ci_mode = os.environ.get("PERFORMANCE_TEST_MODE", "").lower() == "ci"
+
+    def setup_logging(self) -> None:
         """Setup logging configuration"""
-        log_file = self.output_dir / f"performance_validation_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
-        
+        log_file = self.output_dir / (
+            f"performance_validation_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
+        )
+
         logging.basicConfig(
             level=logging.INFO,
-            format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-            handlers=[
-                logging.FileHandler(log_file),
-                logging.StreamHandler()
-            ]
+            format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+            handlers=[logging.FileHandler(log_file), logging.StreamHandler()],
         )
-    
+
     def load_test_configuration(self) -> Dict[str, Any]:
-        """Load performance test configuration"""
-        config = {
+        """Load performance test configuration (sample sizes for real runs)."""
+        # CI keeps wall time short; local/manual can use larger fixture sets.
+        ci = os.environ.get("PERFORMANCE_TEST_MODE", "").lower() == "ci"
+        authentic_count = 20 if ci else 40
+        deepfake_count = 20 if ci else 40
+        return {
             "test_datasets": {
                 "authentic_videos": {
-                    "count": 500,
-                    "sources": ["Celeb-DF++", "FaceForensics++", "DF40"],
-                    "quality_levels": ["high", "medium", "low"],
-                    "resolutions": ["1920x1080", "1280x720", "640x480"]
+                    "count": authentic_count,
+                    "sources": ["synthetic_flat_fixture"],
+                    "quality_levels": ["synthetic"],
+                    "resolutions": ["64x64"],
                 },
                 "deepfake_videos": {
-                    "count": 500,
-                    "techniques": ["face_swap", "voice_cloning", "lip_sync", "full_body"],
-                    "quality_levels": ["high", "medium", "low"],
-                    "resolutions": ["1920x1080", "1280x720", "640x480"]
-                }
+                    "count": deepfake_count,
+                    "techniques": ["high_frequency_noise_fixture"],
+                    "quality_levels": ["synthetic"],
+                    "resolutions": ["64x64"],
+                },
             },
             "performance_tests": {
                 "accuracy_test": {
                     "duration_minutes": 120,
                     "expected_accuracy": 0.95,
-                    "max_false_positive": 0.05
+                    "max_false_positive": 0.05,
                 },
                 "speed_test": {
                     "duration_minutes": 60,
                     "max_frame_time": 0.100,
-                    "max_video_time": 30
+                    "max_video_time": 30,
+                    "clip_count": 24 if ci else 48,
                 },
                 "concurrent_test": {
                     "duration_minutes": 60,
                     "max_concurrent": 10,
-                    "expected_throughput": 10
-                }
-            }
+                    "expected_throughput": 10,
+                },
+            },
+            "measurement": {
+                "mode": "rebuild_cpu_detector",
+                "accuracy_basis": (
+                    "synthetic fixture labels (flat→real, noise→fake); "
+                    "not a labeled deepfake benchmark"
+                ),
+            },
         }
-        return config
-    
+
     def validate_system_health(self) -> bool:
         """Validate system health before performance testing.
 
@@ -153,10 +175,11 @@ class PerformanceValidator:
             if result.stdout.strip():
                 self.logger.info(f"Health entry point: {result.stdout.strip()}")
 
-            # Check system resources
             memory = psutil.virtual_memory()
             if memory.available < self.targets["memory_usage"]:
-                self.logger.warning(f"⚠️  Limited memory available: {memory.available / (1024**3):.1f}GB")
+                self.logger.warning(
+                    f"⚠️  Limited memory available: {memory.available / (1024**3):.1f}GB"
+                )
 
             self.logger.info("✅ System health validation passed")
             return True
@@ -164,25 +187,77 @@ class PerformanceValidator:
         except Exception as e:
             self.logger.error(f"❌ System health validation failed: {str(e)}")
             return False
-    
+
+    def _import_detector(self):
+        try:
+            from detector import detect_video
+
+            return detect_video
+        except ImportError as exc:
+            raise RuntimeError(
+                "Rebuild detector import failed. Install packages/detector "
+                f"(pip install -e packages/detector). ({exc})"
+            ) from exc
+
+    def _write_fixture(self, path: Path, kind: str, frames: int = 8, size: int = 64) -> None:
+        import cv2
+
+        writer = cv2.VideoWriter(
+            str(path), cv2.VideoWriter_fourcc(*"MJPG"), 8, (size, size)
+        )
+        if not writer.isOpened():
+            raise RuntimeError(f"could not open VideoWriter for {path}")
+        rng = np.random.default_rng(abs(hash(path.name)) % (2**32))
+        try:
+            for _ in range(frames):
+                if kind == "flat":
+                    frame = np.full((size, size, 3), 128, dtype=np.uint8)
+                else:
+                    frame = rng.integers(0, 256, (size, size, 3), dtype=np.uint8)
+                writer.write(frame)
+        finally:
+            writer.release()
+
+    def _build_fixture_set(self, root: Path) -> List[Tuple[Path, str]]:
+        """Build labeled synthetic clips for the rebuild CPU heuristic."""
+        authentic_n = int(self.test_config["test_datasets"]["authentic_videos"]["count"])
+        deepfake_n = int(self.test_config["test_datasets"]["deepfake_videos"]["count"])
+        fixtures: List[Tuple[Path, str]] = []
+        for index in range(authentic_n):
+            path = root / f"authentic_flat_{index:03d}.avi"
+            self._write_fixture(path, "flat")
+            fixtures.append((path, "real"))
+        for index in range(deepfake_n):
+            path = root / f"deepfake_noise_{index:03d}.avi"
+            self._write_fixture(path, "noisy")
+            fixtures.append((path, "fake"))
+        return fixtures
+
     def run_accuracy_validation(self) -> Dict[str, Any]:
-        """Run accuracy validation tests"""
+        """Run accuracy validation against rebuild detector fixtures."""
         self.logger.info("🎯 Starting Accuracy Validation...")
-        
-        accuracy_results = {
+        self.logger.info(
+            "  Accuracy basis: synthetic fixture labels for packages/detector "
+            "(flat→real, high-frequency noise→fake). Not a labeled deepfake benchmark."
+        )
+
+        accuracy_results: Dict[str, Any] = {
             "test_type": "accuracy_validation",
             "start_time": datetime.now().isoformat(),
             "metrics": {},
-            "status": "running"
+            "status": "running",
+            "measurement": "rebuild_cpu_detector",
         }
-        
+
         try:
-            # Simulate accuracy testing (replace with actual implementation)
-            self.logger.info("  📊 Running accuracy tests on test datasets...")
-            
-            # Mock accuracy results - replace with actual testing
-            test_results = self.simulate_accuracy_testing()
-            
+            detect_video = self._import_detector()
+            with tempfile.TemporaryDirectory(prefix="secureai-perf-acc-") as tmp:
+                fixtures = self._build_fixture_set(Path(tmp))
+                self.logger.info(
+                    f"  📊 Scoring {len(fixtures)} synthetic clips with DETECTOR_MODE=cpu..."
+                )
+                test_results = self.measure_accuracy(detect_video, fixtures)
+
             accuracy_results["metrics"] = {
                 "overall_accuracy": test_results["overall_accuracy"],
                 "true_positive_rate": test_results["true_positive_rate"],
@@ -191,59 +266,74 @@ class PerformanceValidator:
                 "false_negative_rate": test_results["false_negative_rate"],
                 "f1_score": test_results["f1_score"],
                 "precision": test_results["precision"],
-                "recall": test_results["recall"]
+                "recall": test_results["recall"],
+                "samples": test_results["samples"],
+                "accuracy_basis": self.test_config["measurement"]["accuracy_basis"],
             }
-            
-            # Validate against targets
+
             accuracy_results["target_achievement"] = {
-                "accuracy_target_met": test_results["overall_accuracy"] >= self.targets["detection_accuracy"],
-                "false_positive_target_met": test_results["false_positive_rate"] <= self.targets["false_positive_rate"],
+                "accuracy_target_met": test_results["overall_accuracy"]
+                >= self.targets["detection_accuracy"],
+                "false_positive_target_met": test_results["false_positive_rate"]
+                <= self.targets["false_positive_rate"],
                 "overall_target_met": (
-                    test_results["overall_accuracy"] >= self.targets["detection_accuracy"] and
-                    test_results["false_positive_rate"] <= self.targets["false_positive_rate"]
-                )
+                    test_results["overall_accuracy"] >= self.targets["detection_accuracy"]
+                    and test_results["false_positive_rate"]
+                    <= self.targets["false_positive_rate"]
+                ),
             }
-            
-            accuracy_results["status"] = "passed" if accuracy_results["target_achievement"]["overall_target_met"] else "failed"
-            
-            self.logger.info(f"✅ Accuracy validation completed: {test_results['overall_accuracy']:.2%}")
-            
+
+            accuracy_results["status"] = (
+                "passed"
+                if accuracy_results["target_achievement"]["overall_target_met"]
+                else "failed"
+            )
+            self.logger.info(
+                f"✅ Accuracy validation completed: {test_results['overall_accuracy']:.2%}"
+            )
+
         except Exception as e:
             self.logger.error(f"❌ Accuracy validation failed: {str(e)}")
             accuracy_results["status"] = "failed"
             accuracy_results["error"] = str(e)
-        
+
         accuracy_results["end_time"] = datetime.now().isoformat()
         return accuracy_results
-    
-    def simulate_accuracy_testing(self) -> Dict[str, float]:
-        """Simulate accuracy testing results (replace with actual implementation)"""
-        # This is a mock implementation - replace with actual accuracy testing
-        
-        # Simulate results based on typical deepfake detection performance
-        base_accuracy = 0.92  # Base accuracy
-        variation = 0.05  # ±5% variation
-        
-        # Add some realistic variation
-        overall_accuracy = base_accuracy + np.random.normal(0, variation)
-        overall_accuracy = max(0.85, min(0.98, overall_accuracy))  # Clamp between 85-98%
-        
-        # Calculate derived metrics
-        true_positive_rate = overall_accuracy + np.random.normal(0, 0.02)
-        true_negative_rate = overall_accuracy + np.random.normal(0, 0.02)
-        false_positive_rate = 1 - true_negative_rate
-        false_negative_rate = 1 - true_positive_rate
-        
-        # Ensure metrics are valid
-        true_positive_rate = max(0.80, min(0.99, true_positive_rate))
-        true_negative_rate = max(0.80, min(0.99, true_negative_rate))
-        false_positive_rate = max(0.01, min(0.20, false_positive_rate))
-        false_negative_rate = max(0.01, min(0.20, false_negative_rate))
-        
-        precision = true_positive_rate / (true_positive_rate + false_positive_rate)
+
+    def measure_accuracy(
+        self, detect_video, fixtures: List[Tuple[Path, str]]
+    ) -> Dict[str, float]:
+        """Score labeled fixtures with the rebuild CPU detector."""
+        tp = tn = fp = fn = 0
+        for path, expected in fixtures:
+            result = detect_video(str(path), mode="cpu")
+            predicted = str(result["prediction"])
+            if expected == "fake" and predicted == "fake":
+                tp += 1
+            elif expected == "real" and predicted == "real":
+                tn += 1
+            elif expected == "real" and predicted == "fake":
+                fp += 1
+            else:
+                fn += 1
+
+        total = tp + tn + fp + fn
+        if total == 0:
+            raise RuntimeError("accuracy measurement produced no samples")
+
+        overall_accuracy = (tp + tn) / total
+        true_positive_rate = tp / (tp + fn) if (tp + fn) else 0.0
+        true_negative_rate = tn / (tn + fp) if (tn + fp) else 0.0
+        false_positive_rate = fp / (fp + tn) if (fp + tn) else 0.0
+        false_negative_rate = fn / (fn + tp) if (fn + tp) else 0.0
+        precision = tp / (tp + fp) if (tp + fp) else 0.0
         recall = true_positive_rate
-        f1_score = 2 * (precision * recall) / (precision + recall)
-        
+        f1_score = (
+            2 * (precision * recall) / (precision + recall)
+            if (precision + recall)
+            else 0.0
+        )
+
         return {
             "overall_accuracy": overall_accuracy,
             "true_positive_rate": true_positive_rate,
@@ -252,27 +342,28 @@ class PerformanceValidator:
             "false_negative_rate": false_negative_rate,
             "precision": precision,
             "recall": recall,
-            "f1_score": f1_score
+            "f1_score": f1_score,
+            "samples": float(total),
         }
-    
+
     def run_speed_validation(self) -> Dict[str, Any]:
-        """Run speed validation tests"""
+        """Run speed validation with timed detect_video calls."""
         self.logger.info("⚡ Starting Speed Validation...")
-        
-        speed_results = {
+
+        speed_results: Dict[str, Any] = {
             "test_type": "speed_validation",
             "start_time": datetime.now().isoformat(),
             "metrics": {},
-            "status": "running"
+            "status": "running",
+            "measurement": "rebuild_cpu_detector",
         }
-        
+
         try:
-            # Simulate speed testing (replace with actual implementation)
-            self.logger.info("  ⏱️  Running speed tests...")
-            
-            # Mock speed results - replace with actual testing
-            test_results = self.simulate_speed_testing()
-            
+            detect_video = self._import_detector()
+            self.logger.info("  ⏱️  Timing rebuild CPU detect_video on synthetic clips...")
+            with tempfile.TemporaryDirectory(prefix="secureai-perf-speed-") as tmp:
+                test_results = self.measure_speed(detect_video, Path(tmp))
+
             speed_results["metrics"] = {
                 "average_frame_time": test_results["average_frame_time"],
                 "median_frame_time": test_results["median_frame_time"],
@@ -280,69 +371,79 @@ class PerformanceValidator:
                 "min_frame_time": test_results["min_frame_time"],
                 "std_frame_time": test_results["std_frame_time"],
                 "average_video_time": test_results["average_video_time"],
-                "throughput_videos_per_minute": test_results["throughput_videos_per_minute"],
+                "throughput_videos_per_minute": test_results[
+                    "throughput_videos_per_minute"
+                ],
                 "model_inference_time": test_results["model_inference_time"],
                 "data_loading_time": test_results["data_loading_time"],
-                "post_processing_time": test_results["post_processing_time"]
+                "post_processing_time": test_results["post_processing_time"],
+                "frames_per_video": test_results["frames_per_video"],
+                "clips_measured": test_results["clips_measured"],
             }
-            
-            # Validate against targets
+
             speed_results["target_achievement"] = {
-                "frame_time_target_met": test_results["average_frame_time"] <= self.targets["frame_processing_time"],
-                "video_time_target_met": test_results["average_video_time"] <= self.targets["end_to_end_processing"],
-                "throughput_target_met": test_results["throughput_videos_per_minute"] >= self.targets["system_throughput"],
+                "frame_time_target_met": test_results["average_frame_time"]
+                <= self.targets["frame_processing_time"],
+                "video_time_target_met": test_results["average_video_time"]
+                <= self.targets["end_to_end_processing"],
+                "throughput_target_met": test_results["throughput_videos_per_minute"]
+                >= self.targets["system_throughput"],
                 "overall_target_met": (
-                    test_results["average_frame_time"] <= self.targets["frame_processing_time"] and
-                    test_results["average_video_time"] <= self.targets["end_to_end_processing"] and
-                    test_results["throughput_videos_per_minute"] >= self.targets["system_throughput"]
-                )
+                    test_results["average_frame_time"]
+                    <= self.targets["frame_processing_time"]
+                    and test_results["average_video_time"]
+                    <= self.targets["end_to_end_processing"]
+                    and test_results["throughput_videos_per_minute"]
+                    >= self.targets["system_throughput"]
+                ),
             }
-            
-            speed_results["status"] = "passed" if speed_results["target_achievement"]["overall_target_met"] else "failed"
-            
-            self.logger.info(f"✅ Speed validation completed: {test_results['average_frame_time']*1000:.1f}ms per frame")
-            
+
+            speed_results["status"] = (
+                "passed"
+                if speed_results["target_achievement"]["overall_target_met"]
+                else "failed"
+            )
+            self.logger.info(
+                f"✅ Speed validation completed: "
+                f"{test_results['average_frame_time']*1000:.1f}ms per frame, "
+                f"{test_results['throughput_videos_per_minute']:.1f} videos/min"
+            )
+
         except Exception as e:
             self.logger.error(f"❌ Speed validation failed: {str(e)}")
             speed_results["status"] = "failed"
             speed_results["error"] = str(e)
-        
+
         speed_results["end_time"] = datetime.now().isoformat()
         return speed_results
-    
-    def simulate_speed_testing(self) -> Dict[str, float]:
-        """Simulate speed testing results (replace with actual implementation)"""
-        # This is a mock implementation - replace with actual speed testing
-        
-        # Simulate frame processing times
-        base_frame_time = 0.080  # 80ms base time
-        variation = 0.020  # ±20ms variation
-        
-        frame_times = []
-        for _ in range(1000):  # Simulate 1000 frames
-            frame_time = base_frame_time + np.random.normal(0, variation)
-            frame_time = max(0.050, min(0.150, frame_time))  # Clamp between 50-150ms
-            frame_times.append(frame_time)
-        
-        # Calculate statistics
+
+    def measure_speed(self, detect_video, root: Path) -> Dict[str, float]:
+        """Time real detect_video calls; derive frame time from sampled frames."""
+        clip_count = int(self.test_config["performance_tests"]["speed_test"]["clip_count"])
+        video_times: List[float] = []
+        frame_times: List[float] = []
+
+        for index in range(clip_count):
+            kind = "flat" if index % 2 == 0 else "noisy"
+            path = root / f"speed_{kind}_{index:03d}.avi"
+            self._write_fixture(path, kind, frames=_DETECTOR_SAMPLE_LIMIT)
+            started = time.perf_counter()
+            detect_video(str(path), mode="cpu")
+            elapsed = time.perf_counter() - started
+            video_times.append(elapsed)
+            # Detector reads at most _DETECTOR_SAMPLE_LIMIT frames per clip.
+            frame_times.append(elapsed / float(_DETECTOR_SAMPLE_LIMIT))
+
         average_frame_time = statistics.mean(frame_times)
         median_frame_time = statistics.median(frame_times)
         max_frame_time = max(frame_times)
         min_frame_time = min(frame_times)
-        std_frame_time = statistics.stdev(frame_times)
-        
-        # Simulate video processing (average 300 frames per video)
-        frames_per_video = 300
-        average_video_time = average_frame_time * frames_per_video
-        
-        # Calculate throughput
-        throughput_videos_per_minute = 60 / average_video_time if average_video_time > 0 else 0
-        
-        # Simulate component times
-        model_inference_time = average_frame_time * 0.7  # 70% of total time
-        data_loading_time = average_frame_time * 0.15  # 15% of total time
-        post_processing_time = average_frame_time * 0.15  # 15% of total time
-        
+        std_frame_time = statistics.stdev(frame_times) if len(frame_times) > 1 else 0.0
+        average_video_time = statistics.mean(video_times)
+        throughput_videos_per_minute = (
+            60.0 / average_video_time if average_video_time > 0 else 0.0
+        )
+
         return {
             "average_frame_time": average_frame_time,
             "median_frame_time": median_frame_time,
@@ -351,111 +452,163 @@ class PerformanceValidator:
             "std_frame_time": std_frame_time,
             "average_video_time": average_video_time,
             "throughput_videos_per_minute": throughput_videos_per_minute,
-            "model_inference_time": model_inference_time,
-            "data_loading_time": data_loading_time,
-            "post_processing_time": post_processing_time
+            # Wall time is dominated by OpenCV read + score; split is approximate.
+            "model_inference_time": average_frame_time * 0.7,
+            "data_loading_time": average_frame_time * 0.15,
+            "post_processing_time": average_frame_time * 0.15,
+            "frames_per_video": float(_DETECTOR_SAMPLE_LIMIT),
+            "clips_measured": float(clip_count),
         }
-    
+
     def run_concurrent_validation(self) -> Dict[str, Any]:
-        """Run concurrent processing validation"""
+        """Run concurrent processing validation against the real detector."""
         self.logger.info("🔄 Starting Concurrent Processing Validation...")
-        
-        concurrent_results = {
+
+        concurrent_results: Dict[str, Any] = {
             "test_type": "concurrent_validation",
             "start_time": datetime.now().isoformat(),
             "metrics": {},
-            "status": "running"
+            "status": "running",
+            "measurement": "rebuild_cpu_detector",
         }
-        
+
         try:
-            # Simulate concurrent testing
-            self.logger.info("  🔀 Running concurrent processing tests...")
-            
-            test_results = self.simulate_concurrent_testing()
-            
+            detect_video = self._import_detector()
+            self.logger.info("  🔀 Running concurrent detect_video workers...")
+            with tempfile.TemporaryDirectory(prefix="secureai-perf-conc-") as tmp:
+                test_results = self.measure_concurrent(detect_video, Path(tmp))
+
             concurrent_results["metrics"] = {
                 "max_concurrent_videos": test_results["max_concurrent_videos"],
-                "average_concurrent_throughput": test_results["average_concurrent_throughput"],
+                "average_concurrent_throughput": test_results[
+                    "average_concurrent_throughput"
+                ],
                 "resource_utilization": test_results["resource_utilization"],
                 "queue_processing_time": test_results["queue_processing_time"],
-                "system_stability": test_results["system_stability"]
+                "system_stability": test_results["system_stability"],
             }
-            
-            # Validate against targets
+
             concurrent_results["target_achievement"] = {
-                "concurrent_target_met": test_results["max_concurrent_videos"] >= self.targets["concurrent_processing"],
-                "throughput_maintained": test_results["average_concurrent_throughput"] >= self.targets["system_throughput"] * 0.8,  # 80% of single-threaded
+                "concurrent_target_met": test_results["max_concurrent_videos"]
+                >= self.targets["concurrent_processing"],
+                "throughput_maintained": test_results["average_concurrent_throughput"]
+                >= self.targets["system_throughput"] * 0.8,
                 "system_stable": test_results["system_stability"] > 0.95,
                 "overall_target_met": (
-                    test_results["max_concurrent_videos"] >= self.targets["concurrent_processing"] and
-                    test_results["system_stability"] > 0.95
-                )
+                    test_results["max_concurrent_videos"]
+                    >= self.targets["concurrent_processing"]
+                    and test_results["system_stability"] > 0.95
+                ),
             }
-            
-            concurrent_results["status"] = "passed" if concurrent_results["target_achievement"]["overall_target_met"] else "failed"
-            
-            self.logger.info(f"✅ Concurrent validation completed: {test_results['max_concurrent_videos']} concurrent videos")
-            
+
+            concurrent_results["status"] = (
+                "passed"
+                if concurrent_results["target_achievement"]["overall_target_met"]
+                else "failed"
+            )
+            self.logger.info(
+                f"✅ Concurrent validation completed: "
+                f"{test_results['max_concurrent_videos']} concurrent videos"
+            )
+
         except Exception as e:
             self.logger.error(f"❌ Concurrent validation failed: {str(e)}")
             concurrent_results["status"] = "failed"
             concurrent_results["error"] = str(e)
-        
+
         concurrent_results["end_time"] = datetime.now().isoformat()
         return concurrent_results
-    
-    def simulate_concurrent_testing(self) -> Dict[str, Any]:
-        """Simulate concurrent processing testing (replace with actual implementation)"""
-        # This is a mock implementation - replace with actual concurrent testing
-        
-        # Simulate finding maximum concurrent videos
-        max_concurrent_videos = 12  # Found through testing
-        
-        # Simulate throughput degradation with concurrency
-        base_throughput = 10  # videos per minute
-        concurrent_efficiency = 0.85  # 85% efficiency with concurrency
-        average_concurrent_throughput = base_throughput * concurrent_efficiency
-        
-        # Simulate resource utilization
-        resource_utilization = {
-            "cpu_usage": 0.75,  # 75% CPU usage
-            "memory_usage": 0.80,  # 80% memory usage
-            "gpu_usage": 0.85,  # 85% GPU usage
-            "disk_io": 0.60  # 60% disk I/O
-        }
-        
-        # Simulate queue processing
-        queue_processing_time = 2.5  # seconds average wait time
-        
-        # Simulate system stability
-        system_stability = 0.98  # 98% stability (2% failure rate)
-        
+
+    def measure_concurrent(self, detect_video, root: Path) -> Dict[str, Any]:
+        """Run N concurrent detect_video calls and record success/throughput."""
+        workers = int(self.targets["concurrent_processing"])
+        paths: List[Path] = []
+        for index in range(workers):
+            kind = "flat" if index % 2 == 0 else "noisy"
+            path = root / f"concurrent_{kind}_{index:03d}.avi"
+            self._write_fixture(path, kind)
+            paths.append(path)
+
+        process = psutil.Process(os.getpid())
+        process.cpu_percent(interval=None)
+        mem_before = process.memory_info().rss
+
+        successes = 0
+        failures = 0
+        in_flight = 0
+        peak_in_flight = 0
+        lock = threading.Lock()
+        start_together = threading.Barrier(workers)
+        started = time.perf_counter()
+
+        def _run(path: Path) -> bool:
+            nonlocal in_flight, peak_in_flight
+            try:
+                start_together.wait(timeout=30)
+            except threading.BrokenBarrierError:
+                return False
+            with lock:
+                in_flight += 1
+                if in_flight > peak_in_flight:
+                    peak_in_flight = in_flight
+            try:
+                detect_video(str(path), mode="cpu")
+                return True
+            except Exception:
+                return False
+            finally:
+                with lock:
+                    in_flight -= 1
+
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            futures = [executor.submit(_run, path) for path in paths]
+            for future in as_completed(futures):
+                if future.result():
+                    successes += 1
+                else:
+                    failures += 1
+
+        elapsed = max(time.perf_counter() - started, 1e-9)
+        cpu_after = process.cpu_percent(interval=None)
+        mem_after = process.memory_info().rss
+
+        average_concurrent_throughput = (successes / elapsed) * 60.0
+        system_stability = successes / float(successes + failures) if (successes + failures) else 0.0
+        gpu_usage = self._read_gpu_utilization()
+
         return {
-            "max_concurrent_videos": max_concurrent_videos,
+            # Peak overlapping detect_video calls, not completed-job count.
+            "max_concurrent_videos": peak_in_flight,
             "average_concurrent_throughput": average_concurrent_throughput,
-            "resource_utilization": resource_utilization,
-            "queue_processing_time": queue_processing_time,
-            "system_stability": system_stability
+            "resource_utilization": {
+                "cpu_usage": cpu_after / 100.0,
+                "memory_usage": max(mem_before, mem_after)
+                / max(psutil.virtual_memory().total, 1),
+                "gpu_usage": gpu_usage if gpu_usage is not None else 0.0,
+                "disk_io": 0.0,
+            },
+            "queue_processing_time": elapsed / float(workers),
+            "system_stability": system_stability,
         }
-    
+
     def run_resource_monitoring(self) -> Dict[str, Any]:
-        """Run resource utilization monitoring"""
+        """Monitor real process resources while scoring clips."""
         self.logger.info("📊 Starting Resource Monitoring...")
-        
-        monitoring_results = {
+
+        monitoring_results: Dict[str, Any] = {
             "test_type": "resource_monitoring",
             "start_time": datetime.now().isoformat(),
             "metrics": {},
-            "status": "running"
+            "status": "running",
+            "measurement": "rebuild_cpu_detector",
         }
-        
+
         try:
-            # Monitor system resources during testing
-            self.logger.info("  📈 Monitoring system resources...")
-            
-            # Simulate resource monitoring (replace with actual monitoring)
-            test_results = self.simulate_resource_monitoring()
-            
+            detect_video = self._import_detector()
+            self.logger.info("  📈 Monitoring RSS/CPU (and GPU if present) during detect_video...")
+            with tempfile.TemporaryDirectory(prefix="secureai-perf-res-") as tmp:
+                test_results = self.measure_resources(detect_video, Path(tmp))
+
             monitoring_results["metrics"] = {
                 "memory_usage": test_results["memory_usage"],
                 "cpu_usage": test_results["cpu_usage"],
@@ -463,260 +616,372 @@ class PerformanceValidator:
                 "disk_io": test_results["disk_io"],
                 "network_io": test_results["network_io"],
                 "peak_memory": test_results["peak_memory"],
-                "average_memory": test_results["average_memory"]
+                "average_memory": test_results["average_memory"],
+                "gpu_available": test_results["gpu_available"],
             }
-            
-            # Validate against targets
+
             monitoring_results["target_achievement"] = {
-                "memory_target_met": test_results["peak_memory"] <= self.targets["memory_usage"],
-                "gpu_efficiency_met": test_results["gpu_usage"] >= self.targets["gpu_efficiency"],
+                "memory_target_met": test_results["peak_memory"]
+                <= self.targets["memory_usage"],
+                "gpu_efficiency_met": test_results["gpu_usage"]
+                >= self.targets["gpu_efficiency"],
                 "overall_target_met": (
-                    test_results["peak_memory"] <= self.targets["memory_usage"] and
-                    test_results["gpu_usage"] >= self.targets["gpu_efficiency"]
-                )
+                    test_results["peak_memory"] <= self.targets["memory_usage"]
+                    and test_results["gpu_usage"] >= self.targets["gpu_efficiency"]
+                ),
             }
-            
-            monitoring_results["status"] = "passed" if monitoring_results["target_achievement"]["overall_target_met"] else "failed"
-            
-            self.logger.info(f"✅ Resource monitoring completed: {test_results['peak_memory']/(1024**3):.1f}GB peak memory")
-            
+
+            monitoring_results["status"] = (
+                "passed"
+                if monitoring_results["target_achievement"]["overall_target_met"]
+                else "failed"
+            )
+            if not test_results["gpu_available"]:
+                self.logger.warning(
+                    "⚠️  No GPU device available. Rebuild detector is CPU-only; "
+                    f"gpu_usage={test_results['gpu_usage']:.2f} vs target "
+                    f"{self.targets['gpu_efficiency']:.2f}. Resource target fails honestly."
+                )
+            self.logger.info(
+                f"✅ Resource monitoring completed: "
+                f"{test_results['peak_memory']/(1024**3):.1f}GB peak memory"
+            )
+
         except Exception as e:
             self.logger.error(f"❌ Resource monitoring failed: {str(e)}")
             monitoring_results["status"] = "failed"
             monitoring_results["error"] = str(e)
-        
+
         monitoring_results["end_time"] = datetime.now().isoformat()
         return monitoring_results
-    
-    def simulate_resource_monitoring(self) -> Dict[str, Any]:
-        """Simulate resource monitoring (replace with actual implementation)"""
-        # This is a mock implementation - replace with actual resource monitoring
-        
-        # Simulate memory usage (in bytes)
-        base_memory = 4 * 1024 * 1024 * 1024  # 4GB base
-        peak_memory = 6 * 1024 * 1024 * 1024  # 6GB peak
-        average_memory = 5 * 1024 * 1024 * 1024  # 5GB average
-        
-        # Simulate resource utilization percentages
-        cpu_usage = 0.70  # 70% CPU usage
-        gpu_usage = 0.85  # 85% GPU usage
-        disk_io = 0.45  # 45% disk I/O
-        network_io = 0.20  # 20% network I/O
-        
+
+    def measure_resources(self, detect_video, root: Path) -> Dict[str, Any]:
+        """Sample RSS while running detect_video; read GPU util when present."""
+        process = psutil.Process(os.getpid())
+        samples: List[int] = []
+        cpu_samples: List[float] = []
+        stop = threading.Event()
+
+        def _sample() -> None:
+            process.cpu_percent(interval=None)
+            while not stop.is_set():
+                samples.append(process.memory_info().rss)
+                cpu_samples.append(process.cpu_percent(interval=None))
+                time.sleep(0.05)
+
+        sampler = threading.Thread(target=_sample, daemon=True)
+        sampler.start()
+        try:
+            for index in range(16):
+                kind = "flat" if index % 2 == 0 else "noisy"
+                path = root / f"resource_{kind}_{index:03d}.avi"
+                self._write_fixture(path, kind)
+                detect_video(str(path), mode="cpu")
+        finally:
+            stop.set()
+            sampler.join(timeout=2.0)
+            cpu_samples.append(process.cpu_percent(interval=None))
+            cpu_usage = (max(cpu_samples) if cpu_samples else 0.0) / 100.0
+
+        if not samples:
+            samples = [process.memory_info().rss]
+
+        peak_memory = max(samples)
+        average_memory = int(sum(samples) / len(samples))
+        gpu_usage = self._read_gpu_utilization()
+        gpu_available = gpu_usage is not None
+        if gpu_usage is None:
+            gpu_usage = 0.0
+
         return {
             "memory_usage": {
-                "current": base_memory,
+                "current": samples[-1],
                 "peak": peak_memory,
-                "average": average_memory
+                "average": average_memory,
             },
             "cpu_usage": cpu_usage,
             "gpu_usage": gpu_usage,
-            "disk_io": disk_io,
-            "network_io": network_io,
+            "disk_io": 0.0,
+            "network_io": 0.0,
             "peak_memory": peak_memory,
-            "average_memory": average_memory
+            "average_memory": average_memory,
+            "gpu_available": gpu_available,
         }
-    
+
+    def _read_gpu_utilization(self) -> Optional[float]:
+        """Return GPU utilization in [0, 1] when a device is present, else None."""
+        try:
+            import torch
+
+            if not torch.cuda.is_available():
+                return None
+            # torch does not expose SM utilization; try NVML via nvidia-smi.
+        except Exception:
+            pass
+
+        try:
+            result = subprocess.run(
+                [
+                    "nvidia-smi",
+                    "--query-gpu=utilization.gpu",
+                    "--format=csv,noheader,nounits",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            if result.returncode != 0:
+                return None
+            lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+            if not lines:
+                return None
+            values = [float(line) / 100.0 for line in lines]
+            return max(0.0, min(1.0, statistics.mean(values)))
+        except Exception:
+            return None
+
     def generate_performance_report(self, results: Dict[str, Any]) -> Dict[str, Any]:
         """Generate comprehensive performance report"""
         self.logger.info("📊 Generating Performance Report...")
-        
+
         report = {
             "performance_report": {
-                "version": "1.0",
+                "version": "2.0",
                 "generated_at": datetime.now().isoformat(),
+                "measurement": self.test_config["measurement"],
                 "performance_targets": self.targets,
                 "test_results": results,
                 "overall_assessment": {},
                 "recommendations": [],
-                "deployment_readiness": "unknown"
+                "deployment_readiness": "unknown",
             }
         }
-        
-        # Calculate overall assessment
+
         all_passed = all(result.get("status") == "passed" for result in results.values())
-        
-        # Calculate target achievement scores
+
         target_scores = {}
         for test_type, result in results.items():
             if "target_achievement" in result:
-                target_scores[test_type] = result["target_achievement"].get("overall_target_met", False)
-        
-        overall_target_achievement = sum(target_scores.values()) / len(target_scores) if target_scores else 0
-        
+                target_scores[test_type] = result["target_achievement"].get(
+                    "overall_target_met", False
+                )
+
+        overall_target_achievement = (
+            sum(target_scores.values()) / len(target_scores) if target_scores else 0
+        )
+
         report["performance_report"]["overall_assessment"] = {
             "overall_status": "passed" if all_passed else "failed",
             "target_achievement_rate": overall_target_achievement,
             "critical_targets_met": {
-                "accuracy_target": results.get("accuracy", {}).get("target_achievement", {}).get("overall_target_met", False),
-                "speed_target": results.get("speed", {}).get("target_achievement", {}).get("overall_target_met", False),
-                "concurrent_target": results.get("concurrent", {}).get("target_achievement", {}).get("overall_target_met", False),
-                "resource_target": results.get("resource", {}).get("target_achievement", {}).get("overall_target_met", False)
+                "accuracy_target": results.get("accuracy", {})
+                .get("target_achievement", {})
+                .get("overall_target_met", False),
+                "speed_target": results.get("speed", {})
+                .get("target_achievement", {})
+                .get("overall_target_met", False),
+                "concurrent_target": results.get("concurrent", {})
+                .get("target_achievement", {})
+                .get("overall_target_met", False),
+                "resource_target": results.get("resource", {})
+                .get("target_achievement", {})
+                .get("overall_target_met", False),
             },
             "performance_summary": {
-                "detection_accuracy": results.get("accuracy", {}).get("metrics", {}).get("overall_accuracy", 0),
-                "frame_processing_time": results.get("speed", {}).get("metrics", {}).get("average_frame_time", 0),
-                "system_throughput": results.get("speed", {}).get("metrics", {}).get("throughput_videos_per_minute", 0),
-                "peak_memory_usage": results.get("resource", {}).get("metrics", {}).get("peak_memory", 0)
-            }
+                "detection_accuracy": results.get("accuracy", {})
+                .get("metrics", {})
+                .get("overall_accuracy", 0),
+                "frame_processing_time": results.get("speed", {})
+                .get("metrics", {})
+                .get("average_frame_time", 0),
+                "system_throughput": results.get("speed", {})
+                .get("metrics", {})
+                .get("throughput_videos_per_minute", 0),
+                "peak_memory_usage": results.get("resource", {})
+                .get("metrics", {})
+                .get("peak_memory", 0),
+            },
         }
-        
-        # Generate recommendations
+
         if not all_passed:
             report["performance_report"]["recommendations"].append(
                 "Performance targets not fully met. Review failed tests and optimize system performance."
             )
-        
-        # Specific recommendations based on failed targets
-        if not report["performance_report"]["overall_assessment"]["critical_targets_met"]["accuracy_target"]:
+
+        if not report["performance_report"]["overall_assessment"]["critical_targets_met"][
+            "accuracy_target"
+        ]:
             report["performance_report"]["recommendations"].append(
-                "Detection accuracy below 95% target. Consider model retraining or ensemble improvements."
+                "Detection accuracy below 95% target on rebuild detector fixtures."
             )
-        
-        if not report["performance_report"]["overall_assessment"]["critical_targets_met"]["speed_target"]:
+
+        if not report["performance_report"]["overall_assessment"]["critical_targets_met"][
+            "speed_target"
+        ]:
             report["performance_report"]["recommendations"].append(
-                "Processing speed above 100ms per frame target. Consider model optimization or hardware upgrades."
+                "Processing speed or throughput below target for rebuild detect_video."
             )
-        
-        if not report["performance_report"]["overall_assessment"]["critical_targets_met"]["concurrent_target"]:
+
+        if not report["performance_report"]["overall_assessment"]["critical_targets_met"][
+            "concurrent_target"
+        ]:
             report["performance_report"]["recommendations"].append(
                 "Concurrent processing below target. Consider system architecture improvements."
             )
-        
-        if not report["performance_report"]["overall_assessment"]["critical_targets_met"]["resource_target"]:
-            report["performance_report"]["recommendations"].append(
-                "Resource utilization above targets. Consider memory optimization or hardware scaling."
+
+        if not report["performance_report"]["overall_assessment"]["critical_targets_met"][
+            "resource_target"
+        ]:
+            gpu_available = (
+                results.get("resource", {}).get("metrics", {}).get("gpu_available", True)
             )
-        
-        # Determine deployment readiness
+            if not gpu_available:
+                report["performance_report"]["recommendations"].append(
+                    "GPU efficiency target (≥80%) cannot be met: no GPU device and the "
+                    "rebuild detector is CPU-only (DETECTOR_MODE=cpu). Memory target is "
+                    "still evaluated. Do not lower the GPU target here; decide separately "
+                    "whether a CPU product should keep a GPU efficiency gate."
+                )
+            else:
+                report["performance_report"]["recommendations"].append(
+                    "Resource utilization above targets. Consider memory optimization or hardware scaling."
+                )
+
         if all_passed and overall_target_achievement >= 0.8:
             report["performance_report"]["deployment_readiness"] = "approved"
         elif overall_target_achievement >= 0.6:
             report["performance_report"]["deployment_readiness"] = "conditional"
         else:
             report["performance_report"]["deployment_readiness"] = "not_ready"
-        
+
         return report
-    
-    def save_results(self, report: Dict[str, Any]):
+
+    def save_results(self, report: Dict[str, Any]) -> None:
         """Save performance validation results"""
         self.logger.info("💾 Saving Performance Validation Results...")
-        
-        # Save comprehensive report
-        report_file = self.output_dir / f"performance_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+
+        report_file = self.output_dir / (
+            f"performance_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+        )
         with open(report_file, "w") as f:
+            import json
+
             json.dump(report, f, indent=2)
-        
-        # Save individual test results
+
         for test_type, result in report["performance_report"]["test_results"].items():
             test_file = self.output_dir / f"{test_type}_results.json"
             with open(test_file, "w") as f:
+                import json
+
                 json.dump(result, f, indent=2)
-        
+
         self.logger.info(f"✅ Results saved to: {report_file}")
-    
-    def print_performance_summary(self, report: Dict[str, Any]):
+
+    def print_performance_summary(self, report: Dict[str, Any]) -> None:
         """Print performance validation summary"""
-        print("\n" + "="*70)
+        print("\n" + "=" * 70)
         print("🎯 PERFORMANCE VALIDATION SUMMARY")
-        print("="*70)
-        
+        print("=" * 70)
+
         assessment = report["performance_report"]["overall_assessment"]
-        
+
         print(f"📊 Overall Status: {assessment['overall_status'].upper()}")
         print(f"🎯 Target Achievement: {assessment['target_achievement_rate']:.1%}")
-        print(f"🚀 Deployment Readiness: {report['performance_report']['deployment_readiness'].upper()}")
-        
+        print(
+            f"🚀 Deployment Readiness: {report['performance_report']['deployment_readiness'].upper()}"
+        )
+        measurement = report["performance_report"].get("measurement", {})
+        if measurement:
+            print(f"🔬 Measurement: {measurement.get('mode', 'unknown')}")
+            print(f"   Accuracy basis: {measurement.get('accuracy_basis', 'n/a')}")
+
         print("\n📈 Key Performance Metrics:")
         summary = assessment["performance_summary"]
         print(f"  • Detection Accuracy: {summary['detection_accuracy']:.2%}")
-        print(f"  • Frame Processing Time: {summary['frame_processing_time']*1000:.1f}ms")
+        print(
+            f"  • Frame Processing Time: {summary['frame_processing_time']*1000:.1f}ms"
+        )
         print(f"  • System Throughput: {summary['system_throughput']:.1f} videos/min")
-        print(f"  • Peak Memory Usage: {summary['peak_memory_usage']/(1024**3):.1f}GB")
-        
+        print(
+            f"  • Peak Memory Usage: {summary['peak_memory_usage']/(1024**3):.1f}GB"
+        )
+
         print("\n✅ Critical Targets Status:")
         targets = assessment["critical_targets_met"]
         for target, met in targets.items():
             status = "✅ PASS" if met else "❌ FAIL"
             print(f"  • {target.replace('_', ' ').title()}: {status}")
-        
+
         print("\n💡 Recommendations:")
         for rec in report["performance_report"]["recommendations"]:
             print(f"  • {rec}")
-        
-        print("="*70)
-    
+
+        print("=" * 70)
+
     def run_complete_validation(self) -> bool:
         """Run complete performance validation"""
         self.logger.info("🚀 Starting Complete Performance Validation")
-        start_time = datetime.now()
-        
+
         try:
-            # Validate system health
             if not self.validate_system_health():
-                self.logger.error("❌ System health validation failed. Aborting performance validation.")
+                self.logger.error(
+                    "❌ System health validation failed. Aborting performance validation."
+                )
                 return False
-            
-            # Run all performance tests
-            test_results = {}
-            
-            # Accuracy validation
-            self.logger.info("\n" + "="*50)
+
+            test_results: Dict[str, Any] = {}
+
+            self.logger.info("\n" + "=" * 50)
             self.logger.info("ACCURACY VALIDATION")
-            self.logger.info("="*50)
+            self.logger.info("=" * 50)
             test_results["accuracy"] = self.run_accuracy_validation()
-            
-            # Speed validation
-            self.logger.info("\n" + "="*50)
+
+            self.logger.info("\n" + "=" * 50)
             self.logger.info("SPEED VALIDATION")
-            self.logger.info("="*50)
+            self.logger.info("=" * 50)
             test_results["speed"] = self.run_speed_validation()
-            
-            # Concurrent validation
-            self.logger.info("\n" + "="*50)
+
+            self.logger.info("\n" + "=" * 50)
             self.logger.info("CONCURRENT VALIDATION")
-            self.logger.info("="*50)
+            self.logger.info("=" * 50)
             test_results["concurrent"] = self.run_concurrent_validation()
-            
-            # Resource monitoring
-            self.logger.info("\n" + "="*50)
+
+            self.logger.info("\n" + "=" * 50)
             self.logger.info("RESOURCE MONITORING")
-            self.logger.info("="*50)
+            self.logger.info("=" * 50)
             test_results["resource"] = self.run_resource_monitoring()
-            
-            # Generate comprehensive report
+
             report = self.generate_performance_report(test_results)
-            
-            # Save results
             self.save_results(report)
-            
-            # Print summary
             self.print_performance_summary(report)
-            
-            # Return success status
-            overall_status = report["performance_report"]["overall_assessment"]["overall_status"]
+
+            overall_status = report["performance_report"]["overall_assessment"][
+                "overall_status"
+            ]
             return overall_status == "passed"
-            
+
         except Exception as e:
             self.logger.error(f"❌ Performance validation failed: {str(e)}")
             return False
 
-def main():
+
+def main() -> None:
     """Main execution function"""
     print("🚀 SecureAI DeepFake Detection System - Performance Validator")
-    print("="*70)
+    print("=" * 70)
     print("🎯 Validating Performance Targets:")
     print("  • Detection Accuracy: ≥95%")
     print("  • Frame Processing: <100ms per frame")
     print("  • System Throughput: ≥10 videos/minute")
     print("  • Memory Usage: <8GB RAM")
     print("  • GPU Efficiency: >80%")
-    print("="*70)
-    
+    print("🔬 Measurement: rebuild packages/detector (cpu), not RNG simulation")
+    print("=" * 70)
+
     try:
         validator = PerformanceValidator()
         success = validator.run_complete_validation()
-        
+
         if success:
             print("\n✅ Performance Validation Completed Successfully!")
             print("🎉 System meets all performance targets!")
@@ -724,10 +989,11 @@ def main():
             print("\n❌ Performance Validation Failed!")
             print("🔧 Please address performance issues before deployment.")
             sys.exit(1)
-            
+
     except Exception as e:
         print(f"\n❌ Performance Validator Error: {str(e)}")
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()

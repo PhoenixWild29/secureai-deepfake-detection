@@ -31,18 +31,21 @@ jobs:
     - name: Set up Python
       uses: actions/setup-python@v7
       with:
-        python-version: '3.11'
+        python-version: '3.12'
+    
+    - name: Install system libraries for OpenCV
+      run: sudo apt-get update && sudo apt-get install -y libglib2.0-0 libgomp1
     
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install torch torchvision
-        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-        pip install pytest pytest-benchmark locust
-        # Rebuild API health entry point (GET /health) used by the validator gate.
-        # Legacy main.py --mode=test --action=health imports archived video_processing.
+        # Rebuild-only install for GET /health and the CPU detector.
+        # apps/api/requirements-dev.txt pins numpy==2.5.5 (Python >=3.12) and
+        # opencv-python-headless. Do not also install legacy root requirements.txt
+        # (opencv-python) or torch into the same environment.
         pip install -r apps/api/requirements-dev.txt
         pip install -e packages/shared -e packages/detector
+        pip install psutil
     
     - name: Run performance validator
       run: |
@@ -59,10 +62,11 @@ jobs:
         fi
         echo "🏥 Checking rebuild API health entry point (GET /health)..."
         PYTHONPATH=apps/api python "${HEALTH}"
-        echo "🚀 Running performance validation..."
+        echo "🚀 Running performance validation (rebuild CPU detector)..."
         PYTHONPATH=apps/api python "${VALIDATOR}"
       env:
         PERFORMANCE_TEST_MODE: 'ci'
+        DETECTOR_MODE: 'cpu'
     
     - name: Check performance targets
       run: |
