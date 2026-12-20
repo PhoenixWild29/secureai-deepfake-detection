@@ -111,8 +111,8 @@ git clone https://github.com/yourorg/secureai-deepfake-detection.git
 cd secureai-deepfake-detection
 
 # Step 3: Run automated deployment
-sudo chmod +x quick-deploy.sh
-sudo DOMAIN=secureai.yourcompany.com ./quick-deploy.sh
+sudo chmod +x scripts/deployment/quick-deploy.sh
+sudo DOMAIN=secureai.yourcompany.com ./scripts/deployment/quick-deploy.sh
 
 # Step 4: Verify deployment
 ./health-check.sh
@@ -120,14 +120,14 @@ sudo DOMAIN=secureai.yourcompany.com ./quick-deploy.sh
 # Step 5: Run validation tests
 source .venv/bin/activate
 python scripts/utilities/performance_validator.py
-python security_auditor.py
+PYTHONPATH=. python scripts/utilities/security_auditor.py
 ```
 
 #### **✏️ Hands-On Exercise 1.1**
 ```
 Task: Deploy SecureAI in test environment
 1. Provision test server
-2. Run quick-deploy.sh script
+2. Run scripts/deployment/quick-deploy.sh script
 3. Verify all services running
 4. Access web interface
 5. Complete health checks
@@ -808,11 +808,11 @@ Passing Score: 80%
 - `Troubleshooting_Guide.md` - Issue resolution
 
 ### **Scripts & Tools**
-- `quick-deploy.sh` - Automated deployment
+- `scripts/deployment/quick-deploy.sh` - Automated deployment
 - `health-check.sh` - System health verification
 - `backup-database.sh` - Database backup
 - `performance_validator.py` - Performance testing
-- `security_auditor.py` - Security audit
+- `scripts/utilities/security_auditor.py` - Security audit
 
 ### **Support**
 - Admin Forum: https://admin-forum.secureai.com

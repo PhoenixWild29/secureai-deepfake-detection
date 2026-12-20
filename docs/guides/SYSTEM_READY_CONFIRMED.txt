@@ -46,15 +46,15 @@ WHAT YOU CAN DO RIGHT NOW:
    - Upload videos and see beautiful results!
 
 2. 💻 COMMAND LINE TESTING
-   - Run: python scripts/utilities/simple_demo.py sample_video.mp4
+   - Run: PYTHONPATH=. python scripts/utilities/simple_demo.py sample_video.mp4
    - Quick detection without web interface
 
 3. 📊 BATCH PROCESSING
-   - Run: python scripts/utilities/batch_processor.py --input_dir test_batch_videos/
+   - Run: PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output batch_results/
    - Process multiple videos at once
 
 4. 🔧 SYSTEM VERIFICATION
-   - Run: python test_system_simple.py
+   - Run: PYTHONPATH=. python scripts/test/test_system_simple.py
    - Verify everything is working
 
 ================================================================================

@@ -16,17 +16,17 @@ python api.py
 
 ### Test Single Video
 ```bash
-python scripts/utilities/simple_demo.py video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py video.mp4
 ```
 
 ### Interactive Start
 ```bash
-python scripts/utilities/quick_start.py
+PYTHONPATH=. python scripts/utilities/quick_start.py
 ```
 
 ### Batch Process Folder
 ```bash
-python scripts/utilities/batch_processor.py --input_dir videos/
+PYTHONPATH=. python scripts/utilities/batch_processor.py videos/ --output batch_results/
 ```
 
 ## 💻 Python API
@@ -163,7 +163,7 @@ docker-compose up
 pip install -r requirements.txt
 
 # 2. Test it works
-python scripts/utilities/simple_demo.py sample_video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py sample_video.mp4
 
 # 3. Start using it
 python api.py

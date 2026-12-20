@@ -3,19 +3,19 @@
 
 ### 🚀 Getting Started with UAT
 
-The UAT environment has been set up and is ready for testing! Here's how to get started quickly.
+A sample UAT environment is checked in under `archive/uat_environment/`. You can use that archive in place, or generate a fresh `uat_environment/` at the repository root with the setup script.
 
 ---
 
 ## ✅ What's Already Set Up
 
-Your UAT environment includes:
+The archived UAT environment includes:
 
-- ✅ **Complete directory structure** (`uat_environment/`)
+- ✅ **Complete directory structure** (`archive/uat_environment/`)
 - ✅ **Persona configurations** for all three target users
 - ✅ **Test scenarios** with realistic test cases
 - ✅ **Sample test data** with metadata
-- ✅ **Automated test runner** for comprehensive testing
+- ✅ **Automated test runner** for comprehensive testing (`scripts/utilities/uat_test_runner.py`)
 - ✅ **Monitoring and logging** capabilities
 - ✅ **Report generation** and results tracking
 
@@ -25,21 +25,35 @@ Your UAT environment includes:
 
 ### Step 1: Verify Setup
 ```bash
-# Check that everything is in place
-ls uat_environment/
+# From the repository root — check the archived sample
+ls archive/uat_environment/
 ```
 
 You should see:
 - `config/` - Configuration files
 - `test_data/` - Test scenarios and metadata
-- `logs/` - Logging directory
-- `results/` - Results storage
 - `start_uat.py` - Quick start script
+
+`start_uat.py` looks for a directory named `uat_environment` in the **current working directory**. Use the archived tree from `archive/`, or create a root-level copy first:
+
+```bash
+# Optional: generate ./uat_environment at the repository root
+PYTHONPATH=. python scripts/utilities/uat_setup.py
+ls uat_environment/
+```
 
 ### Step 2: Start UAT Testing
 ```bash
-# Run the complete UAT process
-python archive/uat_environment/start_uat.py
+# Run against the archived sample (cwd must be archive/)
+cd archive
+PYTHONPATH=../scripts/utilities python uat_environment/start_uat.py
+```
+
+Or, after `uat_setup.py` created `./uat_environment` at the repo root:
+
+```bash
+# From the repository root
+PYTHONPATH=scripts/utilities python archive/uat_environment/start_uat.py
 ```
 
 This will:
@@ -50,7 +64,7 @@ This will:
 
 ### Step 3: Review Results
 After execution, check:
-- `uat_environment/results/` - Detailed results for each persona
+- `uat_environment/results/` (or `archive/uat_environment/results/` if you stayed in the archive) - Detailed results for each persona
 - `uat_environment/logs/` - Execution logs
 - Console output - Summary and recommendations
 
@@ -92,19 +106,19 @@ After execution, check:
 ## 🔧 Customization Options
 
 ### Modify Test Scenarios
-Edit: `uat_environment/test_data/scenarios/test_scenarios.json`
+Edit: `archive/uat_environment/test_data/scenarios/test_scenarios.json` (or `uat_environment/...` after setup)
 - Add new test cases
 - Modify success criteria
 - Adjust test parameters
 
 ### Update Persona Configurations
-Edit: `uat_environment/config/personas/*_config.json`
+Edit: `archive/uat_environment/config/personas/*_config.json`
 - Change success thresholds
 - Modify test requirements
 - Update evaluation criteria
 
 ### Customize Performance Requirements
-Edit: `uat_environment/config/uat_config.json`
+Edit: `archive/uat_environment/config/uat_config.json`
 - Adjust performance thresholds
 - Modify monitoring settings
 - Update environment parameters
@@ -131,10 +145,13 @@ Edit: `uat_environment/config/uat_config.json`
 ### Common Issues
 
 **Issue**: "UAT environment not found"
-**Solution**: Run `python uat_setup.py` first
+**Solution**: `start_uat.py` expects `./uat_environment` relative to your cwd. Either `cd archive` before running, or run `PYTHONPATH=. python scripts/utilities/uat_setup.py` from the repo root first.
+
+**Issue**: "Cannot import UAT test runner"
+**Solution**: Set `PYTHONPATH` so `scripts/utilities/uat_test_runner.py` is importable (see Step 2).
 
 **Issue**: "Configuration file missing"
-**Solution**: Check that `uat_environment/config/uat_config.json` exists
+**Solution**: Check that `uat_environment/config/uat_config.json` exists in your cwd's `uat_environment/` (or under `archive/uat_environment/` when using the sample).
 
 **Issue**: "Test execution fails"
 **Solution**: Verify system health with `python main.py --mode=test --action=health`
@@ -167,10 +184,11 @@ Before starting UAT, ensure:
 
 ## 🎉 Ready to Start!
 
-Your UAT environment is fully configured and ready for testing. Simply run:
+Your UAT sample is under `archive/uat_environment/`. From the repository root:
 
 ```bash
-python archive/uat_environment/start_uat.py
+cd archive
+PYTHONPATH=../scripts/utilities python uat_environment/start_uat.py
 ```
 
 This will execute the complete UAT process across all personas and provide comprehensive results for your system validation.

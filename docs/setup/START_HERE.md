@@ -38,8 +38,11 @@ pip install -r requirements.txt
 - Double-click `TEST_DETECTION.bat`
 
 **Mac/Linux/Command Line:**
+
+> From the repository root, prefix nested legacy scripts with `PYTHONPATH=.` so `ai_model` and `integration` import correctly.
+
 ```bash
-python scripts/utilities/simple_demo.py
+PYTHONPATH=. python scripts/utilities/simple_demo.py
 ```
 
 **What happens:**
@@ -71,7 +74,7 @@ You get:
 **Option B: Command Line (For Quick Tests)**
 
 ```bash
-python scripts/utilities/simple_demo.py your_video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py your_video.mp4
 ```
 
 ---
@@ -80,7 +83,7 @@ python scripts/utilities/simple_demo.py your_video.mp4
 
 ### 1. Analyze a Single Video
 ```bash
-python scripts/utilities/simple_demo.py sample_video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py sample_video.mp4
 ```
 
 ### 2. Start Web Server
@@ -91,7 +94,7 @@ Open http://localhost:5000 and upload videos
 
 ### 3. Batch Process Videos
 ```bash
-python scripts/utilities/batch_processor.py --input_dir test_batch_videos/
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output batch_results/
 ```
 
 ### 4. Use in Your Code
@@ -121,7 +124,7 @@ else:
 
 1. Read: `GETTING_STARTED.md` (comprehensive setup guide)
 2. Read: `USAGE_GUIDE.md` (detailed usage instructions)
-3. Test: `python scripts/utilities/simple_demo.py`
+3. Test: `PYTHONPATH=. python scripts/utilities/simple_demo.py`
 4. Explore: Web interface
 5. Read: `QUICK_REFERENCE.md` for commands
 
@@ -276,7 +279,7 @@ pip install -r requirements.txt
 TEST_DETECTION.bat
 
 # Mac/Linux
-python scripts/utilities/simple_demo.py
+PYTHONPATH=. python scripts/utilities/simple_demo.py
 ```
 
 **3. Start web interface**

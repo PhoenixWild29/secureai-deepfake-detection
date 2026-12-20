@@ -34,7 +34,7 @@ else:
 
 ```bash
 # On your server, if test script is available
-docker exec -it secureai-backend python scripts/test/test_enhanced_models.py --output_dir /tmp/benchmark_results
+docker exec -it -e PYTHONPATH=/app/ai_model secureai-backend python scripts/test/test_enhanced_models.py --output_dir /tmp/benchmark_results
 ```
 
 ### Option 2: Test on Sample Video

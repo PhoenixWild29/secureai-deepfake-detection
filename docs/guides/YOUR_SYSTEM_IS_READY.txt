@@ -33,7 +33,7 @@ METHOD 2: Command Line
 METHOD 3: Quick Test (No Web Interface)
 --------------------------------------
 1. Open Command Prompt
-2. Run: py simple_demo.py
+2. From repo root: set PYTHONPATH=.  (Windows cmd: set PYTHONPATH=.) then: py scripts/utilities/simple_demo.py
 3. Follow the prompts to test a video
 
 
@@ -43,11 +43,11 @@ METHOD 3: Quick Test (No Web Interface)
 
 ✓ Analyze Single Videos
   - Drag & drop into web interface
-  - Or use: py scripts/utilities/simple_demo.py video.mp4
+  - Or use: set PYTHONPATH=. && py scripts/utilities/simple_demo.py video.mp4
 
 ✓ Batch Process Multiple Videos
   - Upload multiple files at once
-  - Or use: py scripts/utilities/batch_processor.py --input_dir videos/
+  - Or use: set PYTHONPATH=. && py scripts/utilities/batch_processor.py videos/ --output batch_results/
 
 ✓ View Results & Analytics
   - Real-time detection results
@@ -100,7 +100,7 @@ You have test videos ready to try:
 
 To test a video from command line:
 
-    py simple_demo.py sample_video.mp4
+    set PYTHONPATH=. && py scripts/utilities/simple_demo.py sample_video.mp4
 
 You'll see output like:
 

@@ -33,12 +33,14 @@ pip3 install -r requirements.txt
 
 **Note:** This may take 5-10 minutes as it downloads PyTorch and other libraries.
 
+**Import path note:** Legacy helpers under `scripts/utilities/` and `scripts/test/` import `ai_model` and `integration` from the repository root. Run them from the repo root with `PYTHONPATH=.` (use `PYTHONPATH=ai_model` for `test_enhanced_models.py`, which imports detector modules without the `ai_model.` package prefix).
+
 ### Step 2: Verify Installation
 
 Run the quick start script:
 
 ```bash
-python scripts/utilities/quick_start.py
+PYTHONPATH=. python scripts/utilities/quick_start.py
 ```
 
 This will:
@@ -54,10 +56,10 @@ Choose one of these options:
 #### Option A: Simple Demo (Test on a Video)
 
 ```bash
-python scripts/utilities/simple_demo.py path/to/your/video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py path/to/your/video.mp4
 ```
 
-Or just run `python scripts/utilities/simple_demo.py` and select from available test videos.
+Or just run `PYTHONPATH=. python scripts/utilities/simple_demo.py` and select from available test videos.
 
 #### Option B: Web Interface (Recommended for Multiple Users)
 
@@ -80,7 +82,7 @@ You'll see a beautiful web interface where you can:
 If you have `sample_video.mp4` in your project folder:
 
 ```bash
-python scripts/utilities/simple_demo.py sample_video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py sample_video.mp4
 ```
 
 You'll see output like:
@@ -228,7 +230,7 @@ Now that you're set up, you can:
 
 ### 1. Test with Your Own Videos
 - Upload any video through the web interface
-- Or use: `python scripts/utilities/simple_demo.py your_video.mp4`
+- Or use: `PYTHONPATH=. python scripts/utilities/simple_demo.py your_video.mp4`
 
 ### 2. Train Your Own Models (Advanced)
 ```bash
@@ -239,7 +241,7 @@ python ai_model/train_enhanced.py --epochs 50
 ### 3. Batch Process Multiple Videos
 ```bash
 # Process a folder of videos
-python scripts/utilities/batch_processor.py --input_dir videos/ --output_dir results/
+PYTHONPATH=. python scripts/utilities/batch_processor.py videos/ --output results/
 ```
 
 ### 4. Integrate with Your App
@@ -272,8 +274,8 @@ if result['is_fake']:
 
 You're ready when you can:
 
-- [ ] Run `python scripts/utilities/quick_start.py` successfully
-- [ ] Test a video with `python scripts/utilities/simple_demo.py video.mp4`
+- [ ] Run `PYTHONPATH=. python scripts/utilities/quick_start.py` successfully
+- [ ] Test a video with `PYTHONPATH=. python scripts/utilities/simple_demo.py video.mp4`
 - [ ] Access the web interface at http://localhost:5000
 - [ ] Upload and analyze a video through the web UI
 - [ ] View results and understand the metrics
@@ -298,12 +300,12 @@ You're ready when you can:
 
 Run this to start:
 ```bash
-python scripts/utilities/quick_start.py
+PYTHONPATH=. python scripts/utilities/quick_start.py
 ```
 
 Or dive right into testing:
 ```bash
-python scripts/utilities/simple_demo.py sample_video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py sample_video.mp4
 ```
 
 

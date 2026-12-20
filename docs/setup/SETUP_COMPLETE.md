@@ -124,7 +124,7 @@ You have multiple test videos ready:
 
 2. **Test it works**:
    ```bash
-   python scripts/utilities/simple_demo.py
+   PYTHONPATH=. python scripts/utilities/simple_demo.py
    ```
 
 3. **Start using**:
@@ -140,7 +140,7 @@ You have multiple test videos ready:
 ### Option 1: Test Single Video (30 seconds)
 
 ```bash
-python scripts/utilities/simple_demo.py sample_video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py sample_video.mp4
 ```
 
 **You'll see:**
@@ -178,7 +178,7 @@ python api.py
 ### Option 3: Batch Process Multiple Videos
 
 ```bash
-python scripts/utilities/batch_processor.py --input_dir test_batch_videos/
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output batch_results/
 ```
 
 Processes all videos in folder and generates report.
@@ -260,7 +260,7 @@ pip install -r requirements.txt
 
 ### Step 2: Quick Test (1 minute)
 ```bash
-python scripts/utilities/simple_demo.py sample_video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py sample_video.mp4
 ```
 
 ### Step 3: Start Web Interface (1 minute)
