@@ -6,44 +6,40 @@ Your application shows: `⚠️ Morpheus not available, using rule-based monitor
 
 This is **normal** - the app works with enhanced rule-based monitoring as a fallback.
 
+**SecureAI does not require a GPU.** Product AI inference and security monitoring run on CPU. An NVIDIA GPU is not required for this product.
+
 ## What is NVIDIA Morpheus?
 
-NVIDIA Morpheus is a GPU-accelerated cybersecurity AI framework that provides:
-- Real-time anomaly detection
-- AI-powered threat analysis
-- GPU-accelerated inference
-- Advanced pattern recognition
+NVIDIA Morpheus is a third-party cybersecurity AI framework. It is **not required** for SecureAI. The product ships with enhanced rule-based monitoring that runs on CPU without Morpheus or a GPU.
 
 ## Option 1: Enhanced Rule-Based Monitoring (Current - Recommended)
 
-The application now uses **Enhanced Rule-Based Monitoring** which provides:
+The application uses **Enhanced Rule-Based Monitoring** which provides:
 - ✅ Statistical anomaly detection
 - ✅ Pattern recognition
 - ✅ Multi-feature correlation
 - ✅ Temporal analysis
 - ✅ Adaptive thresholds
-- ✅ Works without GPU infrastructure
+- ✅ Works on CPU with no GPU required
 
 **This is already active and working!** The warning message is informational.
 
-## Option 2: Install NVIDIA Morpheus (Advanced)
+## Option 2: Install NVIDIA Morpheus (Optional / Not Required)
 
-NVIDIA Morpheus requires:
-- **NVIDIA GPU** with CUDA support
-- **CUDA Toolkit** (11.0+)
-- **Docker** or **Conda** environment
-- **Triton Inference Server** (optional but recommended)
+Installing NVIDIA Morpheus is an optional third-party path outside SecureAI's CPU product. SecureAI AI inference does **not** require Morpheus or an NVIDIA GPU. Skip this section unless you are intentionally evaluating that external framework on your own hardware.
 
-### Installation Steps
+If you still choose to install Morpheus separately, that third-party project typically expects GPU-capable hosts, CUDA tooling, Docker or Conda, and optionally Triton. Those are Morpheus's own prerequisites—not SecureAI product requirements.
 
-#### Method 1: Docker (Recommended)
+### Installation Steps (third-party only)
+
+#### Method 1: Docker
 
 ```bash
 # Pull Morpheus Docker image
 docker pull nvcr.io/nvidia/morpheus/morpheus:latest
 
-# Run Morpheus container
-docker run --gpus all -it --rm \
+# Run Morpheus container (third-party image; not used by SecureAI CPU path)
+docker run -it --rm \
   -v $(pwd):/workspace \
   nvcr.io/nvidia/morpheus/morpheus:latest
 ```
@@ -75,12 +71,11 @@ python setup.py install
 
 ### Configure Environment
 
-After installation, set environment variables:
+After a separate Morpheus install (optional only):
 
 ```bash
 # In your .env file or environment
 MORPHEUS_AVAILABLE=true
-CUDA_VISIBLE_DEVICES=0  # Specify GPU device
 ```
 
 ### Verify Installation
@@ -92,7 +87,7 @@ python -c "import morpheus; print('Morpheus installed successfully')"
 
 ## Option 3: Enable Enhanced Monitoring (Already Active)
 
-The enhanced monitoring is **already enabled** by default. It provides Morpheus-like functionality without requiring GPU infrastructure.
+The enhanced monitoring is **already enabled** by default. It provides Morpheus-like functionality on CPU without requiring a GPU.
 
 To verify it's working:
 
@@ -125,17 +120,13 @@ The application uses:
 
 ## Recommendation
 
-**For most use cases, the Enhanced Rule-Based Monitoring is sufficient** and provides:
-- ✅ No GPU requirements
+**Use Enhanced Rule-Based Monitoring.** It is the supported SecureAI path and provides:
+- ✅ No GPU required
 - ✅ Lower infrastructure costs
-- ✅ Good performance
-- ✅ Morpheus-like capabilities
+- ✅ Good performance on CPU
+- ✅ Morpheus-like capabilities without Morpheus
 
-**Install actual Morpheus only if:**
-- You have NVIDIA GPUs available
-- You need GPU-accelerated inference
-- You're processing very high volumes
-- You have specialized cybersecurity requirements
+Do **not** install Morpheus for SecureAI product AI inference. A GPU is not required.
 
 ## Troubleshooting
 
@@ -143,10 +134,9 @@ The application uses:
 
 This is **normal** and expected if:
 - Morpheus is not installed
-- No GPU is available
-- Running in CPU-only environment
+- Running in the supported CPU-only environment
 
-The app will automatically use enhanced monitoring.
+The app will automatically use enhanced monitoring. No GPU is required.
 
 ### Enable Enhanced Monitoring Explicitly
 
@@ -168,10 +158,10 @@ print(json.dumps(get_security_status(), indent=2))
 
 ## Summary
 
-- ✅ **Enhanced monitoring is active** - provides Morpheus-like functionality
-- ✅ **No action needed** - the app works great with enhanced monitoring
+- ✅ **Enhanced monitoring is active** - provides Morpheus-like functionality on CPU
+- ✅ **No GPU required** - SecureAI product AI inference and monitoring are CPU-only
+- ✅ **No action needed** - the app works with enhanced monitoring
 - ⚠️ **Warning is informational** - doesn't affect functionality
-- 🚀 **Install Morpheus only if** you have GPU infrastructure and need GPU acceleration
+- 🚫 **Do not treat Morpheus/GPU as a product requirement**
 
-Your security monitoring is working! The warning just indicates that the full NVIDIA Morpheus framework isn't installed, but the enhanced fallback provides similar capabilities.
-
+Your security monitoring is working! The warning just indicates that the full NVIDIA Morpheus framework isn't installed, but the enhanced fallback provides similar capabilities on CPU.

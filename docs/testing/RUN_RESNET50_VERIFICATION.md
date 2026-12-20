@@ -35,7 +35,7 @@ docker exec secureai-backend python /app/verify_resnet50_benchmark.py
 ### Step 2: Model Loading
 - ✅ Loads model into memory
 - ✅ Verifies model can be initialized
-- ✅ Checks device (CPU/GPU)
+- ✅ Checks device (CPU; GPU not required)
 
 ### Step 3: Inference Testing
 - ✅ Tests inference on dummy data
@@ -95,9 +95,9 @@ The script generates:
    - Hyperparameter tuning
 
 ### If Inference is Slow (>100ms)
-1. **Check device**: GPU should be faster than CPU
+1. **Check device**: Product path is CPU-only (GPU not required)
 2. **Check batch size**: Processing single images is slower
-3. **Consider optimization**: Model quantization, TensorRT, etc.
+3. **Consider optimization**: Model quantization / batching on CPU
 
 ### If Test Data Not Found
 The script will skip benchmarking if no test data is found. Expected locations:
@@ -134,9 +134,9 @@ The script will skip benchmarking if no test data is found. Expected locations:
 - Verify file name matches expected patterns
 - Check file permissions
 
-### "CUDA out of memory"
+### Slow inference / memory pressure
 - Reduce batch size
-- Use CPU instead: Set `CUDA_VISIBLE_DEVICES=""` before running
+- Stay on CPU (SecureAI does not require a GPU)
 
 ### "No test data found"
 - Download test datasets

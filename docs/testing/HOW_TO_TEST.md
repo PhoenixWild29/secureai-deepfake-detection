@@ -91,7 +91,7 @@ detector = EnhancedDetector()
 
 **Expected:** 
 - CLIP model loads (first time downloads ~600MB)
-- Detector initializes on CPU or CUDA
+- Detector initializes on CPU (GPU not required)
 - May take 1-2 minutes on first run
 
 ### Step 3: Test Detection
@@ -173,12 +173,12 @@ python -m pip install open-clip-torch>=2.20.0
 - Use your own video: `detector.detect('path/to/video.mp4')`
 - Or download test videos to project directory
 
-### Issue: "CUDA out of memory" or slow on CPU
+### Issue: Slow on CPU
 
 **Solution:**
 - Reduce frames: `detector.detect('video.mp4', num_frames=8)`
-- Use CPU (automatic if CUDA unavailable)
-- CLIP works on CPU, just slower
+- SecureAI runs on CPU; a GPU is not required
+- CUDA out-of-memory messages are not expected on the CPU product path
 
 ### Issue: "Video file not found"
 

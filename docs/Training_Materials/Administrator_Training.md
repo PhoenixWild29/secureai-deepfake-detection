@@ -77,7 +77,7 @@ Comprehensive training for administrators responsible for managing, configuring,
 Production Environment:
   Compute:
     - Application Servers: 2-5 instances (auto-scaling)
-    - AI/ML Servers: 2-3 GPU instances
+    - AI/ML Servers: 2-3 CPU instances (GPU not required)
     - Worker Nodes: 3-5 instances
   
   Database:
@@ -324,7 +324,7 @@ Configuration:
   ☑ Metadata examination
 
 • Advanced Options:
-  ☑ Enable GPU acceleration
+  ☐ Enable GPU acceleration (not used; product is CPU-only)
   ☑ Multi-model ensemble
   ☑ Adversarial robustness
   
@@ -501,7 +501,7 @@ Database Metrics:
 
 AI/ML Metrics:
   - model_inference_time: Model inference latency
-  - gpu_utilization_percent: GPU usage
+  - cpu_utilization_percent: CPU usage during inference
   - detection_accuracy: Real-time accuracy
 ```
 
@@ -684,7 +684,7 @@ Diagnosis:
    ps aux --sort=-%cpu | head -10
 
 2. Check AI service load
-   nvidia-smi  # If using GPU
+   top / htop   # CPU-only product; no GPU required
 
 3. Review concurrent analyses
    curl https://api.secureai.com/admin/system/status

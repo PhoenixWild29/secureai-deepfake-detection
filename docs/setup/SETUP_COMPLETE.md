@@ -315,7 +315,7 @@ python api.py
 
 ### 4. Slow processing?
 - This is normal on CPU (10-60s per video)
-- GPU is 5-10x faster but not required
+- CPU-only product — a GPU is not required
 - Use CNN model for faster results
 
 ### 5. Out of memory?

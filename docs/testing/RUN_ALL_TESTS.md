@@ -4,7 +4,7 @@
 
 This guide covers three main tasks:
 1. **Large Dataset Testing** - Validate generalization on multiple datasets
-2. **Inference Speed Optimization** - Improve performance with GPU, batching, quantization
+2. **Inference Speed Optimization** - Improve CPU performance with batching and quantization
 3. **Ensemble Integration** - Test CLIP + ResNet50 ensemble performance
 
 ---
@@ -43,7 +43,7 @@ docker exec secureai-backend python /app/test_large_datasets.py
 ## Step 2: Inference Speed Optimization
 
 ### Purpose
-Optimize inference speed using GPU, batch processing, quantization, and TorchScript.
+Optimize inference speed on CPU using batch processing, quantization, and TorchScript. A GPU is not required.
 
 ### Run on Server
 
@@ -65,7 +65,7 @@ docker exec secureai-backend python /app/optimize_inference_speed.py
 - **Batch Processing**: 2-5x speedup (process multiple images together)
 - **Quantization**: 2-4x speedup on CPU, smaller model size
 - **TorchScript**: 10-30% speedup
-- **GPU**: 10-50x speedup vs CPU (if GPU available)
+- **CPU-only**: SecureAI does not require a GPU for inference
 
 ### Output
 - Report: `inference_optimization_report.json`
@@ -160,9 +160,9 @@ docker exec secureai-backend python /app/test_ensemble_performance.py
 ### Optimization Results
 
 **Best Strategy:**
-- **GPU Available**: Use GPU with batch processing (10-50x speedup)
-- **CPU Only**: Use quantization + batch processing (2-5x speedup)
+- **CPU (supported)**: Use quantization + batch processing (2-5x speedup)
 - **Production**: Use TorchScript for consistent performance
+- A GPU is not required for SecureAI inference
 
 ### Ensemble Results
 
@@ -181,8 +181,7 @@ docker exec secureai-backend python /app/test_ensemble_performance.py
 
 2. **If Optimization Shows Significant Speedup**:
    - Implement batch processing in production API
-   - Use GPU if available
-   - Apply quantization for CPU deployments
+   - Apply quantization for CPU deployments (GPU not required)
 
 3. **If Ensemble Outperforms Individual Models**:
    - Update API to use `model_type='ensemble'` by default
@@ -197,9 +196,9 @@ docker exec secureai-backend python /app/test_ensemble_performance.py
 - Download test datasets to `datasets/` directory
 - Or use existing `datasets/train/` and `datasets/val/`
 
-### "CUDA out of memory"
+### Slow inference / memory pressure
 - Reduce batch size in optimization script
-- Use CPU instead: Set `CUDA_VISIBLE_DEVICES=""`
+- Stay on CPU (product path); a GPU is not required
 
 ### "Model file not found"
 - Ensure ResNet50 model is in `ai_model/resnet_resnet50_final.pth`

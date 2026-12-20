@@ -60,7 +60,7 @@ This comprehensive UAT framework is designed for three key personas: **Security 
 # System Requirements
 - Python 3.8+
 - 8GB+ RAM
-- GPU recommended for optimal performance
+- CPU only (GPU not required)
 - Test dataset access (see Test Data section)
 
 # Installation

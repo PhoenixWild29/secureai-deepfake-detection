@@ -190,7 +190,7 @@ python -c "from ai_model.enhanced_detector import EnhancedDetector; d = Enhanced
 ### CLIP Model Loading Issues
 - Ensure `open-clip-torch` is installed: `pip install open-clip-torch`
 - Check internet connection (first run downloads model weights)
-- Verify CUDA availability if using GPU
+- Product path is CPU-only; a GPU is not required
 
 ### LAA-Net Not Available
 - The detector works in CLIP-only mode if LAA-Net is not set up
@@ -221,7 +221,7 @@ python -c "from ai_model.enhanced_detector import EnhancedDetector; d = Enhanced
 - **CLIP-only**: Fast, works immediately, good generalization
 - **Full ensemble**: More accurate, requires LAA-Net setup
 - **Frame sampling**: Default 16 frames balances speed and accuracy
-- **GPU recommended**: Significantly faster on GPU
+- **CPU-only**: No GPU required for SecureAI inference
 
 ## References
 

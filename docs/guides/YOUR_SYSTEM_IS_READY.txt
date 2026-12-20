@@ -147,7 +147,7 @@ If you get module errors:
 
 If processing is slow:
 1. This is normal on CPU (10-60 seconds per video)
-2. GPU would be 5-10x faster but not required
+2. CPU-only product — a GPU is not required
 
 
 ========================================

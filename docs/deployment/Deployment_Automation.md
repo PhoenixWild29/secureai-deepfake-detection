@@ -468,16 +468,13 @@ CMD ["python", "-m", "uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "
 #### **AI Service Dockerfile**
 ```dockerfile
 # ai-service/Dockerfile
-# Base image with CUDA support
-FROM nvidia/cuda:11.8-devel-ubuntu22.04 as builder
+# CPU-only base image (GPU not required for SecureAI inference)
+FROM python:3.12-slim as builder
 
 WORKDIR /app
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
-    python3.11 \
-    python3.11-pip \
-    python3.11-dev \
     build-essential \
     && rm -rf /var/lib/apt/lists/*
 
@@ -486,18 +483,18 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Production stage
-FROM nvidia/cuda:11.8-runtime-ubuntu22.04
+FROM python:3.12-slim
 
 WORKDIR /app
 
-# Install runtime dependencies
+# Runtime dependencies stay minimal for CPU workers
 RUN apt-get update && apt-get install -y \
-    python3.11 \
-    python3.11-distutils \
+    libglib2.0-0 \
+    libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy Python dependencies from builder
-COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
+COPY --from=builder /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin
 
 # Copy application code
@@ -584,7 +581,7 @@ services:
       - "8080:8080"
     environment:
       - MODEL_PATH=/models
-      - CUDA_VISIBLE_DEVICES=0
+      - DETECTOR_MODE=cpu
     volumes:
       - ./ai-service:/app
       - ./models:/models
@@ -736,11 +733,9 @@ spec:
           requests:
             memory: "4Gi"
             cpu: "1000m"
-            nvidia.com/gpu: 1
           limits:
             memory: "8Gi"
             cpu: "2000m"
-            nvidia.com/gpu: 1
 ```
 
 ---
@@ -818,7 +813,7 @@ error_rate = Gauge('secureai_error_rate', 'Error rate percentage', ['service'])
 # Resource metrics
 cpu_usage = Gauge('secureai_cpu_usage_percent', 'CPU usage percentage', ['pod', 'service'])
 memory_usage = Gauge('secureai_memory_usage_bytes', 'Memory usage in bytes', ['pod', 'service'])
-gpu_usage = Gauge('secureai_gpu_usage_percent', 'GPU usage percentage', ['gpu_id', 'pod'])
+# GPU metrics omitted: SecureAI inference is CPU-only (no GPU required)
 
 class DeploymentMonitor:
     def __init__(self):

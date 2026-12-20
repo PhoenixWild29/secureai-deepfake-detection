@@ -37,10 +37,10 @@ Recommended Requirements:
   Storage: 1 TB NVMe SSD
   Network: 10 Gbps
 
-GPU Requirements (for AI inference):
-  NVIDIA GPU: RTX 3080 or better
-  VRAM: 12 GB minimum
-  CUDA: Version 11.8 or later
+AI inference (CPU-only):
+  GPU: Not required
+  Note: SecureAI detection runs on CPU (DETECTOR_MODE=cpu|stub).
+        Do not provision NVIDIA GPUs for this product's AI inference.
 ```
 
 #### **Software Dependencies**

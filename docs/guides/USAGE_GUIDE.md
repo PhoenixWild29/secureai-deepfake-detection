@@ -573,10 +573,10 @@ def scan_video_library(library_path):
 
 ### Performance Optimization
 
-1. **Use GPU**: 5-10x faster processing
+1. **CPU operation**: SecureAI runs on CPU; a GPU is not required
    ```bash
-   # Check CUDA availability
-   python -c "import torch; print(torch.cuda.is_available())"
+   # Confirm CPU torch build (cuda may be False; that is expected)
+   python -c "import torch; print('cuda:', torch.cuda.is_available())"
    ```
 
 2. **Reduce frame count**: Process fewer frames for speed
