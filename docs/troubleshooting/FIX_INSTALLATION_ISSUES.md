@@ -95,7 +95,7 @@ After installation, test:
 ```cmd
 python -c "import open_clip; print('open-clip-torch: OK')"
 python -c "from mtcnn import MTCNN; print('MTCNN: OK')"
-python test_ensemble_detector.py
+PYTHONPATH=. python scripts/test/test_ensemble_detector.py
 ```
 
 ## Notes

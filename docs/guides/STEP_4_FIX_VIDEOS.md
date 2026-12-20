@@ -12,6 +12,8 @@ You don't need to copy videos from elsewhere. The system can create test videos 
 The test script will automatically create a test video if none are found. Just run:
 
 ```bash
+# docker cp into /app/ writes /app/test_ensemble_comprehensive.py (source basename)
+docker cp scripts/test/test_ensemble_comprehensive.py secureai-backend:/app/
 docker exec secureai-backend python3 /app/test_ensemble_comprehensive.py
 ```
 
@@ -21,7 +23,7 @@ It will detect no videos exist and create one automatically.
 
 ```bash
 # Copy the create_test_video.py script to container (if not already there)
-docker cp create_test_video.py secureai-backend:/app/
+docker cp scripts/utilities/create_test_video.py secureai-backend:/app/
 
 # Run it to create test videos
 docker exec secureai-backend python3 /app/create_test_video.py
@@ -59,6 +61,7 @@ docker exec secureai-backend find /app -name "*.mp4" -type f | head -10
 The easiest approach is to just run the test script - it will handle everything automatically:
 
 ```bash
+docker cp scripts/test/test_ensemble_comprehensive.py secureai-backend:/app/
 docker exec secureai-backend python3 /app/test_ensemble_comprehensive.py
 ```
 

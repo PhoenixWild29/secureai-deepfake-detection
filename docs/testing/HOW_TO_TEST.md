@@ -5,7 +5,7 @@
 ### Option 1: Run the Test Script (Recommended)
 
 ```cmd
-python test_ensemble_detector.py
+PYTHONPATH=. python scripts/test/test_ensemble_detector.py
 ```
 
 This will:
@@ -24,7 +24,7 @@ Testing Enhanced Ensemble Detector (Priority 1 MVP)
 
 Found 3 test video(s)
 
-Test 1/3: sample_video.mp4
+Test 1/3: test_videos/sample_video.mp4
 ----------------------------------------------------------------------
   Method: clip_only
   Is Deepfake: False
@@ -48,7 +48,7 @@ from ai_model.enhanced_detector import EnhancedDetector
 detector = EnhancedDetector()
 
 # Test with a video
-result = detector.detect('sample_video.mp4')
+result = detector.detect('test_videos/sample_video.mp4')
 
 # Print results
 print(f"Is Deepfake: {result['is_deepfake']}")
@@ -98,7 +98,7 @@ detector = EnhancedDetector()
 
 ```python
 # Test with sample video
-result = detector.detect('sample_video.mp4', num_frames=16)
+result = detector.detect('test_videos/sample_video.mp4', num_frames=16)
 
 # View results
 print("Detection Results:")
@@ -142,7 +142,7 @@ Lower values (closer to 0.0) = higher confidence it's real
 ## Test Videos Available
 
 The test script automatically looks for:
-- `sample_video.mp4`
+- `test_videos/sample_video.mp4`
 - `test_video_1.mp4`
 - `test_video_2.mp4`
 - `test_video_3.mp4`
@@ -234,7 +234,7 @@ REM Test 2: Initialization check
 python -c "from ai_model.enhanced_detector import EnhancedDetector; d = EnhancedDetector(); print(f'Detector ready on {d.device}')"
 
 REM Test 3: Full test
-python test_ensemble_detector.py
+PYTHONPATH=. python scripts/test/test_ensemble_detector.py
 ```
 
 ---
@@ -264,5 +264,5 @@ python test_ensemble_detector.py
 
 ---
 
-**Ready to test?** Run: `python test_ensemble_detector.py`
+**Ready to test?** Run: `PYTHONPATH=. python scripts/test/test_ensemble_detector.py`
 

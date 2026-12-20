@@ -80,10 +80,10 @@ ssh user@your-server-ip
 cd secureai-deepfake-detection  # or wherever you uploaded it
 
 # Make scripts executable
-chmod +x quick-deploy.sh deploy.sh
+chmod +x scripts/deployment/quick-deploy.sh scripts/deployment/deploy.sh
 
 # Run automated deployment
-sudo DOMAIN=your-domain.com ./quick-deploy.sh
+sudo DOMAIN=your-domain.com ./scripts/deployment/quick-deploy.sh
 ```
 
 ### **Step 4: Verify Deployment**
@@ -111,8 +111,8 @@ The script will show you the results. You should see:
 |------|---------|-------------|
 | `DEPLOYMENT_README.md` | Quick reference | **START HERE** |
 | `COMPLETE_DEPLOYMENT_GUIDE.md` | Full instructions | Detailed deployment |
-| `quick-deploy.sh` | Automated deployment | **Recommended** |
-| `deploy.sh` | Basic deployment | Alternative method |
+| `scripts/deployment/quick-deploy.sh` | Automated deployment | **Recommended** |
+| `scripts/deployment/deploy.sh` | Basic deployment | Alternative method |
 | `docker-compose.yml` | Docker deployment | Local testing |
 
 ### **Configuration Files**
@@ -131,7 +131,7 @@ The script will show you the results. You should see:
 | File | Purpose |
 |------|---------|
 | `performance_validator.py` | Performance testing |
-| `security_auditor.py` | Security audit |
+| `scripts/utilities/security_auditor.py` | Security audit |
 | `Compliance_Assessment_Tool.py` | Compliance assessment |
 | `Integration_Test_Runner.py` | Enterprise integrations test |
 | `uat_test_runner.py` | User acceptance testing |
@@ -142,7 +142,7 @@ The script will show you the results. You should see:
 
 ### **Option 1: Automated (Recommended)** ⭐
 ```bash
-sudo DOMAIN=your-domain.com ./quick-deploy.sh
+sudo DOMAIN=your-domain.com ./scripts/deployment/quick-deploy.sh
 ```
 **Time:** 10-15 minutes  
 **Difficulty:** Easy  
@@ -178,7 +178,7 @@ source .venv/bin/activate
 python scripts/utilities/performance_validator.py
 
 # Security audit
-python security_auditor.py
+PYTHONPATH=. python scripts/utilities/security_auditor.py
 
 # Compliance assessment
 python Compliance_Assessment_Tool.py --config compliance_config.yaml
@@ -384,8 +384,8 @@ ssh user@your-server-ip
 
 # 3. Deploy
 cd secureai-deepfake-detection
-chmod +x quick-deploy.sh
-sudo DOMAIN=your-domain.com ./quick-deploy.sh
+chmod +x scripts/deployment/quick-deploy.sh
+sudo DOMAIN=your-domain.com ./scripts/deployment/quick-deploy.sh
 
 # 4. Verify
 curl https://your-domain.com/health

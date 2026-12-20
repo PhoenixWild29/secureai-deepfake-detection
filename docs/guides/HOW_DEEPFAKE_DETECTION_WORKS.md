@@ -279,12 +279,11 @@ The code references these standard benchmarks:
 
 ### Test on Known Datasets
 
-```bash
-# Run benchmark tests
-python scripts/test/test_enhanced_models.py --output_dir benchmark_results
+`scripts/test/test_enhanced_models.py` is not runnable on the current tree: it imports `EnsembleDetector` from `enhanced_detector`, and that class is defined in `ai_model/ensemble_detector.py`. Do not treat the command below as a working benchmark.
 
-# Check accuracy metrics
-cat benchmark_results/metrics.json
+```bash
+# Not runnable as written
+# PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py --output_dir benchmark_results
 ```
 
 ### Expected Metrics

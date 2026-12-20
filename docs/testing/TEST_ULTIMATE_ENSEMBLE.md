@@ -9,10 +9,10 @@ cd ~/secureai-deepfake-detection
 git pull origin master
 
 # Copy test script to container
-docker cp test_ultimate_ensemble.py secureai-backend:/app/
+docker cp scripts/test/test_ultimate_ensemble.py secureai-backend:/app/
 
 # Run the test
-docker exec secureai-backend python3 test_ultimate_ensemble.py
+docker exec secureai-backend python3 /app/test_ultimate_ensemble.py
 ```
 
 ## Expected Output

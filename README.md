@@ -83,12 +83,11 @@ python ai_model/train_enhanced.py --use_laa --use_clip --no_dm_aware
 ```
 
 ### Benchmark Models:
-```bash
-# Test enhanced models on multiple datasets
-python scripts/test/test_enhanced_models.py --test_datasets datasets/val datasets/test
+`scripts/test/test_enhanced_models.py` is not runnable on the current tree. It imports `EnsembleDetector` from `enhanced_detector`, but that class lives in `ai_model/ensemble_detector.py` (`enhanced_detector.py` defines `EnhancedDetector`). There is also no `datasets/test` directory; `datasets/val` is the checked-in split. Fixing the script is a code change, outside this docs update.
 
-# Compare model performance
-python scripts/test/test_enhanced_models.py --output_dir benchmark_results
+```bash
+# Not runnable as written. Shown only so the broken import is visible:
+# PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py --test_datasets datasets/val
 ```
 
 ## 🔧 Installation & Setup
@@ -171,19 +170,20 @@ SENTRY_DSN=https://your-sentry-dsn@sentry.io/project-id
 
 ### Quick Test (Recommended)
 ```bash
-python test_system.py
+# Nested scripts need the repo root on PYTHONPATH for ai_model/integration imports
+PYTHONPATH=. python scripts/test/test_system.py
 ```
 
 ### Enhanced Detection API
 ```python
-from enhanced_detector import EnsembleDetector
+from ai_model.ensemble_detector import EnsembleDetector
 
-# Load enhanced model
-detector = EnsembleDetector(use_laa=True, use_clip=True, use_dm_aware=True)
+# Load ensemble model (CLIP + ResNet50; optional constructor args are on the class)
+detector = EnsembleDetector()
 
 # Detect deepfake in video
-result = detector.detect_video('path/to/video.mp4')
-print(f"Result: {result['prediction']} (confidence: {result['confidence']:.2f})")
+result = detector.detect('path/to/video.mp4')
+print(result)
 ```
 
 ### Web Interface
@@ -197,11 +197,11 @@ python api.py
 
 ### Batch Processing
 ```bash
-# Process multiple videos
-python scripts/utilities/batch_processor.py --input_dir videos/ --output_dir results/
+# Process multiple videos (positional input dir; JSON/CSV written under --output)
+PYTHONPATH=. python scripts/utilities/batch_processor.py videos/ --output results/
 
-# Generate analytics report
-python scripts/utilities/batch_processor.py --generate_report
+# Recursive + custom pattern
+PYTHONPATH=. python scripts/utilities/batch_processor.py videos/ --pattern '*.mp4' --recursive --output results/
 ```
 
 ## 🏗️ Project Structure
@@ -308,23 +308,23 @@ print(f"Stored on blockchain: {tx_hash}")
 
 ### Run Comprehensive Tests:
 ```bash
-# Legacy component smoke tests
-python scripts/test/test_system.py
+# Legacy component smoke tests (repo-root imports)
+PYTHONPATH=. python scripts/test/test_system.py
 
-# Test enhanced models
-python scripts/test/test_enhanced_models.py
+# test_enhanced_models.py is not runnable: it imports EnsembleDetector from enhanced_detector
+# PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py
 
 # Test API helpers
-python scripts/test/test_api.py
+PYTHONPATH=. python scripts/test/test_api.py
 ```
 
 ### Validate on Custom Videos:
 ```bash
 # Test single video
-python -c "from ai_model.detect import detect_fake; print(detect_fake('your_video.mp4', model_type='enhanced'))"
+PYTHONPATH=. python -c "from ai_model.detect import detect_fake; print(detect_fake('your_video.mp4', model_type='enhanced'))"
 
-# Batch test directory
-python scripts/utilities/batch_processor.py --input_dir your_videos/ --model_type enhanced
+# Batch test directory (no --model_type flag; detector chooses internally)
+PYTHONPATH=. python scripts/utilities/batch_processor.py your_videos/ --output results/
 ```
 
 ## 🤝 Contributing

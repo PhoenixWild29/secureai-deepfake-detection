@@ -70,7 +70,7 @@ You have **3 main deployment options**, each with different files:
   - Backend API
   - Nginx reverse proxy
 
-#### `deploy-production.sh`
+#### `scripts/deployment/deploy-production.sh`
 - **What it is**: Full automated production deployment
 - **When to use**: Complete server setup from scratch
 - **What it does**: 
@@ -129,7 +129,7 @@ chmod +x scripts/deployment/quick-deploy-docker.sh
 
 **Use these files:**
 1. `PRODUCTION_DEPLOYMENT_GUIDE.md` - Complete guide
-2. `deploy-production.sh` - Full automation
+2. `scripts/deployment/deploy-production.sh` - Full automation
 3. `docker-compose.prod.yml` - Production config
 
 ---
@@ -142,7 +142,7 @@ chmod +x scripts/deployment/quick-deploy-docker.sh
 | `QUICK_DOCKER_DEPLOY.md` | Detailed guide | 15 min | ⭐⭐ Medium |
 | `PRODUCTION_DEPLOYMENT_GUIDE.md` | Complete guide | 60 min | ⭐⭐⭐ Advanced |
 | `scripts/deployment/quick-deploy-docker.sh` | Automated script | 5 min | ⭐ Easy |
-| `deploy-production.sh` | Full automation | 30 min | ⭐⭐ Medium |
+| `scripts/deployment/deploy-production.sh` | Full automation | 30 min | ⭐⭐ Medium |
 
 ---
 

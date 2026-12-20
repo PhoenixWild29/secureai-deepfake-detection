@@ -12,7 +12,7 @@ git pull origin master
 
 ```bash
 # Copy the comprehensive ensemble testing script
-docker cp test_ensemble_comprehensive.py secureai-backend:/app/
+docker cp scripts/test/test_ensemble_comprehensive.py secureai-backend:/app/
 ```
 
 ## Step 3: Run Ensemble Test

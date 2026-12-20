@@ -20,7 +20,7 @@ This guide covers everything you need to know to use the deepfake detection syst
 ### Method 1: Interactive Quick Start (Easiest)
 
 ```bash
-python scripts/utilities/quick_start.py
+PYTHONPATH=. python scripts/utilities/quick_start.py
 ```
 
 This interactive script will:
@@ -35,10 +35,10 @@ This interactive script will:
 
 ```bash
 # Test a specific video
-python scripts/utilities/simple_demo.py path/to/video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py path/to/video.mp4
 
 # Or run without arguments to select from available videos
-python scripts/utilities/simple_demo.py
+PYTHONPATH=. python scripts/utilities/simple_demo.py
 ```
 
 **Best for:** Quick tests, single videos, command-line users
@@ -216,7 +216,7 @@ GET /api/result/<analysis_id>
 python -c "from ai_model.detect import detect_fake; print(detect_fake('video.mp4'))"
 
 # Using simple demo
-python scripts/utilities/simple_demo.py video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py video.mp4
 ```
 
 ### Specify Model Type
@@ -253,14 +253,14 @@ for model, result in results.items():
 ### Using Batch Processor Script
 
 ```bash
-# Process entire folder
-python scripts/utilities/batch_processor.py --input_dir videos/ --output_dir results/
+# Process entire folder (positional input; results JSON/CSV under --output)
+PYTHONPATH=. python scripts/utilities/batch_processor.py videos/ --output results/
 
-# With specific model
-python scripts/utilities/batch_processor.py --input_dir videos/ --model_type enhanced
+# Recursive with a custom glob
+PYTHONPATH=. python scripts/utilities/batch_processor.py videos/ --pattern '*.mp4' --recursive --output results/
 
-# Generate report
-python scripts/utilities/batch_processor.py --input_dir videos/ --generate_report
+# Optional concurrency (default --workers 1). Reports are always written to --output.
+PYTHONPATH=. python scripts/utilities/batch_processor.py videos/ --workers 1 --output results/
 ```
 
 ### Programmatic Batch Processing
@@ -587,7 +587,7 @@ def scan_video_library(library_path):
 
 3. **Batch processing**: Process multiple videos efficiently
    ```bash
-   python scripts/utilities/batch_processor.py --input_dir videos/ --workers 4
+   PYTHONPATH=. python scripts/utilities/batch_processor.py videos/ --workers 4 --output results/
    ```
 
 ### Accuracy Improvements

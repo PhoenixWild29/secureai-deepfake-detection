@@ -37,7 +37,7 @@ git clone <your-repo-url>
 cd SecureAI-DeepFake-Detection
 
 # Run automated deployment
-sudo DOMAIN=yourdomain.com EMAIL=your@email.com ./deploy-production.sh
+sudo DOMAIN=yourdomain.com EMAIL=your@email.com ./scripts/deployment/deploy-production.sh
 ```
 
 The script will:

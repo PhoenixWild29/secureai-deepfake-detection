@@ -16,7 +16,7 @@ Updated the script to:
 git pull origin master
 
 # 2. Copy updated files
-docker cp test_ensemble_comprehensive.py secureai-backend:/app/
+docker cp scripts/test/test_ensemble_comprehensive.py secureai-backend:/app/
 docker cp ai_model/detect.py secureai-backend:/app/ai_model/
 
 # 3. First, verify videos exist in container

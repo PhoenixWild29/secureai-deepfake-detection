@@ -7,8 +7,8 @@
 ```bash
 # On your Ubuntu/Debian server
 cd /path/to/secureai-deepfake-detection
-sudo chmod +x quick-deploy.sh
-sudo DOMAIN=secureai.yourdomain.com ./quick-deploy.sh
+sudo chmod +x scripts/deployment/quick-deploy.sh
+sudo DOMAIN=secureai.yourdomain.com ./scripts/deployment/quick-deploy.sh
 ```
 
 **That's it!** The script will automatically:
@@ -89,10 +89,10 @@ git clone https://github.com/yourusername/secureai-deepfake-detection.git
 cd secureai-deepfake-detection
 
 # 3. Make deployment script executable
-sudo chmod +x quick-deploy.sh
+sudo chmod +x scripts/deployment/quick-deploy.sh
 
 # 4. Run automated deployment
-sudo DOMAIN=secureai.yourdomain.com USE_SSL=true ./quick-deploy.sh
+sudo DOMAIN=secureai.yourdomain.com USE_SSL=true ./scripts/deployment/quick-deploy.sh
 
 # 5. Wait for deployment to complete (10-15 minutes)
 
@@ -129,7 +129,7 @@ source .venv/bin/activate
 python scripts/utilities/performance_validator.py
 
 # Security audit
-python security_auditor.py
+PYTHONPATH=. python scripts/utilities/security_auditor.py
 
 # Compliance assessment
 python Compliance_Assessment_Tool.py --config compliance_config.yaml

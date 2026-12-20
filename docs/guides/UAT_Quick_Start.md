@@ -3,19 +3,19 @@
 
 ### 🚀 Getting Started with UAT
 
-The UAT environment has been set up and is ready for testing! Here's how to get started quickly.
+A sample UAT tree is checked in under `archive/uat_environment/`. The startup and runner scripts expect that tree at `./uat_environment` and expect `main.py` in the current working directory, so run UAT from the **repository root** after placing the sample (or a freshly generated copy) there.
 
 ---
 
 ## ✅ What's Already Set Up
 
-Your UAT environment includes:
+The archived UAT environment includes:
 
-- ✅ **Complete directory structure** (`uat_environment/`)
+- ✅ **Complete directory structure** (`archive/uat_environment/`)
 - ✅ **Persona configurations** for all three target users
 - ✅ **Test scenarios** with realistic test cases
 - ✅ **Sample test data** with metadata
-- ✅ **Automated test runner** for comprehensive testing
+- ✅ **Automated test runner** for comprehensive testing (`scripts/utilities/uat_test_runner.py`)
 - ✅ **Monitoring and logging** capabilities
 - ✅ **Report generation** and results tracking
 
@@ -23,30 +23,37 @@ Your UAT environment includes:
 
 ## 🎯 Quick Start (3 Steps)
 
-### Step 1: Verify Setup
+Stay in the repository root for every command below so the runner can launch `python main.py --mode=test --action=health` from that directory.
+
+### Step 1: Place the UAT environment at the repository root
 ```bash
-# Check that everything is in place
+# From the repository root — inspect the archived sample
+ls archive/uat_environment/
+
+# Put a working copy at ./uat_environment (start_uat.py looks for this path)
+cp -a archive/uat_environment ./uat_environment
 ls uat_environment/
 ```
 
 You should see:
 - `config/` - Configuration files
 - `test_data/` - Test scenarios and metadata
-- `logs/` - Logging directory
-- `results/` - Results storage
 - `start_uat.py` - Quick start script
+
+To generate a fresh tree instead of copying the archive:
+
+```bash
+python scripts/utilities/uat_setup.py
+ls uat_environment/
+```
 
 ### Step 2: Start UAT Testing
 ```bash
-# Run the complete UAT process
-python archive/uat_environment/start_uat.py
+# Repository root; runner must be importable
+PYTHONPATH=scripts/utilities python uat_environment/start_uat.py
 ```
 
-This will:
-- ✅ Validate system health
-- ✅ Execute tests for all personas
-- ✅ Generate comprehensive reports
-- ✅ Provide pass/fail recommendations
+These commands load the archived config and import `uat_test_runner`. The legacy runner then stops: it launches `python main.py --mode=test --action=health`, and `main.py` imports `video_processing`, which is checked in only at `archive/video_processing/`. The legacy UAT runner cannot complete on the current tree. For the rebuild API, use `curl http://localhost:8000/health`.
 
 ### Step 3: Review Results
 After execution, check:
@@ -131,13 +138,19 @@ Edit: `uat_environment/config/uat_config.json`
 ### Common Issues
 
 **Issue**: "UAT environment not found"
-**Solution**: Run `python uat_setup.py` first
+**Solution**: From the repository root, copy or generate `./uat_environment` (`cp -a archive/uat_environment ./uat_environment` or `python scripts/utilities/uat_setup.py`). Keep the working directory at the repo root.
+
+**Issue**: "Cannot import UAT test runner"
+**Solution**: Set `PYTHONPATH=scripts/utilities` so `uat_test_runner.py` is importable.
+
+**Issue**: Health check cannot find `main.py`
+**Solution**: Run the commands from the repository root so `main.py` is on the working-directory path.
 
 **Issue**: "Configuration file missing"
-**Solution**: Check that `uat_environment/config/uat_config.json` exists
+**Solution**: Check that `uat_environment/config/uat_config.json` exists at the repository root.
 
-**Issue**: "Test execution fails"
-**Solution**: Verify system health with `python main.py --mode=test --action=health`
+**Issue**: "System health validation failed" / "UAT Execution Failed"
+**Solution**: The legacy runner calls `python main.py --mode=test --action=health`. `main.py` imports `video_processing`, and that package is archived at `archive/video_processing/`, not on the import path. The legacy UAT runner cannot complete on the current tree. For the rebuild API, use `curl http://localhost:8000/health`.
 
 **Issue**: "Low test scores"
 **Solution**: Review test scenarios and adjust success criteria if appropriate
@@ -167,13 +180,14 @@ Before starting UAT, ensure:
 
 ## 🎉 Ready to Start!
 
-Your UAT environment is fully configured and ready for testing. Simply run:
+From the repository root:
 
 ```bash
-python archive/uat_environment/start_uat.py
+cp -a archive/uat_environment ./uat_environment
+PYTHONPATH=scripts/utilities python uat_environment/start_uat.py
 ```
 
-This will execute the complete UAT process across all personas and provide comprehensive results for your system validation.
+Those commands place the harness and import the runner. The legacy UAT process cannot complete on the current tree because the health check cannot import `video_processing`.
 
 **Good luck with your User Acceptance Testing! 🚀**
 

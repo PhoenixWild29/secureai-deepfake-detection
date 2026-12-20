@@ -12,7 +12,7 @@ This framework ensures your blockchain integration provides tamper-proof audit t
 ### Step 1: Run Complete Blockchain Integration Test
 ```bash
 # Execute comprehensive blockchain integration testing
-python blockchain_integration_tester.py
+python scripts/utilities/blockchain_integration_tester.py
 ```
 
 This will:
@@ -25,7 +25,7 @@ This will:
 ### Step 2: Verify Audit Trail Functionality
 ```bash
 # Test audit trail immutability and completeness
-python -c "
+PYTHONPATH=scripts/utilities python -c "
 from blockchain_integration_tester import BlockchainIntegrationTester
 tester = BlockchainIntegrationTester()
 result = tester.test_audit_trail_functionality()
@@ -182,7 +182,7 @@ Check the generated reports in:
 ### **Custom Smart Contract Testing**
 ```bash
 # Test specific smart contract functions
-python -c "
+PYTHONPATH=scripts/utilities python -c "
 from blockchain_integration_tester import BlockchainIntegrationTester
 tester = BlockchainIntegrationTester()
 result = tester.test_contract_functionality()
@@ -193,7 +193,7 @@ print('Contract Status:', result)
 ### **Transaction Load Testing**
 ```bash
 # Test blockchain performance under load
-python -c "
+PYTHONPATH=scripts/utilities python -c "
 from blockchain_integration_tester import BlockchainIntegrationTester
 tester = BlockchainIntegrationTester()
 result = tester.test_transaction_integrity()
@@ -204,7 +204,7 @@ print('Transaction Status:', result)
 ### **Audit Trail Verification**
 ```bash
 # Verify audit trail immutability
-python -c "
+PYTHONPATH=scripts/utilities python -c "
 from blockchain_integration_tester import BlockchainIntegrationTester
 tester = BlockchainIntegrationTester()
 result = tester.test_audit_immutability()
@@ -283,7 +283,7 @@ print('Immutability Status:', result)
 
 Your blockchain integration testing framework is ready to ensure immutable audit trails and secure blockchain functionality.
 
-**Start with**: `python blockchain_integration_tester.py`
+**Start with**: `python scripts/utilities/blockchain_integration_tester.py`
 
 **Verify audit trails**: Test immutability and completeness
 

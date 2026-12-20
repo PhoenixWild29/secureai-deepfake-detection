@@ -11,16 +11,16 @@ Run the comprehensive verification script to test ResNet50 model:
 cd "C:\Users\ssham\OneDrive\New Business - SecureAI\DeepFake Detection Model\SecureAI-DeepFake-Detection"
 
 # Run verification
-python verify_resnet50_benchmark.py
+PYTHONPATH=.:ai_model python scripts/utilities/verify_resnet50_benchmark.py
 ```
 
 ### On Your Server (Docker Container)
 
 ```bash
-# Copy script to container
-docker cp verify_resnet50_benchmark.py secureai-backend:/app/
+# Copy script to container. docker cp into /app/ writes /app/verify_resnet50_benchmark.py
+docker cp scripts/utilities/verify_resnet50_benchmark.py secureai-backend:/app/
 
-# Run verification inside container
+# Run the freshly copied file (its path hack expects /app/ai_model beside the script)
 docker exec secureai-backend python /app/verify_resnet50_benchmark.py
 ```
 
@@ -111,7 +111,7 @@ The script will skip benchmarking if no test data is found. Expected locations:
 1. Prepare training data in `datasets/train/real/` and `datasets/train/fake/`
 2. Run training script:
    ```bash
-   python scripts/utilities/train_resnet.py --epochs 50 --batch_size 32
+   PYTHONPATH=. python scripts/utilities/train_resnet.py --epochs 50 --batch_size 32
    ```
 3. Re-run verification after training
 

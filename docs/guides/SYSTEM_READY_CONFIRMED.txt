@@ -29,10 +29,10 @@
    - Server can start without errors ✓
 
 5. ✅ TEST VIDEOS - AVAILABLE
-   - sample_video.mp4 (253 KB) ✓
-   - test_video_1.mp4 (94 KB) ✓
-   - test_video_2.mp4 (201 KB) ✓
-   - test_video_3.mp4 (7.6 MB) ✓
+   - test_videos/sample_video.mp4 (253 KB) ✓
+   - test_videos/test_video_1.mp4 (94 KB) ✓
+   - test_videos/test_video_2.mp4 (201 KB) ✓
+   - test_videos/test_video_3.mp4 (7.6 MB) ✓
 
 ================================================================================
 🚀 YOUR SYSTEM IS 100% READY TO LAUNCH! 🚀
@@ -46,15 +46,15 @@ WHAT YOU CAN DO RIGHT NOW:
    - Upload videos and see beautiful results!
 
 2. 💻 COMMAND LINE TESTING
-   - Run: python scripts/utilities/simple_demo.py sample_video.mp4
+   - Run: PYTHONPATH=. python scripts/utilities/simple_demo.py test_videos/sample_video.mp4
    - Quick detection without web interface
 
 3. 📊 BATCH PROCESSING
-   - Run: python scripts/utilities/batch_processor.py --input_dir test_batch_videos/
+   - Run: PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output batch_results/
    - Process multiple videos at once
 
 4. 🔧 SYSTEM VERIFICATION
-   - Run: python test_system_simple.py
+   - Run: PYTHONPATH=. python scripts/test/test_system_simple.py
    - Verify everything is working
 
 ================================================================================
@@ -84,7 +84,7 @@ WHAT YOU CAN DO RIGHT NOW:
    - YOUR_SYSTEM_IS_READY.txt - Quick reference
 
 🛠️ STARTUP SCRIPTS:
-   - START_SERVER.bat - Windows one-click start
+   - scripts\setup\START_SERVER.bat - Windows one-click start
    - test_system_simple.py - System verification
    - simple_demo.py - Quick testing
 
