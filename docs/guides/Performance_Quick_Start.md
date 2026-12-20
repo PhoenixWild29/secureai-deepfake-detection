@@ -85,7 +85,7 @@ Check the generated reports in:
 
 ### **Concurrent Processing**
 - **Simultaneous Videos**: 10+ concurrent processing
-- **Resource Utilization**: CPU, GPU, memory monitoring
+- **Resource Utilization**: CPU and memory monitoring
 - **Queue Management**: Processing queue efficiency
 - **Expected Result**: Maintained performance under load
 
@@ -101,7 +101,7 @@ Check the generated reports in:
 Before running performance tests, ensure:
 
 - [ ] **System Health**: All components operational
-- [ ] **Hardware**: GPU available and configured
+- [ ] **Hardware**: CPU available (GPU is not required for this validation)
 - [ ] **Memory**: At least 8GB RAM available
 - [ ] **Storage**: Sufficient disk space for test data
 - [ ] **Network**: Stable connection for data access
@@ -115,10 +115,10 @@ Before running performance tests, ensure:
 
 **Issue**: Frame processing >100ms
 **Solutions**:
-- Enable GPU acceleration
-- Optimize model inference
 - Reduce input resolution
+- Optimize model inference
 - Use model quantization
+- Lower concurrent load while measuring
 
 **Issue**: Detection accuracy <95%
 **Solutions**:
@@ -134,12 +134,12 @@ Before running performance tests, ensure:
 - Optimize data loading
 - Enable memory mapping
 
-**Issue**: Low GPU utilization
+**Issue**: Throughput below target
 **Solutions**:
-- Check CUDA installation
-- Verify GPU drivers
-- Optimize batch sizes
-- Use mixed precision training
+- Reduce per-job overhead
+- Tune worker concurrency
+- Cache model weights in process
+- Profile I/O and preprocessing paths
 
 ---
 
@@ -148,7 +148,6 @@ Before running performance tests, ensure:
 ### **Real-time Metrics**
 - **CPU Usage**: Current and average percentage
 - **Memory Usage**: Current and peak consumption
-- **GPU Utilization**: Hardware acceleration efficiency
 - **Processing Speed**: Frames per second
 - **Queue Status**: Pending and processing items
 
@@ -169,10 +168,10 @@ Before running performance tests, ensure:
 ## 📈 Performance Optimization Tips
 
 ### **Speed Optimization**
-1. **GPU Acceleration**: Ensure CUDA is properly configured
-2. **Model Optimization**: Use TensorRT or ONNX optimization
-3. **Batch Processing**: Process multiple frames simultaneously
-4. **Pipeline Optimization**: Minimize data transfer overhead
+1. **Model Optimization**: Use ONNX or similar runtime optimization where available
+2. **Batch Processing**: Process multiple frames efficiently
+3. **Pipeline Optimization**: Minimize data transfer and preprocessing overhead
+4. **Concurrency Tuning**: Match worker count to available CPU cores
 
 ### **Accuracy Optimization**
 1. **Data Quality**: Use high-quality training data
@@ -195,7 +194,6 @@ Before running performance tests, ensure:
 - ✅ **Frame Processing**: <100ms per frame
 - ✅ **System Throughput**: ≥10 videos/minute
 - ✅ **Memory Usage**: <8GB RAM
-- ✅ **GPU Efficiency**: >80%
 
 ### **Secondary Targets** (Should Meet)
 - ✅ **False Positive Rate**: <5%

@@ -6,7 +6,8 @@
 - **Processing Speed**: <100ms per frame
 - **System Throughput**: ≥10 videos per minute
 - **Memory Usage**: <8GB RAM during peak operation
-- **GPU Utilization**: >80% efficiency during inference
+
+GPU efficiency is not a required target for this CPU-only validation (no GPU access on runners).
 
 ---
 
@@ -31,9 +32,8 @@ This framework provides comprehensive performance testing to validate that the S
    - Post-processing Time
 
 3. **System Metrics**
-   - Memory Usage (RAM/VRAM)
+   - Memory Usage (RAM)
    - CPU Utilization
-   - GPU Utilization
    - Disk I/O Performance
    - Network Throughput
 
@@ -60,7 +60,7 @@ This framework provides comprehensive performance testing to validate that the S
 - **Real-time Processing**: Live stream processing capability
 
 ### Category C: System Performance
-- **Resource Utilization**: CPU, GPU, Memory monitoring
+- **Resource Utilization**: CPU and memory monitoring
 - **Concurrent Load**: Multiple simultaneous processing
 - **Scalability Testing**: Performance under increasing load
 - **Stress Testing**: System limits and failure points
@@ -182,7 +182,6 @@ This framework provides comprehensive performance testing to validate that the S
 - ✅ **Processing Speed**: <100ms per frame (Target: <100ms)
 - ✅ **System Throughput**: ≥10 videos/minute (Target: 10)
 - ✅ **Memory Usage**: <8GB RAM (Target: <8GB)
-- ✅ **GPU Efficiency**: >80% utilization (Target: >80%)
 
 ### Secondary Targets
 - ✅ **False Positive Rate**: <5% (Target: <5%)
