@@ -120,23 +120,8 @@ docker-compose ps
 docker-compose logs -f
 ```
 
-#### **4. Kubernetes Deployment**
-```bash
-# Create namespace
-kubectl create namespace secureai
-
-# Apply configurations
-kubectl apply -f k8s/namespace.yaml
-kubectl apply -f k8s/configmap.yaml
-kubectl apply -f k8s/secrets.yaml
-kubectl apply -f k8s/deployment.yaml
-kubectl apply -f k8s/service.yaml
-kubectl apply -f k8s/ingress.yaml
-
-# Verify deployment
-kubectl get pods -n secureai
-kubectl get services -n secureai
-```
+#### **4. Container / cloud deployment notes**
+This repository does **not** ship a `k8s/` manifest tree. For local dependencies use `deploy/local/docker-compose.yml`. For hosted notes see `deploy/railway/README.md` and `deploy/vercel/README.md`. Rebuild images are `apps/api/Dockerfile` and `apps/worker/Dockerfile`.
 
 ---
 
@@ -994,10 +979,11 @@ echo "Incident documentation completed"
 - Compliance Reports
 
 ### **Tools & Scripts**
-- Health Check Scripts: `scripts/health/`
-- Backup Scripts: `scripts/backup/`
-- Monitoring Scripts: `scripts/monitoring/`
-- Deployment Scripts: `scripts/deploy/`
+- Ops helpers: `scripts/ops/`
+- Deployment helpers: `scripts/deployment/`
+- Diagnostic helpers: `scripts/diagnostic/`
+- Utility scripts: `scripts/utilities/`
+- There is no checked-in `scripts/health/`, `scripts/backup/`, `scripts/monitoring/`, or `scripts/deploy/` directory
 
 ### **Monitoring Dashboards**
 - System Overview: https://grafana.secureai.com/d/system-overview

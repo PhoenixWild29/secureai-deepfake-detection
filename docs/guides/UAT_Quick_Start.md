@@ -39,7 +39,7 @@ You should see:
 ### Step 2: Start UAT Testing
 ```bash
 # Run the complete UAT process
-python uat_environment/start_uat.py
+python archive/uat_environment/start_uat.py
 ```
 
 This will:
@@ -170,7 +170,7 @@ Before starting UAT, ensure:
 Your UAT environment is fully configured and ready for testing. Simply run:
 
 ```bash
-python uat_environment/start_uat.py
+python archive/uat_environment/start_uat.py
 ```
 
 This will execute the complete UAT process across all personas and provide comprehensive results for your system validation.

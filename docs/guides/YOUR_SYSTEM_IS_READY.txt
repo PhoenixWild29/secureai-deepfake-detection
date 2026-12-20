@@ -43,11 +43,11 @@ METHOD 3: Quick Test (No Web Interface)
 
 ✓ Analyze Single Videos
   - Drag & drop into web interface
-  - Or use: py simple_demo.py video.mp4
+  - Or use: py scripts/utilities/simple_demo.py video.mp4
 
 ✓ Batch Process Multiple Videos
   - Upload multiple files at once
-  - Or use: py batch_processor.py --input_dir videos/
+  - Or use: py scripts/utilities/batch_processor.py --input_dir videos/
 
 ✓ View Results & Analytics
   - Real-time detection results

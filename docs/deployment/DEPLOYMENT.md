@@ -386,14 +386,14 @@ sudo systemctl start secureai
    ps aux --sort=-%mem | head
 
    # Adjust Gunicorn workers
-   # Edit gunicorn.conf.py
+   # Edit gunicorn_config.py
    workers = 2  # Reduce from 4
    ```
 
 ### Performance Tuning
 
 ```python
-# gunicorn.conf.py adjustments
+# gunicorn_config.py adjustments
 workers = min(2 * cpu_count() + 1, 8)  # Adaptive worker count
 worker_class = "gevent"  # For I/O bound tasks
 max_requests = 500  # Restart workers more frequently

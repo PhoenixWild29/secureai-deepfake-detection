@@ -1057,10 +1057,11 @@ format_code() {
     isort src/
 }
 
-# Start development server
+# Start rebuild API (from repository root, with env configured)
 start_dev() {
-    echo "Starting development server..."
-    uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
+    echo "Starting rebuild API..."
+    cd apps/api
+    uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000
 }
 ```
 
@@ -1069,9 +1070,9 @@ start_dev() {
 ## 📚 Additional Resources
 
 ### **API Documentation**
-- Interactive API documentation: `/docs` (Swagger UI)
-- ReDoc documentation: `/redoc`
-- OpenAPI specification: `/openapi.json`
+- Rebuild FastAPI docs: `http://localhost:8000/docs` (Swagger UI) when the API is running
+- ReDoc: `http://localhost:8000/redoc`
+- OpenAPI specification: `http://localhost:8000/openapi.json`
 
 ### **Development Tools**
 - Code formatting: Black, isort
@@ -1080,17 +1081,17 @@ start_dev() {
 - Testing: pytest, coverage
 - Security scanning: bandit, safety
 
-### **Deployment Resources**
-- Kubernetes manifests: `k8s/`
-- Helm charts: `helm/`
-- Terraform infrastructure: `terraform/`
-- Docker configurations: `Dockerfile`
+### **Deployment Resources** (paths that exist in this repository)
+- Local services: `deploy/local/docker-compose.yml`
+- Railway / Vercel notes: `deploy/railway/README.md`, `deploy/vercel/README.md`
+- Rebuild images: `apps/api/Dockerfile`, `apps/worker/Dockerfile`
+- Legacy Flask image: root `Dockerfile`
+- There is **no** checked-in `k8s/`, `helm/`, or `terraform/` directory
 
-### **Monitoring Dashboards**
-- Grafana dashboards: `monitoring/dashboards/`
-- Prometheus rules: `monitoring/rules/`
-- Alert configurations: `monitoring/alerts/`
+### **Monitoring**
+- Sentry / logging helpers: `monitoring/sentry_config.py`, `monitoring/logging_config.py`
+- There is **no** checked-in `monitoring/dashboards/`, `monitoring/rules/`, or `monitoring/alerts/` tree
 
 ---
 
-*This technical documentation is regularly updated. For the latest version and additional technical resources, visit the developer portal at https://developers.secureai.com*
+*This technical documentation describes the repository as checked in. Prefer `AGENTS.md` and `README.rebuild.md` for the current rebuild product path.*

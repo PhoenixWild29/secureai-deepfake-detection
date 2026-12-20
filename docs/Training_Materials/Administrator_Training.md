@@ -119,7 +119,7 @@ sudo DOMAIN=secureai.yourcompany.com ./quick-deploy.sh
 
 # Step 5: Run validation tests
 source .venv/bin/activate
-python performance_validator.py
+python scripts/utilities/performance_validator.py
 python security_auditor.py
 ```
 

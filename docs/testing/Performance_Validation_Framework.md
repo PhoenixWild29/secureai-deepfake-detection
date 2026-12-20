@@ -2,7 +2,7 @@
 ## SecureAI DeepFake Detection System
 
 ### 🎯 Performance Targets
-- **Detection Accuracy**: ≥95% across all test datasets
+- **Synthetic Fixture Accuracy**: ≥95% (fixture check only; not labeled deepfake accuracy)
 - **Processing Speed**: <100ms per frame
 - **System Throughput**: ≥10 videos per minute
 - **Memory Usage**: <8GB RAM during peak operation
@@ -153,32 +153,26 @@ This framework provides comprehensive performance testing to validate that the S
 
 ## 🚀 Getting Started
 
-1. **Setup Performance Environment**
+From the repository root (scripts live under `scripts/utilities/`):
+
+1. **Run Performance Validation**
    ```bash
-   python performance_setup.py
+   python scripts/utilities/performance_validator.py
    ```
 
-2. **Run Performance Validation**
+2. **Monitor Real-time Performance**
    ```bash
-   python performance_validator.py --full-suite
+   python scripts/utilities/performance_monitor.py --dashboard
    ```
 
-3. **Monitor Real-time Performance**
-   ```bash
-   python performance_monitor.py --dashboard
-   ```
-
-4. **Generate Performance Report**
-   ```bash
-   python performance_reporter.py --comprehensive
-   ```
+`performance_setup.py` and `performance_reporter.py` are **not** in this repository. Validation writes reports under `performance_results/` when the validator runs. The monitor writes under `performance_monitoring/` when started.
 
 ---
 
 ## 📈 Success Criteria
 
 ### Primary Targets
-- ✅ **Detection Accuracy**: ≥95% (Target: 95%)
+- ✅ **Synthetic Fixture Accuracy**: ≥95% (fixture check only)
 - ✅ **Processing Speed**: <100ms per frame (Target: <100ms)
 - ✅ **System Throughput**: ≥10 videos/minute (Target: 10)
 - ✅ **Memory Usage**: <8GB RAM (Target: <8GB)

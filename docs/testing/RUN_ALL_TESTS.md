@@ -21,10 +21,10 @@ Test ResNet50 on larger, diverse datasets to confirm it generalizes well beyond 
 git pull origin master
 
 # Copy script to container
-docker cp test_large_datasets.py secureai-backend:/app/
+docker cp scripts/test/test_large_datasets.py secureai-backend:/app/
 
 # Run large dataset testing
-docker exec secureai-backend python /app/test_large_datasets.py
+docker exec secureai-backend python /app/scripts/test/test_large_datasets.py
 ```
 
 ### What It Does
@@ -49,10 +49,10 @@ Optimize inference speed on CPU using batch processing, quantization, and TorchS
 
 ```bash
 # Copy script to container
-docker cp optimize_inference_speed.py secureai-backend:/app/
+docker cp scripts/utilities/optimize_inference_speed.py secureai-backend:/app/
 
 # Run optimization tests
-docker exec secureai-backend python /app/optimize_inference_speed.py
+docker exec secureai-backend python /app/scripts/utilities/optimize_inference_speed.py
 ```
 
 ### What It Tests
@@ -126,16 +126,16 @@ cd ~/secureai-deepfake-detection
 git pull origin master
 
 # 2. Copy all scripts to container
-docker cp test_large_datasets.py secureai-backend:/app/
-docker cp optimize_inference_speed.py secureai-backend:/app/
+docker cp scripts/test/test_large_datasets.py secureai-backend:/app/
+docker cp scripts/utilities/optimize_inference_speed.py secureai-backend:/app/
 docker cp test_ensemble_performance.py secureai-backend:/app/
 
 # 3. Run tests in sequence
 echo "=== Large Dataset Testing ==="
-docker exec secureai-backend python /app/test_large_datasets.py
+docker exec secureai-backend python /app/scripts/test/test_large_datasets.py
 
 echo "=== Inference Optimization ==="
-docker exec secureai-backend python /app/optimize_inference_speed.py
+docker exec secureai-backend python /app/scripts/utilities/optimize_inference_speed.py
 
 echo "=== Ensemble Testing ==="
 docker exec secureai-backend python /app/test_ensemble_performance.py
@@ -212,8 +212,8 @@ docker exec secureai-backend python /app/test_ensemble_performance.py
 
 ## Files Created
 
-1. **test_large_datasets.py** - Large dataset generalization testing
-2. **optimize_inference_speed.py** - Inference speed optimization
+1. **scripts/test/test_large_datasets.py** - Large dataset generalization testing
+2. **scripts/utilities/optimize_inference_speed.py** - Inference speed optimization
 3. **ai_model/ensemble_detector.py** - CLIP + ResNet50 ensemble
 4. **test_ensemble_performance.py** - Ensemble vs individual comparison
 

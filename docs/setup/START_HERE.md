@@ -39,7 +39,7 @@ pip install -r requirements.txt
 
 **Mac/Linux/Command Line:**
 ```bash
-python simple_demo.py
+python scripts/utilities/simple_demo.py
 ```
 
 **What happens:**
@@ -71,7 +71,7 @@ You get:
 **Option B: Command Line (For Quick Tests)**
 
 ```bash
-python simple_demo.py your_video.mp4
+python scripts/utilities/simple_demo.py your_video.mp4
 ```
 
 ---
@@ -80,7 +80,7 @@ python simple_demo.py your_video.mp4
 
 ### 1. Analyze a Single Video
 ```bash
-python simple_demo.py sample_video.mp4
+python scripts/utilities/simple_demo.py sample_video.mp4
 ```
 
 ### 2. Start Web Server
@@ -91,7 +91,7 @@ Open http://localhost:5000 and upload videos
 
 ### 3. Batch Process Videos
 ```bash
-python batch_processor.py --input_dir test_batch_videos/
+python scripts/utilities/batch_processor.py --input_dir test_batch_videos/
 ```
 
 ### 4. Use in Your Code
@@ -121,7 +121,7 @@ else:
 
 1. Read: `GETTING_STARTED.md` (comprehensive setup guide)
 2. Read: `USAGE_GUIDE.md` (detailed usage instructions)
-3. Test: `python simple_demo.py`
+3. Test: `python scripts/utilities/simple_demo.py`
 4. Explore: Web interface
 5. Read: `QUICK_REFERENCE.md` for commands
 
@@ -276,7 +276,7 @@ pip install -r requirements.txt
 TEST_DETECTION.bat
 
 # Mac/Linux
-python simple_demo.py
+python scripts/utilities/simple_demo.py
 ```
 
 **3. Start web interface**

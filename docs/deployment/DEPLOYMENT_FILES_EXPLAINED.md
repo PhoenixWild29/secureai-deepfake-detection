@@ -35,7 +35,7 @@ You have **3 main deployment options**, each with different files:
 - **When to use**: Automatically used by deployment scripts
 - **What it does**: Tells Docker how to run your app, database, and Redis
 
-#### `quick-deploy-docker.sh`
+#### `scripts/deployment/quick-deploy-docker.sh`
 - **What it is**: Automated deployment script
 - **When to use**: You want to deploy with one command
 - **What it does**: 
@@ -108,15 +108,15 @@ You have **3 main deployment options**, each with different files:
 
 **Use these files:**
 1. `DOCKER_QUICK_START.md` - Read this first
-2. `quick-deploy-docker.sh` - Run this script
+2. `scripts/deployment/quick-deploy-docker.sh` - Run this script
 3. `docker-compose.quick.yml` - Used automatically
 
 **Steps:**
 ```bash
 # On your cloud server
 git clone <repo> ~/secureai && cd ~/secureai
-chmod +x quick-deploy-docker.sh
-./quick-deploy-docker.sh
+chmod +x scripts/deployment/quick-deploy-docker.sh
+./scripts/deployment/quick-deploy-docker.sh
 ```
 
 ### Scenario 2: "I want detailed instructions"
@@ -141,7 +141,7 @@ chmod +x quick-deploy-docker.sh
 | `DOCKER_QUICK_START.md` | Quick reference | 5 min | ⭐ Easy |
 | `QUICK_DOCKER_DEPLOY.md` | Detailed guide | 15 min | ⭐⭐ Medium |
 | `PRODUCTION_DEPLOYMENT_GUIDE.md` | Complete guide | 60 min | ⭐⭐⭐ Advanced |
-| `quick-deploy-docker.sh` | Automated script | 5 min | ⭐ Easy |
+| `scripts/deployment/quick-deploy-docker.sh` | Automated script | 5 min | ⭐ Easy |
 | `deploy-production.sh` | Full automation | 30 min | ⭐⭐ Medium |
 
 ---
@@ -149,7 +149,7 @@ chmod +x quick-deploy-docker.sh
 ## ❓ Common Questions
 
 ### Q: Do I need all these files?
-**A:** No! Start with `DOCKER_QUICK_START.md` and `quick-deploy-docker.sh`. The others are for reference.
+**A:** No! Start with `DOCKER_QUICK_START.md` and `scripts/deployment/quick-deploy-docker.sh`. The others are for reference.
 
 ### Q: Which file should I read first?
 **A:** `DOCKER_QUICK_START.md` - it's the simplest.
@@ -167,11 +167,11 @@ chmod +x quick-deploy-docker.sh
 ## 🚀 Recommended Path
 
 1. **Start**: Read `DOCKER_QUICK_START.md`
-2. **Deploy**: Run `quick-deploy-docker.sh`
+2. **Deploy**: Run `scripts/deployment/quick-deploy-docker.sh`
 3. **Reference**: Use `QUICK_DOCKER_DEPLOY.md` if you need help
 4. **Upgrade**: Use `PRODUCTION_DEPLOYMENT_GUIDE.md` for production features
 
 ---
 
-**TL;DR**: Start with `DOCKER_QUICK_START.md` and `quick-deploy-docker.sh` - that's all you need to get started!
+**TL;DR**: Start with `DOCKER_QUICK_START.md` and `scripts/deployment/quick-deploy-docker.sh` - that's all you need to get started!
 

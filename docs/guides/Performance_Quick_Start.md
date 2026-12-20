@@ -18,8 +18,8 @@ GPU efficiency is not a required target for this CPU-only validation (no GPU acc
 
 ### Step 1: Run Complete Performance Validation
 ```bash
-# Execute comprehensive performance testing
-python performance_validator.py
+# From repository root
+python scripts/utilities/performance_validator.py
 ```
 
 This will:
@@ -28,24 +28,24 @@ This will:
 - ✅ Verify system throughput (≥10 videos/min)
 - ✅ Monitor memory usage (<8GB)
 - ✅ Check false-positive rate, end-to-end, and concurrency targets
-- ✅ Generate comprehensive performance report
+- ✅ Generate a performance report under `performance_results/` (created on run)
 
 ### Step 2: Start Real-time Performance Monitoring
 ```bash
-# Monitor system performance in real-time
-python performance_monitor.py --dashboard
+# From repository root
+python scripts/utilities/performance_monitor.py --dashboard
 ```
 
 This provides:
 - 📊 Live performance dashboard
 - ⚡ Real-time metrics display
 - 🎯 Target compliance monitoring
-- 📈 Historical performance tracking
+- 📈 Historical performance tracking (writes under `performance_monitoring/` when started)
 
 ### Step 3: Review Performance Results
-Check the generated reports in:
-- `performance_results/` - Detailed performance validation results
-- `performance_monitoring/` - Real-time monitoring data
+Check the directories created by those tools:
+- `performance_results/` - Detailed performance validation results (runtime output)
+- `performance_monitoring/` - Real-time monitoring data (runtime output)
 
 ---
 
@@ -229,8 +229,9 @@ Before running performance tests, ensure:
 ### **Troubleshooting Resources**
 - **Performance Reports**: Detailed analysis in `performance_results/`
 - **Monitoring Logs**: Real-time data in `performance_monitoring/`
-- **System Health**: Check with `python main.py --mode=test --action=health`
-- **Documentation**: Refer to main performance framework
+- **System Health (legacy Flask tree)**: `python main.py --mode=test --action=health`
+- **System Health (rebuild API)**: `curl http://localhost:8000/health`
+- **Documentation**: Refer to `docs/testing/Performance_Validation_Framework.md`
 
 ### **Getting Help**
 1. **Check Logs**: Review performance validation logs
@@ -244,11 +245,11 @@ Before running performance tests, ensure:
 
 Your performance validation framework is ready to test the SecureAI system against all critical performance targets.
 
-**Start with**: `python performance_validator.py`
+**Start with**: `python scripts/utilities/performance_validator.py`
 
-**Monitor in real-time**: `python performance_monitor.py --dashboard`
+**Monitor in real-time**: `python scripts/utilities/performance_monitor.py --dashboard`
 
-**Review results**: Check `performance_results/` directory
+**Review results**: Check `performance_results/` after a validator run
 
 **Good luck with your performance validation! 🚀**
 

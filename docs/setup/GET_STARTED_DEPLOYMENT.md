@@ -6,7 +6,7 @@
 
 Before you can deploy, you need a **cloud server** (not your local PC). 
 
-**👉 START HERE**: See `CREATE_CLOUD_SERVER.md` for detailed instructions on creating a server.
+**👉 START HERE**: See `docs/deployment/CREATE_CLOUD_SERVER.md` for detailed instructions on creating a server.
 
 **Quick version**: See `DIGITALOCEAN_SETUP_GUIDE.md` for step-by-step DigitalOcean setup.
 
@@ -115,10 +115,10 @@ git clone <your-repo-url> ~/secureai
 cd ~/secureai
 
 # Make script executable
-chmod +x quick-deploy-docker.sh
+chmod +x scripts/deployment/quick-deploy-docker.sh
 
 # Run deployment
-./quick-deploy-docker.sh
+./scripts/deployment/quick-deploy-docker.sh
 ```
 
 ### Option B: Manual Step-by-Step
@@ -213,7 +213,7 @@ See `QUICK_DOCKER_DEPLOY.md` for detailed next steps.
 1. **Get server** → DigitalOcean/AWS/etc.
 2. **Connect** → `ssh root@your-ip`
 3. **Install Docker** → Follow Step 3
-4. **Deploy** → Run `quick-deploy-docker.sh`
+4. **Deploy** → Run `scripts/deployment/quick-deploy-docker.sh`
 5. **Access** → `http://your-ip:8000`
 
 **That's it!** Your app is now in the cloud! 🎉

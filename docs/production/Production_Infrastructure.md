@@ -1,6 +1,8 @@
 # SecureAI DeepFake Detection System
 ## Production Infrastructure & Deployment
 
+> **Repository note:** Example YAML/Terraform/Grafana snippets in this guide are **illustrative**. This repository does **not** contain checked-in `k8s/`, `helm/`, `infra/`, or `terraform/` directories. SecureAI AI inference is **CPU-only** (no GPU required). Prefer `deploy/local/docker-compose.yml`, `apps/*/Dockerfile`, `deploy/railway/README.md`, and `deploy/vercel/README.md` for paths that exist in-tree.
+
 ### 🏗️ Production Environment Setup
 
 This comprehensive guide covers production infrastructure setup, monitoring, scaling, and deployment automation for the SecureAI DeepFake Detection System.

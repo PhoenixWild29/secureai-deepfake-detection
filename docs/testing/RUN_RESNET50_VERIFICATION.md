@@ -103,7 +103,7 @@ The script generates:
 The script will skip benchmarking if no test data is found. Expected locations:
 - `datasets/train/real/` and `datasets/train/fake/`
 - `datasets/val/real/` and `datasets/val/fake/`
-- `datasets/unified_deepfake/train/` and `datasets/unified_deepfake/val/`
+- Optional additional trees if you create them locally (there is no checked-in `datasets/unified_deepfake/` directory)
 
 ## Next Steps Based on Results
 
@@ -111,7 +111,7 @@ The script will skip benchmarking if no test data is found. Expected locations:
 1. Prepare training data in `datasets/train/real/` and `datasets/train/fake/`
 2. Run training script:
    ```bash
-   python train_resnet.py --epochs 50 --batch_size 32
+   python scripts/utilities/train_resnet.py --epochs 50 --batch_size 32
    ```
 3. Re-run verification after training
 
