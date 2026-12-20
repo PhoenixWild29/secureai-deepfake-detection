@@ -143,9 +143,12 @@ Tokens are single-use hashed secrets. Replay after approve/deny returns 404/409.
 
 | Env | Values | Behavior |
 | --- | --- | --- |
-| `VERIFY_DELIVERY_PROVIDER` | `console` / `twilio` / `email` | Link delivery. `console` is **dev only**. `email` uses SMTP when `VERIFY_SMTP_*` is set. |
-| `VERIFY_EMAIL_FROM` | address | From header for SMTP delivery. |
-| `VERIFY_SMTP_HOST` / `PORT` / `USERNAME` / `PASSWORD` | SMTP relay | Required for real email. Free-tier relays (Resend, Brevo, Gmail app password) work; credentials are not committed. |
+| `VERIFY_DELIVERY_PROVIDER` | `console` / `twilio` / `email` | Link delivery. `console` is **dev only**. `email` uses Gmail API and/or SMTP (see transport). |
+| `VERIFY_EMAIL_FROM` | address | From header / Gmail mailbox (e.g. `hello@secureai.dev`). |
+| `VERIFY_EMAIL_TRANSPORT` | `auto` / `gmail_api` / `smtp` | Default `auto`: prefer Gmail API when OAuth vars are set, else SMTP. Use `gmail_api` on Railway Hobby (outbound SMTP blocked). |
+| `VERIFY_GMAIL_CLIENT_ID` / `VERIFY_GMAIL_CLIENT_SECRET` / `VERIFY_GMAIL_REFRESH_TOKEN` | OAuth | Gmail API over HTTPS. Refresh token for the `VERIFY_EMAIL_FROM` mailbox with `gmail.send`. Never commit values. |
+| `VERIFY_GMAIL_TOKEN_URI` / `VERIFY_GMAIL_API_BASE` | URLs | Optional overrides; defaults are Google's token endpoint and `https://gmail.googleapis.com`. |
+| `VERIFY_SMTP_HOST` / `PORT` / `USERNAME` / `PASSWORD` | SMTP relay | Where SMTP is allowed (local / Railway Pro). Credentials are not committed. |
 | `VERIFY_SMTP_USE_TLS` / `VERIFY_SMTP_USE_SSL` | bool | STARTTLS (default true) or SMTP_SSL (port 465). |
 | `VERIFY_CALLBACK_PROVIDER` | `console` / `stub` | Voice fallback. `console` is **dev only** and may return the OTP in the API body. Never logs codes or links. |
 | `VERIFY_CALLBACK_FALLBACK_SECONDS` | default `900` | Passkey window before callback is allowed. |
@@ -157,7 +160,22 @@ Tokens are single-use hashed secrets. Replay after approve/deny returns 404/409.
 | `VERIFY_MEMBER_IDENTITIES` | JSON map | `AUTH_MODE=dev` / tests only. Ignored in Clerk mode. |
 | `TRUSTED_PROXY_IPS` | CIDRs / IPs | When the TCP peer matches, public limits walk `X-Forwarded-For` right-to-left and use the first untrusted hop. Empty keeps peer-only keys. |
 
-Clerk / production mode refuses `console` delivery and callback at boot. Authenticated `POST /v1/verify/contacts` and `POST /v1/verify/requests`, plus signed Slack (`SLACK_SIGNING_SECRET` + team/member maps) and inbound-email intake, may create while `AUTH_MODE=clerk` when `VERIFY_DELIVERY_PROVIDER` is `email` or `twilio`. Email delivery uses SMTP (`VERIFY_EMAIL_FROM` + `VERIFY_SMTP_HOST` and credentials); without SMTP the create still succeeds with `delivery.status=not_configured`, and the link is never returned to the requester. Twilio SMS stays a stub (paid From number). Intake still requires `CLERK_SECRET_KEY` so requester identities resolve fail-closed. Contact selection uses `contact:vct_…` in the slash-command text or `SLACK_USER_CONTACT_MAP`. Slack replies, inbound-email HTTP responses, and logs never include enrollment `/enroll/{token}` or approver `/v/{token}` links.
+Clerk / production mode refuses `console` delivery and callback at boot. Authenticated `POST /v1/verify/contacts` and `POST /v1/verify/requests`, plus signed Slack (`SLACK_SIGNING_SECRET` + team/member maps) and inbound-email intake, may create while `AUTH_MODE=clerk` when `VERIFY_DELIVERY_PROVIDER` is `email` or `twilio`. Email delivery prefers the Gmail API over HTTPS (`VERIFY_EMAIL_FROM` + `VERIFY_GMAIL_*`) so it works on Railway Hobby without a plan upgrade; SMTP (`VERIFY_SMTP_*`) remains available where outbound ports are allowed. Without a transport the create still succeeds with `delivery.status=not_configured`, and the link is never returned to the requester. Twilio SMS stays a stub (paid From number). Intake still requires `CLERK_SECRET_KEY` so requester identities resolve fail-closed. Contact selection uses `contact:vct_…` in the slash-command text or `SLACK_USER_CONTACT_MAP`. Slack replies, inbound-email HTTP responses, and logs never include enrollment `/enroll/{token}` or approver `/v/{token}` links.
+
+### Gmail API setup (Railway Hobby / production)
+
+Railway Free, Trial, and Hobby plans block outbound SMTP (ports 25/465/587). Use HTTPS Gmail API instead. SPF for `secureai.dev` already includes Google (`include:_spf.google.com`), so mail from `hello@secureai.dev` or `sshamber@secureai.dev` stays aligned when sent through Gmail.
+
+1. In Google Cloud Console, create (or reuse) a project, enable **Gmail API**, and create an OAuth client (Desktop app is fine).
+2. Authorize the mailbox once with scope `https://www.googleapis.com/auth/gmail.send` and capture a **refresh token** for that mailbox. Do not paste the token into chat, code, or the PR.
+3. On Railway `verify-api`, set (names only; values stay in the dashboard):
+   - `VERIFY_DELIVERY_PROVIDER=email`
+   - `VERIFY_EMAIL_TRANSPORT=gmail_api` (or leave `auto` once Gmail vars are present)
+   - `VERIFY_EMAIL_FROM=hello@secureai.dev` (or `sshamber@secureai.dev`)
+   - `VERIFY_GMAIL_CLIENT_ID`
+   - `VERIFY_GMAIL_CLIENT_SECRET`
+   - `VERIFY_GMAIL_REFRESH_TOKEN`
+4. Redeploy. Existing `VERIFY_SMTP_*` vars can remain for local SMTP; with `gmail_api` / `auto` + Gmail credentials they are not used for production sends.
 
 ## Migrations
 

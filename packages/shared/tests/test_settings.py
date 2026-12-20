@@ -264,12 +264,50 @@ def test_verify_smtp_settings_load() -> None:
         role="api",
     )
     assert settings.verify_email_from == "verify@example.com"
+    assert settings.verify_email_transport == "auto"
     assert settings.verify_smtp_host == "smtp.example.com"
     assert settings.verify_smtp_port == 465
     assert settings.verify_smtp_username == "smtp-user"
     assert settings.verify_smtp_password == "smtp-pass"
     assert settings.verify_smtp_use_tls is False
     assert settings.verify_smtp_use_ssl is True
+
+
+def test_verify_gmail_api_settings_load() -> None:
+    settings = load_settings(
+        {
+            "DATABASE_URL": "postgresql+psycopg://db",
+            "REDIS_URL": "redis://localhost:6379/0",
+            "CLERK_ISSUER": "https://example.clerk.accounts.dev",
+            "VERIFY_DELIVERY_PROVIDER": "email",
+            "VERIFY_EMAIL_TRANSPORT": "gmail_api",
+            "VERIFY_EMAIL_FROM": "hello@secureai.dev",
+            "VERIFY_GMAIL_CLIENT_ID": "cid.apps.googleusercontent.com",
+            "VERIFY_GMAIL_CLIENT_SECRET": "gsecret",
+            "VERIFY_GMAIL_REFRESH_TOKEN": "rtoken",
+        },
+        role="api",
+    )
+    assert settings.verify_email_transport == "gmail_api"
+    assert settings.verify_email_from == "hello@secureai.dev"
+    assert settings.verify_gmail_client_id == "cid.apps.googleusercontent.com"
+    assert settings.verify_gmail_client_secret == "gsecret"
+    assert settings.verify_gmail_refresh_token == "rtoken"
+    assert settings.verify_gmail_token_uri == "https://oauth2.googleapis.com/token"
+    assert settings.verify_gmail_api_base == "https://gmail.googleapis.com"
+
+
+def test_verify_email_transport_rejects_unknown() -> None:
+    with pytest.raises(RuntimeError, match="VERIFY_EMAIL_TRANSPORT"):
+        load_settings(
+            {
+                "DATABASE_URL": "postgresql+psycopg://db",
+                "REDIS_URL": "redis://localhost:6379/0",
+                "CLERK_ISSUER": "https://example.clerk.accounts.dev",
+                "VERIFY_EMAIL_TRANSPORT": "ses",
+            },
+            role="api",
+        )
 
 
 def test_dev_defaults_verify_delivery_to_console() -> None:

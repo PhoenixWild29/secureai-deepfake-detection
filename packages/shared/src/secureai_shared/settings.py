@@ -65,12 +65,18 @@ class Settings:
     verify_twilio_auth_token: str = ""
     verify_twilio_from_number: str = ""
     verify_email_from: str = ""
+    verify_email_transport: str = "auto"
     verify_smtp_host: str = ""
     verify_smtp_port: int = 587
     verify_smtp_username: str = ""
     verify_smtp_password: str = ""
     verify_smtp_use_tls: bool = True
     verify_smtp_use_ssl: bool = False
+    verify_gmail_client_id: str = ""
+    verify_gmail_client_secret: str = ""
+    verify_gmail_refresh_token: str = ""
+    verify_gmail_token_uri: str = "https://oauth2.googleapis.com/token"
+    verify_gmail_api_base: str = "https://gmail.googleapis.com"
     verify_account_hmac_secret: str = ""
     verify_callback_provider: str = "stub"
     verify_callback_fallback_seconds: int = 900
@@ -242,12 +248,24 @@ def load_settings(
         verify_twilio_auth_token=env.get("VERIFY_TWILIO_AUTH_TOKEN", "").strip(),
         verify_twilio_from_number=env.get("VERIFY_TWILIO_FROM_NUMBER", "").strip(),
         verify_email_from=env.get("VERIFY_EMAIL_FROM", "").strip(),
+        verify_email_transport=_verify_email_transport(env),
         verify_smtp_host=env.get("VERIFY_SMTP_HOST", "").strip(),
         verify_smtp_port=_smtp_port(env),
         verify_smtp_username=env.get("VERIFY_SMTP_USERNAME", "").strip(),
         verify_smtp_password=env.get("VERIFY_SMTP_PASSWORD", "").strip(),
         verify_smtp_use_tls=_env_bool(env, "VERIFY_SMTP_USE_TLS", True),
         verify_smtp_use_ssl=_env_bool(env, "VERIFY_SMTP_USE_SSL", False),
+        verify_gmail_client_id=env.get("VERIFY_GMAIL_CLIENT_ID", "").strip(),
+        verify_gmail_client_secret=env.get("VERIFY_GMAIL_CLIENT_SECRET", "").strip(),
+        verify_gmail_refresh_token=env.get("VERIFY_GMAIL_REFRESH_TOKEN", "").strip(),
+        verify_gmail_token_uri=(
+            env.get("VERIFY_GMAIL_TOKEN_URI", "").strip()
+            or "https://oauth2.googleapis.com/token"
+        ),
+        verify_gmail_api_base=(
+            env.get("VERIFY_GMAIL_API_BASE", "").strip()
+            or "https://gmail.googleapis.com"
+        ),
         verify_account_hmac_secret=_verify_account_hmac_secret(
             env,
             auth_mode=auth_mode,
@@ -324,8 +342,8 @@ def _verify_delivery_provider(env: Mapping[str, str], *, auth_mode: str) -> str:
     """Resolve delivery provider.
 
     ``console`` returns copyable links and is only valid with ``AUTH_MODE=dev``.
-    Clerk / production boots default to ``email`` (SMTP when configured) so unset
-    env does not silently hand approver links to requesters.
+    Clerk / production boots default to ``email`` (Gmail API or SMTP when
+    configured) so unset env does not silently hand approver links to requesters.
     """
 
     default = "console" if auth_mode == "dev" else "email"
@@ -335,7 +353,23 @@ def _verify_delivery_provider(env: Mapping[str, str], *, auth_mode: str) -> str:
     if value == "console" and auth_mode != "dev":
         raise RuntimeError(
             "VERIFY_DELIVERY_PROVIDER=console is only allowed when AUTH_MODE=dev. "
-            "Set email (SMTP) or twilio for clerk mode."
+            "Set email (Gmail API or SMTP) or twilio for clerk mode."
+        )
+    return value
+
+
+def _verify_email_transport(env: Mapping[str, str]) -> str:
+    """Resolve email transport: auto | gmail_api | smtp.
+
+    ``auto`` prefers Gmail API OAuth when configured (HTTPS; works on Railway
+    Hobby), otherwise SMTP. Explicit ``gmail_api`` is the production path when
+    outbound SMTP is blocked.
+    """
+
+    value = env.get("VERIFY_EMAIL_TRANSPORT", "auto").strip().lower() or "auto"
+    if value not in {"auto", "gmail_api", "smtp"}:
+        raise RuntimeError(
+            "VERIFY_EMAIL_TRANSPORT must be 'auto', 'gmail_api', or 'smtp'"
         )
     return value
 

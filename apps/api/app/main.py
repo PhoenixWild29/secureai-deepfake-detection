@@ -175,12 +175,18 @@ def create_app(
             twilio_auth_token=resolved.verify_twilio_auth_token,
             twilio_from_number=resolved.verify_twilio_from_number,
             email_from=resolved.verify_email_from,
+            email_transport=resolved.verify_email_transport,
             smtp_host=resolved.verify_smtp_host,
             smtp_port=resolved.verify_smtp_port,
             smtp_username=resolved.verify_smtp_username,
             smtp_password=resolved.verify_smtp_password,
             smtp_use_tls=resolved.verify_smtp_use_tls,
             smtp_use_ssl=resolved.verify_smtp_use_ssl,
+            gmail_client_id=resolved.verify_gmail_client_id,
+            gmail_client_secret=resolved.verify_gmail_client_secret,
+            gmail_refresh_token=resolved.verify_gmail_refresh_token,
+            gmail_token_uri=resolved.verify_gmail_token_uri,
+            gmail_api_base=resolved.verify_gmail_api_base,
         )
     app.state.verify_delivery = verify_delivery
     if verify_callback is None:
