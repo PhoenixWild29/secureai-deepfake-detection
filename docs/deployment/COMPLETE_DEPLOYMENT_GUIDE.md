@@ -599,13 +599,13 @@ python scripts/utilities/Integration_Test_Runner.py --config docs/testing/integr
 ### **Step 4: User Acceptance Testing**
 
 ```bash
-# Run UAT test suite
-python scripts/utilities/uat_test_runner.py
-
-# This will execute:
-# ✅ Security professional scenarios
-# ✅ Compliance officer scenarios
-# ✅ Content moderator scenarios
+# Legacy UAT runner needs ./uat_environment at the repository root.
+# On a current checkout it calls main.py health and aborts with
+# ModuleNotFoundError: No module named 'video_processing'.
+# It does not execute persona scenarios.
+# cp -a archive/uat_environment ./uat_environment
+# python scripts/utilities/uat_test_runner.py
+# Rebuild readiness: curl http://localhost:8000/health
 ```
 
 ---

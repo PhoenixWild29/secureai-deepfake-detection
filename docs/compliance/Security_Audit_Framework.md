@@ -274,7 +274,7 @@ Use the same auditor output under `security_audit_results/`. There is no separat
 ### Phase 3: Penetration Testing
 ```bash
 # Execute penetration testing suite
-python scripts/utilities/penetration_tester.py --comprehensive
+python scripts/utilities/penetration_tester.py --target http://localhost:8000
 ```
 
 ### Phase 4: Security Report Generation

@@ -2,7 +2,7 @@
 ## SecureAI DeepFake Detection System
 
 ### 🎯 Overview
-This guide provides step-by-step instructions for executing User Acceptance Testing (UAT) across all three target personas. Follow this guide to ensure comprehensive validation of the SecureAI system.
+This guide is a manual persona checklist. The automated runner `scripts/utilities/uat_test_runner.py` needs `./uat_environment` at the repository root and then aborts on a current checkout: `main.py` health fails with `No module named 'video_processing'`. Persona scenarios are not executed by that runner. For rebuild readiness use `curl http://localhost:8000/health`.
 
 ---
 
@@ -405,4 +405,4 @@ Use the generated report templates from:
 
 ---
 
-*This UAT execution guide ensures comprehensive testing of the SecureAI DeepFake Detection System across all critical use cases and user requirements.*
+*This UAT execution guide is a manual checklist. The archived automated runner does not complete persona tests on the current tree.*

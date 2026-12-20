@@ -60,9 +60,9 @@ result = detect_fake('video.mp4', model_type='ensemble')
 import os
 from ai_model.detect import detect_fake
 
-for video in os.listdir('videos/'):
+for video in os.listdir('test_batch_videos/'):
     if video.endswith('.mp4'):
-        result = detect_fake(f'videos/{video}')
+        result = detect_fake(f'test_batch_videos/{video}')
         print(f"{video}: {'FAKE' if result['is_fake'] else 'REAL'}")
 ```
 

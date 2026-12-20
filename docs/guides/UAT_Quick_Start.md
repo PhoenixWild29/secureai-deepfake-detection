@@ -15,9 +15,9 @@ The archived UAT environment includes:
 - ✅ **Persona configurations** for all three target users
 - ✅ **Test scenarios** with realistic test cases
 - ✅ **Sample test data** with metadata
-- ✅ **Automated test runner** for comprehensive testing (`scripts/utilities/uat_test_runner.py`)
-- ✅ **Monitoring and logging** capabilities
-- ✅ **Report generation** and results tracking
+- **Automated test runner** (`scripts/utilities/uat_test_runner.py`); on a current checkout it aborts at the legacy `main.py` health check and does not finish persona tests
+- **Monitoring and logging** capabilities in the archived tree; the current health-check abort happens before persona logs are written
+- **Report generation** and results tracking; result files are not produced while the health check aborts
 
 ---
 
@@ -70,7 +70,9 @@ On a current checkout the start command stops at the health-check failure above,
 
 ---
 
-## 👥 Target Personas Ready for Testing
+## 👥 Target Personas
+
+These persona definitions are in the archived UAT tree. The automated start command does not reach them on a current checkout.
 
 ### 🔒 Security Professionals
 - **Focus**: Threat detection, incident response, forensic analysis
@@ -99,7 +101,7 @@ On a current checkout the start command stops at the health-check failure above,
 | **Moderation Testing** | 3-4 hours | Content policy enforcement, bulk operations |
 | **Analysis** | 1 hour | Results compilation, report generation |
 
-**Total Time**: 8-12 hours for complete UAT
+**Total Time**: 8-12 hours if a manual UAT is run. The archived start command does not complete that timeline on a current checkout.
 
 ---
 

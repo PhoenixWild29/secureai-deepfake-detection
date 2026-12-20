@@ -178,7 +178,7 @@ source .venv/bin/activate
 python scripts/utilities/performance_validator.py
 
 # Security audit
-python scripts/utilities/security_auditor.py
+PYTHONPATH=. python scripts/utilities/security_auditor.py
 
 # Compliance assessment
 python scripts/utilities/Compliance_Assessment_Tool.py --config docs/compliance/compliance_config.yaml
@@ -209,7 +209,12 @@ python scripts/utilities/Integration_Test_Runner.py --config docs/testing/integr
 ### **5. Conduct UAT** (1-2 hours)
 
 ```bash
-python scripts/utilities/uat_test_runner.py
+# Needs ./uat_environment at the repository root. On a current checkout the
+# runner calls main.py health, which fails with ModuleNotFoundError:
+# No module named 'video_processing'. Persona scenarios do not run.
+# cp -a archive/uat_environment ./uat_environment
+# python scripts/utilities/uat_test_runner.py
+# Rebuild readiness: curl http://localhost:8000/health
 ```
 
 ---
