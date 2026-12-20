@@ -246,6 +246,32 @@ def test_clerk_defaults_verify_delivery_away_from_console() -> None:
     assert settings.verify_delivery_provider == "email"
 
 
+def test_verify_smtp_settings_load() -> None:
+    settings = load_settings(
+        {
+            "DATABASE_URL": "postgresql+psycopg://db",
+            "REDIS_URL": "redis://localhost:6379/0",
+            "CLERK_ISSUER": "https://example.clerk.accounts.dev",
+            "VERIFY_DELIVERY_PROVIDER": "email",
+            "VERIFY_EMAIL_FROM": "verify@example.com",
+            "VERIFY_SMTP_HOST": "smtp.example.com",
+            "VERIFY_SMTP_PORT": "465",
+            "VERIFY_SMTP_USERNAME": "smtp-user",
+            "VERIFY_SMTP_PASSWORD": "smtp-pass",
+            "VERIFY_SMTP_USE_TLS": "false",
+            "VERIFY_SMTP_USE_SSL": "true",
+        },
+        role="api",
+    )
+    assert settings.verify_email_from == "verify@example.com"
+    assert settings.verify_smtp_host == "smtp.example.com"
+    assert settings.verify_smtp_port == 465
+    assert settings.verify_smtp_username == "smtp-user"
+    assert settings.verify_smtp_password == "smtp-pass"
+    assert settings.verify_smtp_use_tls is False
+    assert settings.verify_smtp_use_ssl is True
+
+
 def test_dev_defaults_verify_delivery_to_console() -> None:
     settings = load_settings(
         {

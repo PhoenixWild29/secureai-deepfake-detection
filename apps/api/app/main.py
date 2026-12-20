@@ -175,6 +175,12 @@ def create_app(
             twilio_auth_token=resolved.verify_twilio_auth_token,
             twilio_from_number=resolved.verify_twilio_from_number,
             email_from=resolved.verify_email_from,
+            smtp_host=resolved.verify_smtp_host,
+            smtp_port=resolved.verify_smtp_port,
+            smtp_username=resolved.verify_smtp_username,
+            smtp_password=resolved.verify_smtp_password,
+            smtp_use_tls=resolved.verify_smtp_use_tls,
+            smtp_use_ssl=resolved.verify_smtp_use_ssl,
         )
     app.state.verify_delivery = verify_delivery
     if verify_callback is None:
