@@ -154,7 +154,7 @@ Tokens are single-use hashed secrets. Replay after approve/deny returns 404/409.
 | `VERIFY_MEMBER_IDENTITIES` | JSON map | `AUTH_MODE=dev` / tests only. Ignored in Clerk mode. |
 | `TRUSTED_PROXY_IPS` | CIDRs / IPs | When the TCP peer matches, public limits walk `X-Forwarded-For` right-to-left and use the first untrusted hop. Empty keeps peer-only keys. |
 
-Clerk / production mode refuses `console` delivery and callback at boot. Until a real provider ships, `POST /v1/verify/contacts` and `POST /v1/verify/requests` return **503** outside `AUTH_MODE=dev` + console delivery.
+Clerk / production mode refuses `console` delivery and callback at boot. Until a real provider ships, authenticated `POST /v1/verify/contacts` and `POST /v1/verify/requests` return **503** outside `AUTH_MODE=dev` + console delivery. Signed Slack (`SLACK_SIGNING_SECRET` + team/member maps) and inbound-email intake may create requests in clerk mode when `VERIFY_DELIVERY_PROVIDER` is `email` or `twilio` (stubs). Intake still requires `CLERK_SECRET_KEY` so requester identities resolve fail-closed. Contact selection uses `contact:vct_…` in the slash-command text or `SLACK_USER_CONTACT_MAP`.
 
 ## Migrations
 

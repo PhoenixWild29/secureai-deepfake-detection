@@ -473,7 +473,11 @@ def _rp(request: Request):
 
 
 def _require_dev_console_delivery(request: Request) -> None:
-    """Verify create is local-only until a real delivery provider ships."""
+    """Authenticated Verify create is local-only until a real delivery provider ships.
+
+    Slack/email intake uses ``_require_intake_create_allowed`` instead so a signed
+    production command can create while AUTH_MODE stays clerk.
+    """
 
     settings = request.app.state.settings
     if settings.auth_mode == "dev" and settings.verify_delivery_provider == "console":
@@ -487,6 +491,28 @@ def _require_dev_console_delivery(request: Request) -> None:
     )
 
 
+def _require_intake_create_allowed(request: Request) -> None:
+    """Allow signed Slack/email intake create under clerk + email/twilio stubs.
+
+    Console delivery remains AUTH_MODE=dev only. Authenticated
+    ``POST /v1/verify/contacts`` and ``POST /v1/verify/requests`` keep the
+    stricter ``_require_dev_console_delivery`` gate.
+    """
+
+    settings = request.app.state.settings
+    if settings.auth_mode == "dev" and settings.verify_delivery_provider == "console":
+        return
+    if settings.verify_delivery_provider in {"email", "twilio"}:
+        return
+    raise HTTPException(
+        status_code=503,
+        detail=(
+            "Verify intake create requires AUTH_MODE=dev with console delivery, "
+            "or VERIFY_DELIVERY_PROVIDER=email|twilio while AUTH_MODE=clerk"
+        ),
+    )
+
+
 def _delivery_view(request: Request, result: object) -> DeliveryView:
     settings = request.app.state.settings
     allow_link = settings.auth_mode == "dev" and settings.verify_delivery_provider == "console"
@@ -494,6 +520,27 @@ def _delivery_view(request: Request, result: object) -> DeliveryView:
     return DeliveryView(
         provider=getattr(result, "provider"),
         status=getattr(result, "status"),
+        link=raw_link if allow_link else None,
+        detail=getattr(result, "detail"),
+    )
+
+
+def _intake_delivery_view(request: Request, result: object) -> DeliveryView:
+    """Intake may surface the approve link when outbound delivery is only stubbed.
+
+    Authenticated create paths keep stripping links in clerk mode. Signed Slack
+    ephemeral replies need the URL until a real email/SMS provider ships.
+    """
+
+    settings = request.app.state.settings
+    status = getattr(result, "status", "") or ""
+    allow_link = (
+        settings.auth_mode == "dev" and settings.verify_delivery_provider == "console"
+    ) or status in {"stubbed", "not_configured"}
+    raw_link = getattr(result, "link", None)
+    return DeliveryView(
+        provider=getattr(result, "provider"),
+        status=status,
         link=raw_link if allow_link else None,
         detail=getattr(result, "detail"),
     )
@@ -1514,7 +1561,7 @@ def _create_from_intake(
     from secureai_shared.verify_integrations import IntakeParseResult
 
     assert isinstance(parsed, IntakeParseResult)
-    _require_dev_console_delivery(request)
+    _require_intake_create_allowed(request)
     if request.app.state.billing.membership(org_id, requester_user_id) is None:
         raise HTTPException(
             status_code=403,
@@ -1594,7 +1641,20 @@ def _create_from_intake(
         subject=row.action.display_summary,
         correlation_id=row.id,
     )
-    return _request_view(row, _delivery_view(request, delivery))
+    # Re-attach the mint token for stub delivery so Slack can echo the URL.
+    if getattr(delivery, "link", None) is None and getattr(delivery, "status", "") in {
+        "stubbed",
+        "not_configured",
+    }:
+        from secureai_shared.verify_delivery import DeliveryResult
+
+        delivery = DeliveryResult(
+            provider=delivery.provider,
+            status=delivery.status,
+            link=link,
+            detail=delivery.detail,
+        )
+    return _request_view(row, _intake_delivery_view(request, delivery))
 
 
 def _slack_text_response(text: str, *, status_code: int = 200) -> JSONResponse:
@@ -1725,9 +1785,21 @@ async def slack_slash_verify(request: Request) -> JSONResponse:
                 return _slack_error(detail)
             raise
         cache.put(dedupe_key, view.id, ttl_seconds=60 * 5)
+        delivery = view.delivery
+        if delivery is not None and delivery.link:
+            delivery_note = (
+                f"Approver link (delivery {delivery.status}): {delivery.link}"
+            )
+        elif delivery is not None and delivery.status in {"stubbed", "not_configured"}:
+            delivery_note = (
+                f"Outbound delivery is {delivery.status}; configure a production "
+                "email/SMS provider to send the approver link automatically."
+            )
+        else:
+            delivery_note = "Approver link delivered to the enrolled contact."
         return _slack_text_response(
             f"Verify request {view.id} created ({view.action.display_summary}). "
-            "Approver link delivered to the enrolled contact."
+            f"{delivery_note}"
         )
     finally:
         # Release the pending reservation when create did not finish successfully.

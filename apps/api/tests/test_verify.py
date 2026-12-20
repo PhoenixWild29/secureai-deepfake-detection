@@ -26,7 +26,8 @@ from secureai_shared.verify_action import (
     payload_sha256,
 )
 from secureai_shared.verify_callback import ConsoleCallbackProvider, StubCallbackProvider
-from secureai_shared.verify_delivery import ConsoleDeliveryProvider
+from secureai_shared.verify_delivery import ConsoleDeliveryProvider, EmailDeliveryProvider
+from secureai_shared.verify_identity import MemberIdentities
 from secureai_shared.verify_store import (
     CallbackStatus,
     MAX_CALLBACK_CODE_GUESSES,
@@ -1731,6 +1732,169 @@ def test_slack_signature_required_when_secret_configured(tmp_path: Path) -> None
             "/v1/verify/integrations/slack/commands",
             content="text=pay+1+USD+to+A+acct+1111222233334444&team_id=T1&user_id=U1",
             headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+        assert denied.status_code == 401
+
+
+def test_slack_clerk_mode_creates_with_signed_command(tmp_path: Path) -> None:
+    """Signed Slack intake creates in AUTH_MODE=clerk; UI create stays 503."""
+
+    import json as _json
+
+    pem = _attestation_pem()
+    bootstrap, billing, _ = _stack(tmp_path / "boot")
+    with bootstrap:
+        org_id = _workspace(bootstrap)
+        contact_id, _ = _enroll_contact(bootstrap, org_id, bootstrap.app.state.verify)
+        verify = bootstrap.app.state.verify
+        billing = bootstrap.app.state.billing
+
+    settings = make_settings(
+        tmp_path,
+        auth_mode="clerk",
+        clerk_issuer="https://example.clerk.accounts.dev",
+        clerk_secret_key="sk_test_intake",
+        public_app_url="http://localhost:3000",
+        attestation_private_key=pem,
+        attestation_key_id="v1",
+        quota_mode="unlimited",
+        verify_delivery_provider="email",
+        verify_email_from="verify@secureai.example",
+        verify_account_hmac_secret="test-verify-hmac",
+        verify_callback_provider="stub",
+        slack_signing_secret="slack-secret",
+        slack_team_org_map=_json.dumps({"T_HOME": org_id}),
+        slack_user_member_map=_json.dumps({"U_MEMBER": "user_dev"}),
+        slack_user_contact_map=_json.dumps({"U_MEMBER": contact_id}),
+    )
+    app = create_app(
+        settings=settings,
+        store=MemoryJobStore(),
+        queue=MemoryJobQueue(),
+        storage=FileSystemStorage(tmp_path),
+        billing=billing,
+        verify=verify,
+        verify_delivery=EmailDeliveryProvider(from_address="verify@secureai.example"),
+        verify_challenges=MemoryChallengeCache(),
+    )
+    app.state.attestation_key = load_attestation_key(pem, "v1")
+
+    def fake_user():
+        from secureai_shared.models import AuthContext
+
+        return AuthContext(subject="user_dev", mode="clerk")
+
+    from app.auth import require_user
+
+    app.dependency_overrides[require_user] = fake_user
+    clerk_identities = MemberIdentities(
+        emails=frozenset({"ap@acme.example"}),
+        phones=frozenset(),
+    )
+    client = TestClient(app)
+    with client:
+        # Authenticated UI create remains blocked in clerk mode.
+        blocked = client.post(
+            "/v1/verify/contacts",
+            headers={"X-Org-Id": org_id},
+            json={"display_name": "Blocked", "email": "blocked@example.com"},
+        )
+        assert blocked.status_code == 503
+        assert "console" in blocked.json()["detail"].lower()
+
+        body = (
+            "command=%2Fsecureai-verify&team_id=T_HOME&user_id=U_MEMBER"
+            "&trigger_id=trig_clerk_1"
+            "&text=pay+100+USD+to+ACME+acct+1111222233334444"
+        ).encode()
+        ts, sig = _slack_sign("slack-secret", body)
+        with patch(
+            "secureai_shared.verify_identity.fetch_clerk_user_identities",
+            return_value=clerk_identities,
+        ):
+            created = client.post(
+                "/v1/verify/integrations/slack/commands",
+                content=body,
+                headers={
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-Slack-Request-Timestamp": ts,
+                    "X-Slack-Signature": sig,
+                },
+            )
+        assert created.status_code == 200, created.text
+        text = created.json()["text"]
+        assert "Verify request" in text
+        assert "vrf_" in text
+        assert "/v/" in text  # stub delivery echoes approver link ephemerally
+        rows = verify.list_requests(org_id)
+        assert len(rows) == 1
+        assert rows[0].action.origin is ActionOrigin.agent
+        assert rows[0].requester_user_id == "user_dev"
+
+        # contact:vct_… in text also works without relying on the contact map alone.
+        body_inline = (
+            f"command=%2Fsecureai-verify&team_id=T_HOME&user_id=U_MEMBER"
+            f"&trigger_id=trig_clerk_2"
+            f"&text=pay+50+USD+to+ACME+acct+1111222233334444+contact%3A{contact_id}"
+        ).encode()
+        ts2, sig2 = _slack_sign("slack-secret", body_inline)
+        with patch(
+            "secureai_shared.verify_identity.fetch_clerk_user_identities",
+            return_value=clerk_identities,
+        ):
+            inline = client.post(
+                "/v1/verify/integrations/slack/commands",
+                content=body_inline,
+                headers={
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-Slack-Request-Timestamp": ts2,
+                    "X-Slack-Signature": sig2,
+                },
+            )
+        assert inline.status_code == 200, inline.text
+        assert "Verify request" in inline.json()["text"]
+        assert len(verify.list_requests(org_id)) == 2
+
+
+def test_slack_clerk_mode_rejects_bad_signature(tmp_path: Path) -> None:
+    pem = _attestation_pem()
+    settings = make_settings(
+        tmp_path,
+        auth_mode="clerk",
+        clerk_issuer="https://example.clerk.accounts.dev",
+        public_app_url="http://localhost:3000",
+        attestation_private_key=pem,
+        attestation_key_id="v1",
+        quota_mode="unlimited",
+        verify_delivery_provider="email",
+        verify_account_hmac_secret="test-verify-hmac",
+        verify_callback_provider="stub",
+        slack_signing_secret="slack-secret",
+        slack_team_org_map='{"T1":"org_x"}',
+        slack_user_member_map='{"U1":"user_dev"}',
+        slack_user_contact_map='{"U1":"vct_existing"}',
+    )
+    app = create_app(
+        settings=settings,
+        store=MemoryJobStore(),
+        queue=MemoryJobQueue(),
+        storage=FileSystemStorage(tmp_path),
+        billing=MemoryBillingStore(),
+        verify=MemoryVerifyStore(),
+        verify_delivery=EmailDeliveryProvider(from_address="verify@secureai.example"),
+        verify_challenges=MemoryChallengeCache(),
+    )
+    app.state.attestation_key = load_attestation_key(pem, "v1")
+    client = TestClient(app)
+    with client:
+        denied = client.post(
+            "/v1/verify/integrations/slack/commands",
+            content="text=pay+1+USD+to+A+acct+1111222233334444&team_id=T1&user_id=U1",
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-Slack-Request-Timestamp": "1700000000",
+                "X-Slack-Signature": "v0=deadbeef",
+            },
         )
         assert denied.status_code == 401
 
