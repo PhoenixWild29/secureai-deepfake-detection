@@ -18,13 +18,13 @@ You have **3 main deployment options**, each with different files:
 
 **Use these files to get your app running quickly on a cloud server:**
 
-#### `DOCKER_QUICK_START.md`
+#### `docs/deployment/DOCKER_QUICK_START.md`
 - **What it is**: Super simple 1-page guide
 - **When to use**: You want the fastest possible deployment
 - **Time**: 5 minutes
 - **What it does**: Shows you the one command to run
 
-#### `QUICK_DOCKER_DEPLOY.md`
+#### `docs/deployment/QUICK_DOCKER_DEPLOY.md`
 - **What it is**: Complete step-by-step guide
 - **When to use**: You want detailed instructions
 - **Time**: 10-15 minutes
@@ -50,7 +50,7 @@ You have **3 main deployment options**, each with different files:
 
 **Use these files for a complete production setup:**
 
-#### `PRODUCTION_DEPLOYMENT_GUIDE.md`
+#### `docs/deployment/PRODUCTION_DEPLOYMENT_GUIDE.md`
 - **What it is**: Comprehensive deployment guide
 - **When to use**: You want production-grade setup
 - **Time**: 30-60 minutes
@@ -70,7 +70,7 @@ You have **3 main deployment options**, each with different files:
   - Backend API
   - Nginx reverse proxy
 
-#### `deploy-production.sh`
+#### `scripts/deployment/deploy-production.sh`
 - **What it is**: Full automated production deployment
 - **When to use**: Complete server setup from scratch
 - **What it does**: 
@@ -80,7 +80,7 @@ You have **3 main deployment options**, each with different files:
   - Sets up SSL
   - Creates systemd services
 
-#### `QUICK_DEPLOY.md`
+#### `docs/deployment/QUICK_DEPLOY.md`
 - **What it is**: Quick reference for all deployment methods
 - **When to use**: You want to see all options at a glance
 
@@ -90,12 +90,12 @@ You have **3 main deployment options**, each with different files:
 
 **These are for testing on your Windows PC only:**
 
-#### `WINDOWS_SERVICE_SETUP.md`
+#### `docs/setup/WINDOWS_SERVICE_SETUP.md`
 - **What it is**: Guide to run app as Windows service
 - **When to use**: You want the app to start automatically on your PC
 - **⚠️ Important**: This is for local development, NOT production
 
-#### `setup-windows-services.ps1` and `.bat`
+#### `scripts/setup/setup-windows-services.ps1` (no matching `.bat` is checked in)
 - **What it is**: Scripts to create Windows services
 - **When to use**: You want automatic startup on your Windows PC
 - **⚠️ Important**: This is for local development, NOT production
@@ -107,7 +107,7 @@ You have **3 main deployment options**, each with different files:
 ### Scenario 1: "I want to deploy to the cloud quickly" ⭐
 
 **Use these files:**
-1. `DOCKER_QUICK_START.md` - Read this first
+1. `docs/deployment/DOCKER_QUICK_START.md` - Read this first
 2. `scripts/deployment/quick-deploy-docker.sh` - Run this script
 3. `docker-compose.quick.yml` - Used automatically
 
@@ -122,14 +122,14 @@ chmod +x scripts/deployment/quick-deploy-docker.sh
 ### Scenario 2: "I want detailed instructions"
 
 **Use these files:**
-1. `QUICK_DOCKER_DEPLOY.md` - Follow step-by-step
+1. `docs/deployment/QUICK_DOCKER_DEPLOY.md` - Follow step-by-step
 2. `docker-compose.quick.yml` - Reference if needed
 
 ### Scenario 3: "I want full production setup"
 
 **Use these files:**
-1. `PRODUCTION_DEPLOYMENT_GUIDE.md` - Complete guide
-2. `deploy-production.sh` - Full automation
+1. `docs/deployment/PRODUCTION_DEPLOYMENT_GUIDE.md` - Complete guide
+2. `scripts/deployment/deploy-production.sh` - Full automation
 3. `docker-compose.prod.yml` - Production config
 
 ---
@@ -138,21 +138,21 @@ chmod +x scripts/deployment/quick-deploy-docker.sh
 
 | File | Purpose | Time | Complexity |
 |------|---------|------|------------|
-| `DOCKER_QUICK_START.md` | Quick reference | 5 min | ⭐ Easy |
-| `QUICK_DOCKER_DEPLOY.md` | Detailed guide | 15 min | ⭐⭐ Medium |
-| `PRODUCTION_DEPLOYMENT_GUIDE.md` | Complete guide | 60 min | ⭐⭐⭐ Advanced |
+| `docs/deployment/DOCKER_QUICK_START.md` | Quick reference | 5 min | ⭐ Easy |
+| `docs/deployment/QUICK_DOCKER_DEPLOY.md` | Detailed guide | 15 min | ⭐⭐ Medium |
+| `docs/deployment/PRODUCTION_DEPLOYMENT_GUIDE.md` | Complete guide | 60 min | ⭐⭐⭐ Advanced |
 | `scripts/deployment/quick-deploy-docker.sh` | Automated script | 5 min | ⭐ Easy |
-| `deploy-production.sh` | Full automation | 30 min | ⭐⭐ Medium |
+| `scripts/deployment/deploy-production.sh` | Full automation | 30 min | ⭐⭐ Medium |
 
 ---
 
 ## ❓ Common Questions
 
 ### Q: Do I need all these files?
-**A:** No! Start with `DOCKER_QUICK_START.md` and `scripts/deployment/quick-deploy-docker.sh`. The others are for reference.
+**A:** No! Start with `docs/deployment/DOCKER_QUICK_START.md` and `scripts/deployment/quick-deploy-docker.sh`. The others are for reference.
 
 ### Q: Which file should I read first?
-**A:** `DOCKER_QUICK_START.md` - it's the simplest.
+**A:** `docs/deployment/DOCKER_QUICK_START.md` - it's the simplest.
 
 ### Q: What's the difference between `.quick.yml` and `.prod.yml`?
 **A:** 
@@ -166,12 +166,12 @@ chmod +x scripts/deployment/quick-deploy-docker.sh
 
 ## 🚀 Recommended Path
 
-1. **Start**: Read `DOCKER_QUICK_START.md`
+1. **Start**: Read `docs/deployment/DOCKER_QUICK_START.md`
 2. **Deploy**: Run `scripts/deployment/quick-deploy-docker.sh`
-3. **Reference**: Use `QUICK_DOCKER_DEPLOY.md` if you need help
-4. **Upgrade**: Use `PRODUCTION_DEPLOYMENT_GUIDE.md` for production features
+3. **Reference**: Use `docs/deployment/QUICK_DOCKER_DEPLOY.md` if you need help
+4. **Upgrade**: Use `docs/deployment/PRODUCTION_DEPLOYMENT_GUIDE.md` for production features
 
 ---
 
-**TL;DR**: Start with `DOCKER_QUICK_START.md` and `scripts/deployment/quick-deploy-docker.sh` - that's all you need to get started!
+**TL;DR**: Start with `docs/deployment/DOCKER_QUICK_START.md` and `scripts/deployment/quick-deploy-docker.sh` - that's all you need to get started!
 

@@ -38,7 +38,7 @@ pip3 install -r requirements.txt
 Run the quick start script:
 
 ```bash
-python scripts/utilities/quick_start.py
+PYTHONPATH=. python scripts/utilities/quick_start.py
 ```
 
 This will:
@@ -54,10 +54,10 @@ Choose one of these options:
 #### Option A: Simple Demo (Test on a Video)
 
 ```bash
-python scripts/utilities/simple_demo.py path/to/your/video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py path/to/your/video.mp4
 ```
 
-Or just run `python scripts/utilities/simple_demo.py` and select from available test videos.
+Or just run `PYTHONPATH=. python scripts/utilities/simple_demo.py` and select from available test videos.
 
 #### Option B: Web Interface (Recommended for Multiple Users)
 
@@ -77,10 +77,10 @@ You'll see a beautiful web interface where you can:
 
 ### Quick Test with Sample Video
 
-If you have `sample_video.mp4` in your project folder:
+The checked-in sample clip is `test_videos/sample_video.mp4`, not `sample_video.mp4` at the repository root:
 
 ```bash
-python scripts/utilities/simple_demo.py sample_video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py test_videos/sample_video.mp4
 ```
 
 You'll see output like:
@@ -89,7 +89,7 @@ You'll see output like:
 🎯 SecureAI DeepFake Detection - Simple Demo
 ======================================================================
 
-📹 Analyzing video: sample_video.mp4
+📹 Analyzing video: test_videos/sample_video.mp4
 📊 File size: 5.23 MB
 
 🔄 Starting analysis...
@@ -134,8 +134,8 @@ Here's what you have:
 
 ```
 SecureAI-DeepFake-Detection/
-├── 📄 quick_start.py          # Interactive startup script
-├── 📄 simple_demo.py          # Quick testing script
+├── 📄 scripts/utilities/quick_start.py  # Interactive startup script
+├── 📄 scripts/utilities/simple_demo.py  # Quick testing script
 ├── 📄 api.py                  # Web server (Flask)
 │
 ├── 🤖 ai_model/               # AI Detection Models
@@ -153,8 +153,8 @@ SecureAI-DeepFake-Detection/
 │
 └── 📚 Documentation/
     ├── README.md              # Main documentation
-    ├── GETTING_STARTED.md     # This file!
-    └── API_Documentation.md   # API reference
+    ├── docs/setup/GETTING_STARTED.md     # This file!
+    └── docs/guides/API_Documentation.md  # API reference
 ```
 
 ## 🔧 Common Issues & Solutions
@@ -228,7 +228,7 @@ Now that you're set up, you can:
 
 ### 1. Test with Your Own Videos
 - Upload any video through the web interface
-- Or use: `python scripts/utilities/simple_demo.py your_video.mp4`
+- Or use: `PYTHONPATH=. python scripts/utilities/simple_demo.py your_video.mp4`
 
 ### 2. Train Your Own Models (Advanced)
 ```bash
@@ -239,7 +239,7 @@ python ai_model/train_enhanced.py --epochs 50
 ### 3. Batch Process Multiple Videos
 ```bash
 # Process a folder of videos
-python scripts/utilities/batch_processor.py --input_dir videos/ --output_dir results/
+PYTHONPATH=. python scripts/utilities/batch_processor.py --input_dir test_batch_videos/ --output_dir results/
 ```
 
 ### 4. Integrate with Your App
@@ -252,7 +252,7 @@ if result['is_fake']:
 ```
 
 ### 5. Deploy to Production
-- See `DEPLOYMENT.md` for cloud deployment guides
+- See `docs/deployment/DEPLOYMENT.md` for cloud deployment guides
 - Use Docker: `docker-compose up`
 - Deploy to AWS, Azure, or GCP
 
@@ -260,8 +260,8 @@ if result['is_fake']:
 
 ### Documentation
 - **README.md** - Full project documentation
-- **API_Documentation.md** - API endpoints and usage
-- **Technical_Documentation.md** - Deep dive into models
+- **docs/guides/API_Documentation.md** - API endpoints and usage
+- **docs/guides/Technical_Documentation.md** - Deep dive into models
 
 ### Support
 - Check existing documentation files
@@ -272,15 +272,15 @@ if result['is_fake']:
 
 You're ready when you can:
 
-- [ ] Run `python scripts/utilities/quick_start.py` successfully
-- [ ] Test a video with `python scripts/utilities/simple_demo.py video.mp4`
+- [ ] Run `PYTHONPATH=. python scripts/utilities/quick_start.py` successfully
+- [ ] Test a video with `PYTHONPATH=. python scripts/utilities/simple_demo.py video.mp4`
 - [ ] Access the web interface at http://localhost:5000
 - [ ] Upload and analyze a video through the web UI
 - [ ] View results and understand the metrics
 
 ## 💡 Pro Tips
 
-1. **Start Simple**: Use `simple_demo.py` to test before running the full web server
+1. **Start Simple**: Use `scripts/utilities/simple_demo.py` to test before running the full web server
 
 2. **Test with Known Videos**: Try videos you know are real first to calibrate your expectations
 
@@ -298,12 +298,12 @@ You're ready when you can:
 
 Run this to start:
 ```bash
-python scripts/utilities/quick_start.py
+PYTHONPATH=. python scripts/utilities/quick_start.py
 ```
 
 Or dive right into testing:
 ```bash
-python scripts/utilities/simple_demo.py sample_video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py test_videos/sample_video.mp4
 ```
 
 

@@ -11,8 +11,9 @@ This guide covers deploying the SecureAI DeepFake Detection system to production
 git clone <repository-url>
 cd secureai-deepfake-detection
 
-# Create environment file
-cp .env.example .env
+# This repository does not check in a root .env.example.
+# Create .env and set the variables listed later in this guide.
+touch .env
 # Edit .env with your configuration
 
 # Deploy with Docker Compose
@@ -26,7 +27,8 @@ docker-compose logs -f secureai
 
 ```bash
 # On Ubuntu/Debian server
-sudo ./deploy.sh
+# The checked-in script is scripts/deployment/deploy.sh, not ./deploy.sh
+sudo ./scripts/deployment/deploy.sh
 
 # Or manual installation
 sudo apt update
@@ -39,7 +41,8 @@ pip install -r requirements.txt
 pip install gunicorn
 
 # Configure environment
-cp .env.example .env
+# No root .env.example is checked in.
+touch .env
 # Edit .env file
 
 # Start service
@@ -179,7 +182,8 @@ pip install gunicorn gevent
 
 ```bash
 # Copy and edit environment file
-cp .env.example .env
+# No root .env.example is checked in.
+touch .env
 nano .env  # Edit with your settings
 
 # Create required directories

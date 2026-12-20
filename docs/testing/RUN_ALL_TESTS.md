@@ -20,11 +20,12 @@ Test ResNet50 on larger, diverse datasets to confirm it generalizes well beyond 
 # Pull latest changes
 git pull origin master
 
-# Copy script to container
+# Copy script to container. docker cp into an existing directory uses the source basename,
+# so the file lands at /app/test_large_datasets.py (not /app/scripts/test/...).
 docker cp scripts/test/test_large_datasets.py secureai-backend:/app/
 
-# Run large dataset testing
-docker exec secureai-backend python /app/scripts/test/test_large_datasets.py
+# Run the freshly copied file
+docker exec secureai-backend python /app/test_large_datasets.py
 ```
 
 ### What It Does
@@ -48,11 +49,11 @@ Optimize inference speed on CPU using batch processing, quantization, and TorchS
 ### Run on Server
 
 ```bash
-# Copy script to container
+# Copy script to container (basename lands at /app/optimize_inference_speed.py)
 docker cp scripts/utilities/optimize_inference_speed.py secureai-backend:/app/
 
-# Run optimization tests
-docker exec secureai-backend python /app/scripts/utilities/optimize_inference_speed.py
+# Run the freshly copied file
+docker exec secureai-backend python /app/optimize_inference_speed.py
 ```
 
 ### What It Tests
@@ -102,8 +103,8 @@ print(result)
 ### Compare Models
 
 ```bash
-# Copy comparison script
-docker cp test_ensemble_performance.py secureai-backend:/app/
+# Copy comparison script (basename lands at /app/test_ensemble_performance.py)
+docker cp scripts/test/test_ensemble_performance.py secureai-backend:/app/
 
 # Run comparison (requires test videos)
 docker exec secureai-backend python /app/test_ensemble_performance.py
@@ -125,17 +126,17 @@ docker exec secureai-backend python /app/test_ensemble_performance.py
 cd ~/secureai-deepfake-detection
 git pull origin master
 
-# 2. Copy all scripts to container
+# 2. Copy all scripts to container (docker cp uses each source basename under /app/)
 docker cp scripts/test/test_large_datasets.py secureai-backend:/app/
 docker cp scripts/utilities/optimize_inference_speed.py secureai-backend:/app/
-docker cp test_ensemble_performance.py secureai-backend:/app/
+docker cp scripts/test/test_ensemble_performance.py secureai-backend:/app/
 
-# 3. Run tests in sequence
+# 3. Run the freshly copied files
 echo "=== Large Dataset Testing ==="
-docker exec secureai-backend python /app/scripts/test/test_large_datasets.py
+docker exec secureai-backend python /app/test_large_datasets.py
 
 echo "=== Inference Optimization ==="
-docker exec secureai-backend python /app/scripts/utilities/optimize_inference_speed.py
+docker exec secureai-backend python /app/optimize_inference_speed.py
 
 echo "=== Ensemble Testing ==="
 docker exec secureai-backend python /app/test_ensemble_performance.py
@@ -215,7 +216,7 @@ docker exec secureai-backend python /app/test_ensemble_performance.py
 1. **scripts/test/test_large_datasets.py** - Large dataset generalization testing
 2. **scripts/utilities/optimize_inference_speed.py** - Inference speed optimization
 3. **ai_model/ensemble_detector.py** - CLIP + ResNet50 ensemble
-4. **test_ensemble_performance.py** - Ensemble vs individual comparison
+4. **scripts/test/test_ensemble_performance.py** - Ensemble vs individual comparison
 
 All scripts generate JSON reports with detailed metrics.
 

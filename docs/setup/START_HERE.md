@@ -17,8 +17,9 @@ Let's get it running in **3 simple steps**!
 
 ### Step 1️⃣: Install Dependencies (5-10 minutes)
 
-**Windows Users:** 
-- Double-click `INSTALL_DEPENDENCIES.bat`
+**Windows Users:**
+- From the repository root, run `scripts\setup\INSTALL_DEPENDENCIES.bat`
+- That script installs `requirements.txt` from the current directory, so run it from the repository root. Double-clicking the file inside `scripts/setup/` uses that folder as the working directory.
 - Wait for installation to complete
 
 **Mac/Linux Users:**
@@ -35,11 +36,11 @@ pip install -r requirements.txt
 ### Step 2️⃣: Test It Works (30 seconds)
 
 **Windows Users:**
-- Double-click `TEST_DETECTION.bat`
+- `scripts/setup/TEST_DETECTION.bat` still calls `simple_demo.py`, which is not at the repository root. Use the command below instead.
 
 **Mac/Linux/Command Line:**
 ```bash
-python scripts/utilities/simple_demo.py
+PYTHONPATH=. python scripts/utilities/simple_demo.py
 ```
 
 **What happens:**
@@ -52,7 +53,7 @@ python scripts/utilities/simple_demo.py
 
 **Option A: Web Interface (Recommended)**
 
-**Windows:** Double-click `START_WEB_INTERFACE.bat`
+**Windows:** From the repository root, run `scripts\setup\START_WEB_INTERFACE.bat` (it starts `api.py` from the current directory).
 
 **Mac/Linux:**
 ```bash
@@ -71,7 +72,7 @@ You get:
 **Option B: Command Line (For Quick Tests)**
 
 ```bash
-python scripts/utilities/simple_demo.py your_video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py your_video.mp4
 ```
 
 ---
@@ -80,7 +81,7 @@ python scripts/utilities/simple_demo.py your_video.mp4
 
 ### 1. Analyze a Single Video
 ```bash
-python scripts/utilities/simple_demo.py sample_video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py test_videos/sample_video.mp4
 ```
 
 ### 2. Start Web Server
@@ -91,7 +92,7 @@ Open http://localhost:5000 and upload videos
 
 ### 3. Batch Process Videos
 ```bash
-python scripts/utilities/batch_processor.py --input_dir test_batch_videos/
+PYTHONPATH=. python scripts/utilities/batch_processor.py --input_dir test_batch_videos/
 ```
 
 ### 4. Use in Your Code
@@ -111,24 +112,24 @@ else:
 
 ### Path A: "Just Make It Work!" (5 minutes)
 
-1. Run: `INSTALL_DEPENDENCIES.bat` (Windows) or `pip install -r requirements.txt`
-2. Run: `START_WEB_INTERFACE.bat` (Windows) or `python api.py`
+1. Run: `scripts\setup\INSTALL_DEPENDENCIES.bat` from the repository root (Windows) or `pip install -r requirements.txt`
+2. Run: `scripts\setup\START_WEB_INTERFACE.bat` from the repository root (Windows) or `python api.py`
 3. Open: http://localhost:5000
 4. Upload a video
 5. Done! 🎉
 
 ### Path B: "I Want to Understand" (15 minutes)
 
-1. Read: `GETTING_STARTED.md` (comprehensive setup guide)
-2. Read: `USAGE_GUIDE.md` (detailed usage instructions)
-3. Test: `python scripts/utilities/simple_demo.py`
+1. Read: `docs/setup/GETTING_STARTED.md` (comprehensive setup guide)
+2. Read: `docs/guides/USAGE_GUIDE.md` (detailed usage instructions)
+3. Test: `PYTHONPATH=. python scripts/utilities/simple_demo.py`
 4. Explore: Web interface
-5. Read: `QUICK_REFERENCE.md` for commands
+5. Read: `docs/guides/QUICK_REFERENCE.md` for commands
 
 ### Path C: "I'm a Developer" (30 minutes)
 
 1. Review: `README.md` (technical overview)
-2. Check: `API_Documentation.md` (API reference)
+2. Check: `docs/guides/API_Documentation.md` (API reference)
 3. Explore: Code in `ai_model/` folder
 4. Test: All detection methods
 5. Integrate: Into your application
@@ -143,21 +144,21 @@ You already have these **trained models**:
 |-------|------|------|---------|
 | ResNet50 | `ai_model/resnet_resnet50_best.pth` | ~90MB | Most reliable |
 | CNN Classifier | `ai_model/deepfake_classifier_best.pth` | ~50MB | Fast detection |
-| YOLO | `yolov8n.pt` | ~6MB | Face detection |
+| YOLO | `ai_model/yolov8n.pt` | ~6MB | Face detection |
 
 You have these **test videos**:
-- `sample_video.mp4`
-- `test_video_1.mp4`
-- `test_video_2.mp4`
-- `test_video_3.mp4`
+- `test_videos/sample_video.mp4`
+- `test_videos/test_video_1.mp4`
+- `test_videos/test_video_2.mp4`
+- `test_videos/test_video_3.mp4`
 - More in `test_batch_videos/` folder
 
 You have these **startup scripts**:
-- `quick_start.py` - Interactive startup
-- `simple_demo.py` - Quick testing
+- `scripts/utilities/quick_start.py` - Interactive startup
+- `scripts/utilities/simple_demo.py` - Quick testing
 - `api.py` - Web interface
-- `START_WEB_INTERFACE.bat` - Windows easy start
-- `TEST_DETECTION.bat` - Windows quick test
+- `scripts/setup/START_WEB_INTERFACE.bat` - Windows start, run from the repository root
+- `scripts/setup/TEST_DETECTION.bat` - checked in, but it calls `simple_demo.py` at the repository root; use the Python command above
 
 ---
 
@@ -208,7 +209,7 @@ When you analyze a video, you get:
 **A:** 90-94% accuracy on standard benchmarks. Best-in-class for 2025.
 
 ### Q: Can I train my own models?
-**A:** Yes! See `USAGE_GUIDE.md` section on training.
+**A:** Yes! See `docs/guides/USAGE_GUIDE.md` section on training.
 
 ### Q: Is there an API?
 **A:** Yes! REST API at `http://localhost:5000/api/*`
@@ -248,12 +249,12 @@ pip install -r requirements.txt
 
 You have complete documentation:
 
-1. **START_HERE.md** ⬅️ You are here!
-2. **QUICK_REFERENCE.md** - Command cheatsheet
-3. **GETTING_STARTED.md** - Detailed setup guide
-4. **USAGE_GUIDE.md** - Complete usage documentation
+1. **docs/setup/START_HERE.md** ⬅️ You are here!
+2. **docs/guides/QUICK_REFERENCE.md** - Command cheatsheet
+3. **docs/setup/GETTING_STARTED.md** - Detailed setup guide
+4. **docs/guides/USAGE_GUIDE.md** - Complete usage documentation
 5. **README.md** - Technical overview
-6. **API_Documentation.md** - API reference
+6. **docs/guides/API_Documentation.md** - API reference
 
 ---
 
@@ -263,8 +264,8 @@ Here's what to do right now:
 
 **1. Install dependencies** (if not done)
 ```bash
-# Windows
-INSTALL_DEPENDENCIES.bat
+# Windows, from the repository root
+scripts\setup\INSTALL_DEPENDENCIES.bat
 
 # Mac/Linux
 pip install -r requirements.txt
@@ -272,17 +273,13 @@ pip install -r requirements.txt
 
 **2. Test it works**
 ```bash
-# Windows
-TEST_DETECTION.bat
-
-# Mac/Linux
-python scripts/utilities/simple_demo.py
+PYTHONPATH=. python scripts/utilities/simple_demo.py
 ```
 
 **3. Start web interface**
 ```bash
-# Windows
-START_WEB_INTERFACE.bat
+# Windows, from the repository root
+scripts\setup\START_WEB_INTERFACE.bat
 
 # Mac/Linux
 python api.py
@@ -315,9 +312,9 @@ Your deepfake detection system is ready to use. You have:
 
 ## 💬 Need Help?
 
-1. Check `QUICK_REFERENCE.md` for quick commands
-2. Read `GETTING_STARTED.md` for detailed setup
-3. See `USAGE_GUIDE.md` for usage examples
+1. Check `docs/guides/QUICK_REFERENCE.md` for quick commands
+2. Read `docs/setup/GETTING_STARTED.md` for detailed setup
+3. See `docs/guides/USAGE_GUIDE.md` for usage examples
 4. Review code comments in `ai_model/detect.py`
 
 ---

@@ -34,7 +34,7 @@ else:
 
 ```bash
 # On your server, if test script is available
-docker exec -it secureai-backend python scripts/test/test_enhanced_models.py --output_dir /tmp/benchmark_results
+docker exec -e PYTHONPATH=/app:/app/ai_model -w /app -it secureai-backend python scripts/test/test_enhanced_models.py --output_dir /tmp/benchmark_results
 ```
 
 ### Option 2: Test on Sample Video
@@ -46,7 +46,7 @@ from ai_model.detect import detect_fake
 import json
 
 # Test with a sample video (if available)
-result = detect_fake('uploads/sample_video.mp4', model_type='enhanced')
+result = detect_fake('test_videos/sample_video.mp4', model_type='enhanced')
 print(json.dumps(result, indent=2))
 "
 ```

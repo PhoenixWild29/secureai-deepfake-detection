@@ -16,7 +16,8 @@ All dependencies have been successfully installed:
 
 METHOD 1: Double-Click Start (EASIEST)
 --------------------------------------
-1. Find and double-click: START_SERVER.bat
+1. From the repository root, run: scripts\setup\START_SERVER.bat
+   (The script calls `py api.py`, so the working directory must be the repository root.)
 2. Wait for it to say "Running on http://0.0.0.0:5000"
 3. Open your browser to: http://localhost:5000
 4. Start uploading videos!
@@ -33,7 +34,7 @@ METHOD 2: Command Line
 METHOD 3: Quick Test (No Web Interface)
 --------------------------------------
 1. Open Command Prompt
-2. Run: py simple_demo.py
+2. Run: set PYTHONPATH=. && py scripts/utilities/simple_demo.py
 3. Follow the prompts to test a video
 
 
@@ -43,11 +44,11 @@ METHOD 3: Quick Test (No Web Interface)
 
 ✓ Analyze Single Videos
   - Drag & drop into web interface
-  - Or use: py scripts/utilities/simple_demo.py video.mp4
+  - Or use: set PYTHONPATH=. && py scripts/utilities/simple_demo.py video.mp4
 
 ✓ Batch Process Multiple Videos
   - Upload multiple files at once
-  - Or use: py scripts/utilities/batch_processor.py --input_dir videos/
+  - Or use: set PYTHONPATH=. && py scripts/utilities/batch_processor.py --input_dir test_batch_videos/
 
 ✓ View Results & Analytics
   - Real-time detection results
@@ -79,7 +80,7 @@ You already have these models trained and ready:
 3. YOLO Model
    - Face detection
    - Real-time capable
-   - File: yolov8n.pt
+   - File: ai_model/yolov8n.pt
 
 
 ========================================
@@ -87,10 +88,10 @@ You already have these models trained and ready:
 ========================================
 
 You have test videos ready to try:
-- sample_video.mp4
-- test_video_1.mp4
-- test_video_2.mp4
-- test_video_3.mp4
+- test_videos/sample_video.mp4
+- test_videos/test_video_1.mp4
+- test_videos/test_video_2.mp4
+- test_videos/test_video_3.mp4
 - More in test_batch_videos/ folder
 
 
@@ -100,7 +101,7 @@ You have test videos ready to try:
 
 To test a video from command line:
 
-    py simple_demo.py sample_video.mp4
+    set PYTHONPATH=. && py scripts/utilities/simple_demo.py test_videos/sample_video.mp4
 
 You'll see output like:
 
@@ -115,19 +116,19 @@ You'll see output like:
 
 Read these for more information:
 
-⭐ START_HERE.md
+⭐ docs/setup/START_HERE.md
    - Your main getting started guide
    - Read this first!
 
-📖 QUICK_REFERENCE.md
+📖 docs/guides/QUICK_REFERENCE.md
    - Quick command cheatsheet
    - Copy-paste commands
 
-📘 GETTING_STARTED.md
+📘 docs/setup/GETTING_STARTED.md
    - Detailed setup guide
    - Troubleshooting tips
 
-📙 USAGE_GUIDE.md
+📙 docs/guides/USAGE_GUIDE.md
    - Complete usage documentation
    - Advanced features
    - API integration examples
@@ -155,7 +156,7 @@ If processing is slow:
 ========================================
 
 Step 1: Start the Web Interface
-    Double-click: START_SERVER.bat
+    From the repository root: scripts\setup\START_SERVER.bat
     (Or run: py api.py)
 
 Step 2: Open Browser
@@ -179,14 +180,14 @@ Step 4: See the Results!
 Your deepfake detection system is fully installed
 and ready to use!
 
-Next: Double-click START_SERVER.bat to begin!
+Next: from the repository root, run scripts\setup\START_SERVER.bat to begin!
 
 Then open: http://localhost:5000
 
 ========================================
 
 Need help? Check the documentation files or
-read START_HERE.md for a complete walkthrough.
+read docs/setup/START_HERE.md for a complete walkthrough.
 
 Happy deepfake detecting! 🔍✨
 

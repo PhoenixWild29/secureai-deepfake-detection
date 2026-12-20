@@ -7,8 +7,8 @@
 ```bash
 # On your Ubuntu/Debian server
 cd /path/to/secureai-deepfake-detection
-sudo chmod +x quick-deploy.sh
-sudo DOMAIN=secureai.yourdomain.com ./quick-deploy.sh
+sudo chmod +x scripts/deployment/quick-deploy.sh
+sudo DOMAIN=secureai.yourdomain.com ./scripts/deployment/quick-deploy.sh
 ```
 
 **That's it!** The script will automatically:
@@ -31,7 +31,8 @@ git clone https://github.com/yourusername/secureai-deepfake-detection.git
 cd secureai-deepfake-detection
 
 # Create environment file
-cp .env.example .env
+# No root .env.example is checked in.
+touch .env
 nano .env  # Edit with your settings
 
 # Deploy with Docker Compose
@@ -50,7 +51,7 @@ docker-compose logs -f secureai
 
 ### 📖 **Option 3: Manual Step-by-Step Deployment**
 
-See `COMPLETE_DEPLOYMENT_GUIDE.md` for detailed instructions.
+See `docs/deployment/COMPLETE_DEPLOYMENT_GUIDE.md` for detailed instructions.
 
 **Time:** 30-60 minutes
 
@@ -89,10 +90,10 @@ git clone https://github.com/yourusername/secureai-deepfake-detection.git
 cd secureai-deepfake-detection
 
 # 3. Make deployment script executable
-sudo chmod +x quick-deploy.sh
+sudo chmod +x scripts/deployment/quick-deploy.sh
 
 # 4. Run automated deployment
-sudo DOMAIN=secureai.yourdomain.com USE_SSL=true ./quick-deploy.sh
+sudo DOMAIN=secureai.yourdomain.com USE_SSL=true ./scripts/deployment/quick-deploy.sh
 
 # 5. Wait for deployment to complete (10-15 minutes)
 
@@ -129,13 +130,13 @@ source .venv/bin/activate
 python scripts/utilities/performance_validator.py
 
 # Security audit
-python security_auditor.py
+python scripts/utilities/security_auditor.py
 
 # Compliance assessment
-python Compliance_Assessment_Tool.py --config compliance_config.yaml
+python scripts/utilities/Compliance_Assessment_Tool.py --config docs/compliance/compliance_config.yaml
 
 # Enterprise integration tests
-python Integration_Test_Runner.py --config integration_test_config.yaml
+python scripts/utilities/Integration_Test_Runner.py --config docs/testing/integration_test_config.yaml
 ```
 
 ### **2. Configure AWS (Optional)**
@@ -262,7 +263,7 @@ sudo nano /opt/secureai-deepfake-detection/gunicorn_config.py
 sudo systemctl restart secureai
 ```
 
-**For more troubleshooting**, see `Troubleshooting_Guide.md`
+**For more troubleshooting**, see `docs/troubleshooting/Troubleshooting_Guide.md`
 
 ---
 
@@ -326,13 +327,13 @@ sudo systemctl status secureai
 
 ## 📚 Documentation
 
-- **Complete Deployment Guide**: `COMPLETE_DEPLOYMENT_GUIDE.md`
-- **API Documentation**: `API_Documentation.md`
-- **Administrator Guide**: `Administrator_Guide.md`
-- **User Guides**: `User_Guide_*.md`
-- **Security Guide**: `Security_Audit_Framework.md`
-- **Compliance Guide**: `Regulatory_Compliance_Framework.md`
-- **Troubleshooting**: `Troubleshooting_Guide.md`
+- **Complete Deployment Guide**: `docs/deployment/COMPLETE_DEPLOYMENT_GUIDE.md`
+- **API Documentation**: `docs/guides/API_Documentation.md`
+- **Administrator Guide**: `docs/guides/Administrator_Guide.md`
+- **User Guides**: `docs/guides/User_Guide_*.md`
+- **Security Guide**: `docs/compliance/Security_Audit_Framework.md`
+- **Compliance Guide**: `docs/compliance/Regulatory_Compliance_Framework.md`
+- **Troubleshooting**: `docs/troubleshooting/Troubleshooting_Guide.md`
 
 ---
 
@@ -342,7 +343,7 @@ sudo systemctl status secureai
 1. Application logs: `sudo journalctl -u secureai -f`
 2. Nginx logs: `sudo tail -f /var/log/nginx/secureai-error.log`
 3. Health check: `/opt/secureai-deepfake-detection/health-check.sh`
-4. Troubleshooting guide: `Troubleshooting_Guide.md`
+4. Troubleshooting guide: `docs/troubleshooting/Troubleshooting_Guide.md`
 
 ### **Common Issues:**
 - Service won't start → Check logs

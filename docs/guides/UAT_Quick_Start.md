@@ -11,7 +11,7 @@ The UAT environment has been set up and is ready for testing! Here's how to get 
 
 Your UAT environment includes:
 
-- ✅ **Complete directory structure** (`uat_environment/`)
+- ✅ **Archived directory structure** (`archive/uat_environment/`)
 - ✅ **Persona configurations** for all three target users
 - ✅ **Test scenarios** with realistic test cases
 - ✅ **Sample test data** with metadata
@@ -25,21 +25,23 @@ Your UAT environment includes:
 
 ### Step 1: Verify Setup
 ```bash
-# Check that everything is in place
-ls uat_environment/
+# The checked-in UAT harness is archived. start_uat.py looks for ./uat_environment
+# relative to the current working directory, so run from archive/.
+ls archive/uat_environment/
 ```
 
 You should see:
 - `config/` - Configuration files
 - `test_data/` - Test scenarios and metadata
-- `logs/` - Logging directory
-- `results/` - Results storage
 - `start_uat.py` - Quick start script
+
+A fresh local harness can also be created with `python scripts/utilities/uat_setup.py`, which writes `./uat_environment/` in the current directory.
 
 ### Step 2: Start UAT Testing
 ```bash
-# Run the complete UAT process
-python archive/uat_environment/start_uat.py
+# start_uat.py expects cwd to contain ./uat_environment
+cd archive
+python uat_environment/start_uat.py
 ```
 
 This will:
@@ -49,9 +51,9 @@ This will:
 - ✅ Provide pass/fail recommendations
 
 ### Step 3: Review Results
-After execution, check:
-- `uat_environment/results/` - Detailed results for each persona
-- `uat_environment/logs/` - Execution logs
+After execution from `archive/`, check:
+- `archive/uat_environment/results/` - Detailed results for each persona
+- `archive/uat_environment/logs/` - Execution logs
 - Console output - Summary and recommendations
 
 ---
@@ -92,19 +94,19 @@ After execution, check:
 ## 🔧 Customization Options
 
 ### Modify Test Scenarios
-Edit: `uat_environment/test_data/scenarios/test_scenarios.json`
+Edit: `archive/uat_environment/test_data/scenarios/test_scenarios.json`
 - Add new test cases
 - Modify success criteria
 - Adjust test parameters
 
 ### Update Persona Configurations
-Edit: `uat_environment/config/personas/*_config.json`
+Edit: `archive/uat_environment/config/personas/*_config.json`
 - Change success thresholds
 - Modify test requirements
 - Update evaluation criteria
 
 ### Customize Performance Requirements
-Edit: `uat_environment/config/uat_config.json`
+Edit: `archive/uat_environment/config/uat_config.json`
 - Adjust performance thresholds
 - Modify monitoring settings
 - Update environment parameters
@@ -131,20 +133,20 @@ Edit: `uat_environment/config/uat_config.json`
 ### Common Issues
 
 **Issue**: "UAT environment not found"
-**Solution**: Run `python uat_setup.py` first
+**Solution**: Run from `archive/` so `./uat_environment` resolves, or create a local harness with `python scripts/utilities/uat_setup.py`
 
 **Issue**: "Configuration file missing"
-**Solution**: Check that `uat_environment/config/uat_config.json` exists
+**Solution**: Check that `archive/uat_environment/config/uat_config.json` (or a local `uat_environment/config/uat_config.json`) exists
 
 **Issue**: "Test execution fails"
-**Solution**: Verify system health with `python main.py --mode=test --action=health`
+**Solution**: `python main.py --mode=test --action=health` does not start from the repository root. `main.py` imports `video_processing`, and that package is archived at `archive/video_processing/`, not on the import path. For the rebuild API, use `curl http://localhost:8000/health`.
 
 **Issue**: "Low test scores"
 **Solution**: Review test scenarios and adjust success criteria if appropriate
 
 ### Getting Help
 
-1. **Check Logs**: Review `uat_environment/logs/` for detailed error information
+1. **Check Logs**: Review `archive/uat_environment/logs/` for detailed error information
 2. **Validate System**: Run health checks before UAT
 3. **Review Configuration**: Ensure all config files are properly formatted
 4. **Contact Support**: Use the support documentation in the main UAT framework
@@ -170,7 +172,8 @@ Before starting UAT, ensure:
 Your UAT environment is fully configured and ready for testing. Simply run:
 
 ```bash
-python archive/uat_environment/start_uat.py
+cd archive
+python uat_environment/start_uat.py
 ```
 
 This will execute the complete UAT process across all personas and provide comprehensive results for your system validation.

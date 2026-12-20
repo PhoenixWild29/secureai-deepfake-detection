@@ -22,7 +22,7 @@ You have **3 professionally trained models** already in your system:
    - Good for batch processing
    - Lower resource usage
 
-3. **YOLO Model** - `yolov8n.pt`
+3. **YOLO Model** - `ai_model/yolov8n.pt`
    - Face detection
    - Real-time capability
    - Integrated with other models
@@ -32,8 +32,8 @@ You have **3 professionally trained models** already in your system:
 ### ✅ Test Videos
 
 You have multiple test videos ready:
-- `sample_video.mp4`
-- `test_video_1.mp4`, `test_video_2.mp4`, `test_video_3.mp4`
+- `test_videos/sample_video.mp4`
+- `test_videos/test_video_1.mp4`, `test_videos/test_video_2.mp4`, `test_videos/test_video_3.mp4`
 - More in `test_batch_videos/` folder
 
 ### ✅ Complete Application Stack
@@ -73,20 +73,20 @@ You have multiple test videos ready:
 
 ### 🚀 Easy Startup Scripts
 
-1. **quick_start.py**
+1. **scripts/utilities/quick_start.py**
    - Interactive startup
    - System checks
    - Guided experience
 
-2. **simple_demo.py**
+2. **scripts/utilities/simple_demo.py**
    - Quick testing tool
    - Test single videos
    - See results immediately
 
-3. **Windows Batch Files** (for Windows users)
-   - `INSTALL_DEPENDENCIES.bat` - One-click install
-   - `START_WEB_INTERFACE.bat` - One-click start
-   - `TEST_DETECTION.bat` - One-click test
+3. **Windows Batch Files** (for Windows users, under `scripts/setup/`)
+   - `scripts/setup/INSTALL_DEPENDENCIES.bat` - install, run from the repository root
+   - `scripts/setup/START_WEB_INTERFACE.bat` - start `api.py`, run from the repository root
+   - `scripts/setup/TEST_DETECTION.bat` - checked in, but it calls `simple_demo.py` at the repository root; use the Python command below
 
 ### 📦 Updated Configuration
 
@@ -100,18 +100,18 @@ You have multiple test videos ready:
 
 1. **Install** (one time):
    ```
-   Double-click: INSTALL_DEPENDENCIES.bat
+   From the repository root: scripts\setup\INSTALL_DEPENDENCIES.bat
    Wait 5-10 minutes
    ```
 
 2. **Test it works**:
    ```
-   Double-click: TEST_DETECTION.bat
+   PYTHONPATH=. python scripts/utilities/simple_demo.py
    ```
 
 3. **Start using**:
    ```
-   Double-click: START_WEB_INTERFACE.bat
+   From the repository root: scripts\setup\START_WEB_INTERFACE.bat
    Open browser to: http://localhost:5000
    ```
 
@@ -124,7 +124,7 @@ You have multiple test videos ready:
 
 2. **Test it works**:
    ```bash
-   python scripts/utilities/simple_demo.py
+   PYTHONPATH=. python scripts/utilities/simple_demo.py
    ```
 
 3. **Start using**:
@@ -140,7 +140,7 @@ You have multiple test videos ready:
 ### Option 1: Test Single Video (30 seconds)
 
 ```bash
-python scripts/utilities/simple_demo.py sample_video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py test_videos/sample_video.mp4
 ```
 
 **You'll see:**
@@ -148,7 +148,7 @@ python scripts/utilities/simple_demo.py sample_video.mp4
 🎯 SecureAI DeepFake Detection - Simple Demo
 ======================================================================
 
-📹 Analyzing video: sample_video.mp4
+📹 Analyzing video: test_videos/sample_video.mp4
 📊 File size: 5.23 MB
 
 ✓ ANALYSIS COMPLETE
@@ -178,7 +178,7 @@ python api.py
 ### Option 3: Batch Process Multiple Videos
 
 ```bash
-python scripts/utilities/batch_processor.py --input_dir test_batch_videos/
+PYTHONPATH=. python scripts/utilities/batch_processor.py --input_dir test_batch_videos/
 ```
 
 Processes all videos in folder and generates report.
@@ -260,7 +260,7 @@ pip install -r requirements.txt
 
 ### Step 2: Quick Test (1 minute)
 ```bash
-python scripts/utilities/simple_demo.py sample_video.mp4
+PYTHONPATH=. python scripts/utilities/simple_demo.py test_videos/sample_video.mp4
 ```
 
 ### Step 3: Start Web Interface (1 minute)
@@ -285,15 +285,15 @@ python api.py
 ## 📚 Documentation Quick Guide
 
 **Start here first:**
-1. **START_HERE.md** - Read this for overview and quick start
+1. **docs/setup/START_HERE.md** - Read this for overview and quick start
 
 **Then explore:**
-2. **QUICK_REFERENCE.md** - When you need a quick command
-3. **USAGE_GUIDE.md** - When you want to learn everything
-4. **GETTING_STARTED.md** - For detailed setup and troubleshooting
+2. **docs/guides/QUICK_REFERENCE.md** - When you need a quick command
+3. **docs/guides/USAGE_GUIDE.md** - When you want to learn everything
+4. **docs/setup/GETTING_STARTED.md** - For detailed setup and troubleshooting
 
 **For developers:**
-5. **API_Documentation.md** - API endpoints
+5. **docs/guides/API_Documentation.md** - API endpoints
 6. **README.md** - Technical details
 
 ---

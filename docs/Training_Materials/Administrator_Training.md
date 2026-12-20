@@ -111,16 +111,18 @@ git clone https://github.com/yourorg/secureai-deepfake-detection.git
 cd secureai-deepfake-detection
 
 # Step 3: Run automated deployment
-sudo chmod +x quick-deploy.sh
-sudo DOMAIN=secureai.yourcompany.com ./quick-deploy.sh
+sudo chmod +x scripts/deployment/quick-deploy.sh
+sudo DOMAIN=secureai.yourcompany.com ./scripts/deployment/quick-deploy.sh
 
 # Step 4: Verify deployment
-./health-check.sh
+# health-check.sh is not checked in. COMPLETE_DEPLOYMENT_GUIDE.md writes
+# /opt/secureai-deepfake-detection/health-check.sh. quick-deploy.sh installs under that directory.
+/opt/secureai-deepfake-detection/health-check.sh
 
 # Step 5: Run validation tests
 source .venv/bin/activate
 python scripts/utilities/performance_validator.py
-python security_auditor.py
+python scripts/utilities/security_auditor.py
 ```
 
 #### **✏️ Hands-On Exercise 1.1**
@@ -198,7 +200,7 @@ curl -X POST https://api.secureai.com/admin/users \
 #### **Bulk User Management**
 ```bash
 # Import users from CSV
-python scripts/import-users.py --file users.csv --send-invitations
+# scripts/import-users.py is not in this repository. There is no checked-in user-import script.
 
 # CSV Format:
 # email,first_name,last_name,role,department
@@ -808,11 +810,11 @@ Passing Score: 80%
 - `Troubleshooting_Guide.md` - Issue resolution
 
 ### **Scripts & Tools**
-- `quick-deploy.sh` - Automated deployment
-- `health-check.sh` - System health verification
-- `backup-database.sh` - Database backup
-- `performance_validator.py` - Performance testing
-- `security_auditor.py` - Security audit
+- `scripts/deployment/quick-deploy.sh` - Automated deployment
+- `health-check.sh` - Created by the deployment guide; not checked in
+- `backup-database.sh` - Not checked in; use your database backup procedure
+- `scripts/utilities/performance_validator.py` - Performance testing
+- `scripts/utilities/security_auditor.py` - Security audit
 
 ### **Support**
 - Admin Forum: https://admin-forum.secureai.com

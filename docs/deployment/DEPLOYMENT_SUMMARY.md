@@ -80,10 +80,10 @@ ssh user@your-server-ip
 cd secureai-deepfake-detection  # or wherever you uploaded it
 
 # Make scripts executable
-chmod +x quick-deploy.sh deploy.sh
+chmod +x scripts/deployment/quick-deploy.sh scripts/deployment/deploy.sh
 
 # Run automated deployment
-sudo DOMAIN=your-domain.com ./quick-deploy.sh
+sudo DOMAIN=your-domain.com ./scripts/deployment/quick-deploy.sh
 ```
 
 ### **Step 4: Verify Deployment**
@@ -109,10 +109,10 @@ The script will show you the results. You should see:
 
 | File | Purpose | When to Use |
 |------|---------|-------------|
-| `DEPLOYMENT_README.md` | Quick reference | **START HERE** |
-| `COMPLETE_DEPLOYMENT_GUIDE.md` | Full instructions | Detailed deployment |
-| `quick-deploy.sh` | Automated deployment | **Recommended** |
-| `deploy.sh` | Basic deployment | Alternative method |
+| `docs/deployment/DEPLOYMENT_README.md` | Quick reference | **START HERE** |
+| `docs/deployment/COMPLETE_DEPLOYMENT_GUIDE.md` | Full instructions | Detailed deployment |
+| `scripts/deployment/quick-deploy.sh` | Automated deployment | **Recommended** |
+| `scripts/deployment/deploy.sh` | Basic deployment | Alternative method |
 | `docker-compose.yml` | Docker deployment | Local testing |
 
 ### **Configuration Files**
@@ -123,18 +123,18 @@ The script will show you the results. You should see:
 | `gunicorn_config.py` | Application server config |
 | `nginx.conf` | Web server config |
 | `secureai.service` | Systemd service config |
-| `compliance_config.yaml` | Compliance settings |
-| `integration_test_config.yaml` | Integration test settings |
+| `docs/compliance/compliance_config.yaml` | Compliance settings |
+| `docs/testing/integration_test_config.yaml` | Integration test settings |
 
 ### **Testing & Validation**
 
 | File | Purpose |
 |------|---------|
-| `performance_validator.py` | Performance testing |
-| `security_auditor.py` | Security audit |
-| `Compliance_Assessment_Tool.py` | Compliance assessment |
-| `Integration_Test_Runner.py` | Enterprise integrations test |
-| `uat_test_runner.py` | User acceptance testing |
+| `scripts/utilities/performance_validator.py` | Performance testing |
+| `scripts/utilities/security_auditor.py` | Security audit |
+| `scripts/utilities/Compliance_Assessment_Tool.py` | Compliance assessment |
+| `scripts/utilities/Integration_Test_Runner.py` | Enterprise integrations test |
+| `scripts/utilities/uat_test_runner.py` | User acceptance testing |
 
 ---
 
@@ -142,7 +142,7 @@ The script will show you the results. You should see:
 
 ### **Option 1: Automated (Recommended)** ⭐
 ```bash
-sudo DOMAIN=your-domain.com ./quick-deploy.sh
+sudo DOMAIN=your-domain.com ./scripts/deployment/quick-deploy.sh
 ```
 **Time:** 10-15 minutes  
 **Difficulty:** Easy  
@@ -157,7 +157,7 @@ docker-compose up -d
 **Best for:** Local testing
 
 ### **Option 3: Manual**
-Follow `COMPLETE_DEPLOYMENT_GUIDE.md`  
+Follow `docs/deployment/COMPLETE_DEPLOYMENT_GUIDE.md`  
 **Time:** 30-60 minutes  
 **Difficulty:** Moderate  
 **Best for:** Custom deployments
@@ -178,10 +178,10 @@ source .venv/bin/activate
 python scripts/utilities/performance_validator.py
 
 # Security audit
-python security_auditor.py
+python scripts/utilities/security_auditor.py
 
 # Compliance assessment
-python Compliance_Assessment_Tool.py --config compliance_config.yaml
+python scripts/utilities/Compliance_Assessment_Tool.py --config docs/compliance/compliance_config.yaml
 ```
 
 ### **2. Configure Integrations** (30-60 minutes)
@@ -203,13 +203,13 @@ Edit `/opt/secureai-deepfake-detection/.env` and configure:
 ### **4. Run Integration Tests** (30 minutes)
 
 ```bash
-python Integration_Test_Runner.py --config integration_test_config.yaml
+python scripts/utilities/Integration_Test_Runner.py --config docs/testing/integration_test_config.yaml
 ```
 
 ### **5. Conduct UAT** (1-2 hours)
 
 ```bash
-python uat_test_runner.py
+python scripts/utilities/uat_test_runner.py
 ```
 
 ---
@@ -255,7 +255,7 @@ You should see:
 1. Check the error message
 2. Review logs: `sudo journalctl -u secureai -n 100`
 3. Verify system requirements
-4. Check `Troubleshooting_Guide.md`
+4. Check `docs/troubleshooting/Troubleshooting_Guide.md`
 
 ### **Service Won't Start**
 
@@ -297,29 +297,29 @@ grep DATABASE_URL /opt/secureai-deepfake-detection/.env
 ## 📚 Key Documentation Files
 
 ### **Getting Started**
-- `DEPLOYMENT_README.md` - **START HERE**
-- `COMPLETE_DEPLOYMENT_GUIDE.md` - Full deployment instructions
+- `docs/deployment/DEPLOYMENT_README.md` - **START HERE**
+- `docs/deployment/COMPLETE_DEPLOYMENT_GUIDE.md` - Full deployment instructions
 - `README.md` - Project overview
 
 ### **User Documentation**
-- `User_Guide_Security_Professionals.md`
-- `User_Guide_Compliance_Officers.md`
-- `UAT_Execution_Guide.md`
+- `docs/guides/User_Guide_Security_Professionals.md`
+- `docs/guides/User_Guide_Compliance_Officers.md`
+- `docs/guides/UAT_Execution_Guide.md`
 
 ### **Administrator Documentation**
-- `Administrator_Guide.md`
-- `Troubleshooting_Guide.md`
-- `Disaster_Recovery_Plan.md`
+- `docs/guides/Administrator_Guide.md`
+- `docs/troubleshooting/Troubleshooting_Guide.md`
+- `docs/production/Disaster_Recovery_Plan.md`
 
 ### **Technical Documentation**
-- `API_Documentation.md`
-- `Technical_Documentation.md`
-- `Production_Infrastructure.md`
+- `docs/guides/API_Documentation.md`
+- `docs/guides/Technical_Documentation.md`
+- `docs/production/Production_Infrastructure.md`
 
 ### **Compliance & Security**
-- `Regulatory_Compliance_Framework.md`
-- `Security_Audit_Framework.md`
-- `Compliance_Reports.md`
+- `docs/compliance/Regulatory_Compliance_Framework.md`
+- `docs/compliance/Security_Audit_Framework.md`
+- `docs/compliance/Compliance_Reports.md`
 
 ---
 
@@ -384,8 +384,8 @@ ssh user@your-server-ip
 
 # 3. Deploy
 cd secureai-deepfake-detection
-chmod +x quick-deploy.sh
-sudo DOMAIN=your-domain.com ./quick-deploy.sh
+chmod +x scripts/deployment/quick-deploy.sh
+sudo DOMAIN=your-domain.com ./scripts/deployment/quick-deploy.sh
 
 # 4. Verify
 curl https://your-domain.com/health
@@ -408,8 +408,8 @@ Your SecureAI DeepFake Detection System will be:
 ## 📞 Need Help?
 
 1. **Check Documentation**
-   - Start with `DEPLOYMENT_README.md`
-   - Review `Troubleshooting_Guide.md`
+   - Start with `docs/deployment/DEPLOYMENT_README.md`
+   - Review `docs/troubleshooting/Troubleshooting_Guide.md`
    - See specific guides for your needs
 
 2. **Run Diagnostics**
@@ -423,7 +423,7 @@ Your SecureAI DeepFake Detection System will be:
    ```
 
 4. **Common Issues**
-   - See `Troubleshooting_Guide.md`
+   - See `docs/troubleshooting/Troubleshooting_Guide.md`
    - Check firewall settings
    - Verify DNS configuration
    - Confirm SSL certificate

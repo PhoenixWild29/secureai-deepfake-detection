@@ -85,10 +85,11 @@ python ai_model/train_enhanced.py --use_laa --use_clip --no_dm_aware
 ### Benchmark Models:
 ```bash
 # Test enhanced models on multiple datasets
-python scripts/test/test_enhanced_models.py --test_datasets datasets/val datasets/test
+# datasets/val is checked in. There is no datasets/test directory in this repository.
+PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py --test_datasets datasets/val
 
 # Compare model performance
-python scripts/test/test_enhanced_models.py --output_dir benchmark_results
+PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py --output_dir benchmark_results
 ```
 
 ## 🔧 Installation & Setup
@@ -146,7 +147,7 @@ docker run -d --name redis-secureai -p 6379:6379 redis:7-alpine
 # macOS: brew install postgresql
 
 # Create database and user
-# See POSTGRESQL_SETUP_COMPLETE.md for detailed instructions
+# See docs/infrastructure/POSTGRESQL_SETUP_COMPLETE.md for detailed instructions
 ```
 
 #### 3. AWS S3 (Cloud Storage)
@@ -165,18 +166,19 @@ S3_RESULTS_BUCKET_NAME=secureai-deepfake-results
 SENTRY_DSN=https://your-sentry-dsn@sentry.io/project-id
 ```
 
-**Note**: All services are optional. The application will work with file-based storage if services are not configured. See `ALL_SERVICES_SETUP_COMPLETE.md` for detailed setup instructions.
+**Note**: All services are optional. The application will work with file-based storage if services are not configured. See `archive/completed/ALL_SERVICES_SETUP_COMPLETE.md` for the archived setup notes.
 
 ## 🎯 Usage
 
 ### Quick Test (Recommended)
 ```bash
-python test_system.py
+# From repository root. Nested scripts do not put the repo root on sys.path.
+PYTHONPATH=. python scripts/test/test_system.py
 ```
 
 ### Enhanced Detection API
 ```python
-from enhanced_detector import EnsembleDetector
+from ai_model.enhanced_detector import EnsembleDetector
 
 # Load enhanced model
 detector = EnsembleDetector(use_laa=True, use_clip=True, use_dm_aware=True)
@@ -198,10 +200,10 @@ python api.py
 ### Batch Processing
 ```bash
 # Process multiple videos
-python scripts/utilities/batch_processor.py --input_dir videos/ --output_dir results/
+PYTHONPATH=. python scripts/utilities/batch_processor.py --input_dir test_batch_videos/ --output_dir results/
 
 # Generate analytics report
-python scripts/utilities/batch_processor.py --generate_report
+PYTHONPATH=. python scripts/utilities/batch_processor.py --generate_report
 ```
 
 ## 🏗️ Project Structure
@@ -290,12 +292,12 @@ print(f"Stored on blockchain: {tx_hash}")
 ### PostgreSQL Database
 - **Purpose**: Persistent storage for analysis results and user data
 - **Status**: Optional, falls back to file-based storage
-- **Setup**: See `POSTGRESQL_SETUP_COMPLETE.md` or `STEP2_POSTGRESQL_SETUP.md`
+- **Setup**: See `docs/infrastructure/POSTGRESQL_SETUP_COMPLETE.md` or `docs/infrastructure/STEP2_POSTGRESQL_SETUP.md`
 
 ### AWS S3 Cloud Storage
 - **Purpose**: Scalable cloud storage for videos and analysis results
 - **Status**: Optional, falls back to local storage
-- **Setup**: See `STEP3_AWS_S3_SETUP.md` or `S3_SETUP_COMPLETE.md`
+- **Setup**: See `docs/infrastructure/STEP3_AWS_S3_SETUP.md` or `docs/infrastructure/S3_SETUP_COMPLETE.md`
 
 ### Sentry Error Tracking
 - **Purpose**: Real-time error monitoring and performance tracking
@@ -309,12 +311,13 @@ print(f"Stored on blockchain: {tx_hash}")
 ### Run Comprehensive Tests:
 ```bash
 # Legacy component smoke tests
-python scripts/test/test_system.py
+PYTHONPATH=. python scripts/test/test_system.py
 
 # Test enhanced models
-python scripts/test/test_enhanced_models.py
+PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py
 
-# Test API helpers
+# Test API helpers. This script looks for sample_video.mp4 in the current directory.
+# The checked-in clip is test_videos/sample_video.mp4.
 python scripts/test/test_api.py
 ```
 
@@ -324,7 +327,7 @@ python scripts/test/test_api.py
 python -c "from ai_model.detect import detect_fake; print(detect_fake('your_video.mp4', model_type='enhanced'))"
 
 # Batch test directory
-python scripts/utilities/batch_processor.py --input_dir your_videos/ --model_type enhanced
+PYTHONPATH=. python scripts/utilities/batch_processor.py --input_dir test_batch_videos/ --model_type enhanced
 ```
 
 ## 🤝 Contributing
