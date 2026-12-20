@@ -65,6 +65,12 @@ class Settings:
     verify_twilio_auth_token: str = ""
     verify_twilio_from_number: str = ""
     verify_email_from: str = ""
+    verify_smtp_host: str = ""
+    verify_smtp_port: int = 587
+    verify_smtp_username: str = ""
+    verify_smtp_password: str = ""
+    verify_smtp_use_tls: bool = True
+    verify_smtp_use_ssl: bool = False
     verify_account_hmac_secret: str = ""
     verify_callback_provider: str = "stub"
     verify_callback_fallback_seconds: int = 900
@@ -236,6 +242,12 @@ def load_settings(
         verify_twilio_auth_token=env.get("VERIFY_TWILIO_AUTH_TOKEN", "").strip(),
         verify_twilio_from_number=env.get("VERIFY_TWILIO_FROM_NUMBER", "").strip(),
         verify_email_from=env.get("VERIFY_EMAIL_FROM", "").strip(),
+        verify_smtp_host=env.get("VERIFY_SMTP_HOST", "").strip(),
+        verify_smtp_port=_smtp_port(env),
+        verify_smtp_username=env.get("VERIFY_SMTP_USERNAME", "").strip(),
+        verify_smtp_password=env.get("VERIFY_SMTP_PASSWORD", "").strip(),
+        verify_smtp_use_tls=_env_bool(env, "VERIFY_SMTP_USE_TLS", True),
+        verify_smtp_use_ssl=_env_bool(env, "VERIFY_SMTP_USE_SSL", False),
         verify_account_hmac_secret=_verify_account_hmac_secret(
             env,
             auth_mode=auth_mode,
@@ -285,12 +297,35 @@ def _plaid_env(env: Mapping[str, str]) -> str:
     return value
 
 
+def _smtp_port(env: Mapping[str, str]) -> int:
+    raw = env.get("VERIFY_SMTP_PORT", "587").strip() or "587"
+    try:
+        port = int(raw)
+    except ValueError as exc:
+        raise RuntimeError("VERIFY_SMTP_PORT must be an integer") from exc
+    if not (1 <= port <= 65535):
+        raise RuntimeError("VERIFY_SMTP_PORT must be between 1 and 65535")
+    return port
+
+
+def _env_bool(env: Mapping[str, str], key: str, default: bool) -> bool:
+    raw = env.get(key)
+    if raw is None or not str(raw).strip():
+        return default
+    value = str(raw).strip().lower()
+    if value in {"1", "true", "yes", "on"}:
+        return True
+    if value in {"0", "false", "no", "off"}:
+        return False
+    raise RuntimeError(f"{key} must be a boolean (true/false)")
+
+
 def _verify_delivery_provider(env: Mapping[str, str], *, auth_mode: str) -> str:
     """Resolve delivery provider.
 
     ``console`` returns copyable links and is only valid with ``AUTH_MODE=dev``.
-    Clerk / production boots default to the email stub so unset env does not
-    silently hand approver links to requesters.
+    Clerk / production boots default to ``email`` (SMTP when configured) so unset
+    env does not silently hand approver links to requesters.
     """
 
     default = "console" if auth_mode == "dev" else "email"
@@ -300,7 +335,7 @@ def _verify_delivery_provider(env: Mapping[str, str], *, auth_mode: str) -> str:
     if value == "console" and auth_mode != "dev":
         raise RuntimeError(
             "VERIFY_DELIVERY_PROVIDER=console is only allowed when AUTH_MODE=dev. "
-            "Set twilio or email (stubs) for clerk mode until a production provider ships."
+            "Set email (SMTP) or twilio for clerk mode."
         )
     return value
 
