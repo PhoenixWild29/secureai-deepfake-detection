@@ -792,6 +792,36 @@ def test_clerk_mode_contact_create_rejects_trailing_semicolon_email(
         _assert_clerk_self_approval_blocked(client, verify, org_id, sender)
 
 
+def test_clerk_mode_contact_create_rejects_quoted_local_part_email(
+    tmp_path: Path,
+) -> None:
+    """AUTH_MODE=clerk: quoted local-part is 400; exact requester email still 409."""
+
+    app, verify, sender = _clerk_email_stack(tmp_path)
+    client = _clerk_client_with_user(app)
+    with client:
+        org = client.post("/v1/orgs", json={"name": "Clerk Org"})
+        assert org.status_code == 201
+        org_id = org.json()["id"]
+        for variant in (
+            '"user_clerk"@acme.example',
+            '"user_clerk"@acme.example ',
+        ):
+            before = len(sender.calls)
+            rejected = client.post(
+                "/v1/verify/contacts",
+                headers={"X-Org-Id": org_id},
+                json={"display_name": "Bypass", "email": variant},
+            )
+            assert rejected.status_code == 400, variant
+            assert "email" in rejected.json()["detail"].lower()
+            assert "/enroll/" not in rejected.text
+            assert len(sender.calls) == before
+        listed = client.get("/v1/verify/contacts", headers={"X-Org-Id": org_id})
+        assert listed.json() == []
+        _assert_clerk_self_approval_blocked(client, verify, org_id, sender)
+
+
 def test_clerk_mode_contact_create_requires_clerk_auth(tmp_path: Path) -> None:
     app, _verify, _sender = _clerk_email_stack(tmp_path)
     client = TestClient(app)

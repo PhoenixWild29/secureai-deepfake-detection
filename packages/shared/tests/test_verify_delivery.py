@@ -143,6 +143,24 @@ def test_email_requires_recipient_address() -> None:
     assert result.link is None
 
 
+def test_email_rejects_quoted_local_part_without_sending() -> None:
+    sender = RecordingSender()
+    provider = EmailDeliveryProvider(
+        from_address="verify@example.com",
+        smtp_host="smtp.example.com",
+        sender=sender,
+    )
+    result = provider.send_link(
+        to='"requester"@example.com',
+        link="http://localhost:3000/enroll/secret-token",
+        purpose="enroll",
+        subject="Enroll",
+    )
+    assert result.status == "failed"
+    assert result.link is None
+    assert sender.calls == []
+
+
 def test_email_rejects_trailing_comma_recipient_without_sending() -> None:
     sender = RecordingSender()
     provider = EmailDeliveryProvider(
