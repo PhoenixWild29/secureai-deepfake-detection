@@ -23,13 +23,14 @@ accuracy.
 
 GPU efficiency gate decision (CPU-only detector):
 packages/detector has no GPU path (DETECTOR_MODE=cpu|stub; no CUDA weights).
-The weekly workflow runs on GitHub ubuntu-latest, which has no GPU. Keeping
-gpu_efficiency ≥0.80 as an exit gate would force every CPU-runner run to
-exit 1 even when memory and all other gates pass. Decision: keep the target
-value at 0.80 unchanged, always measure and report GPU utilization (0.0 when
-unavailable or unused), and state plainly whether the GPU target was met.
-For this CPU-only product, GPU efficiency does not gate the process exit
-code. Memory still gates. Do not fake GPU usage.
+The weekly workflow runs on GitHub ubuntu-latest, which has no GPU. Decision:
+keep the target value at 0.80 unchanged, always measure and report GPU
+utilization (0.0 when unavailable or unused), and state plainly whether the
+GPU target was met. Unmet GPU efficiency makes overall status FAILED, lowers
+target achievement below 100%, and blocks deployment_readiness=approved —
+failures are not hidden. For this CPU-only product, GPU efficiency still does
+not gate the process exit code; memory and the other exit gates do. Do not
+fake GPU usage.
 """
 
 from __future__ import annotations
@@ -794,35 +795,62 @@ class PerformanceValidator:
             }
         }
 
-        all_passed = all(result.get("status") == "passed" for result in results.values())
-
-        target_scores = {}
-        for test_type, result in results.items():
-            if "target_achievement" in result:
-                target_scores[test_type] = result["target_achievement"].get(
-                    "overall_target_met", False
-                )
-
-        overall_target_achievement = (
-            sum(target_scores.values()) / len(target_scores) if target_scores else 0
+        resource_achievement = results.get("resource", {}).get("target_achievement", {})
+        gpu_met = bool(resource_achievement.get("gpu_efficiency_met", False))
+        gpu_gates_exit = bool(
+            resource_achievement.get("gpu_efficiency_gates_exit", False)
         )
+        gpu_usage = float(
+            results.get("resource", {}).get("metrics", {}).get("gpu_usage", 0.0)
+        )
+        memory_met = bool(resource_achievement.get("memory_target_met", False))
+
+        # Exit-gate sections (CPU detector): accuracy/speed/concurrent/memory.
+        # GPU efficiency is always scored for honesty, but gates_exit stays False.
+        exit_gate_scores = {
+            "accuracy": results.get("accuracy", {})
+            .get("target_achievement", {})
+            .get("overall_target_met", False),
+            "speed": results.get("speed", {})
+            .get("target_achievement", {})
+            .get("overall_target_met", False),
+            "concurrent": results.get("concurrent", {})
+            .get("target_achievement", {})
+            .get("overall_target_met", False),
+            "memory": memory_met,
+        }
+        exit_gates_passed = all(exit_gate_scores.values())
+
+        # All stated targets, including GPU efficiency at the unchanged 0.80 value.
+        all_target_scores = {
+            **exit_gate_scores,
+            "gpu_efficiency": gpu_met,
+        }
+        overall_target_achievement = sum(all_target_scores.values()) / len(
+            all_target_scores
+        )
+        all_targets_met = all(all_target_scores.values())
+
+        # Do not hide an unmet GPU target behind "passed" / 100% / approved.
+        overall_status = "passed" if all_targets_met else "failed"
 
         report["performance_report"]["overall_assessment"] = {
-            "overall_status": "passed" if all_passed else "failed",
+            "overall_status": overall_status,
+            "all_targets_met": all_targets_met,
+            "exit_gates_passed": exit_gates_passed,
             "target_achievement_rate": overall_target_achievement,
             "critical_targets_met": {
-                "accuracy_target": results.get("accuracy", {})
-                .get("target_achievement", {})
-                .get("overall_target_met", False),
-                "speed_target": results.get("speed", {})
-                .get("target_achievement", {})
-                .get("overall_target_met", False),
-                "concurrent_target": results.get("concurrent", {})
-                .get("target_achievement", {})
-                .get("overall_target_met", False),
-                "resource_target": results.get("resource", {})
-                .get("target_achievement", {})
-                .get("overall_target_met", False),
+                "accuracy_target": bool(exit_gate_scores["accuracy"]),
+                "speed_target": bool(exit_gate_scores["speed"]),
+                "concurrent_target": bool(exit_gate_scores["concurrent"]),
+                "memory_target": memory_met,
+                "gpu_efficiency_target": gpu_met,
+            },
+            "exit_gates_met": {
+                "accuracy_target": bool(exit_gate_scores["accuracy"]),
+                "speed_target": bool(exit_gate_scores["speed"]),
+                "concurrent_target": bool(exit_gate_scores["concurrent"]),
+                "memory_target": memory_met,
             },
             "performance_summary": {
                 "synthetic_fixture_accuracy": results.get("accuracy", {})
@@ -842,72 +870,56 @@ class PerformanceValidator:
                 "peak_memory_usage": results.get("resource", {})
                 .get("metrics", {})
                 .get("peak_memory", 0),
-                "gpu_usage": results.get("resource", {})
-                .get("metrics", {})
-                .get("gpu_usage", 0.0),
+                "gpu_usage": gpu_usage,
                 "gpu_efficiency_target": self.targets["gpu_efficiency"],
-                "gpu_efficiency_met": results.get("resource", {})
-                .get("target_achievement", {})
-                .get("gpu_efficiency_met", False),
-                "gpu_efficiency_gates_exit": results.get("resource", {})
-                .get("target_achievement", {})
-                .get("gpu_efficiency_gates_exit", False),
+                "gpu_efficiency_met": gpu_met,
+                "gpu_efficiency_gates_exit": gpu_gates_exit,
                 "gpu_available": results.get("resource", {})
                 .get("metrics", {})
                 .get("gpu_available", False),
             },
         }
 
-        if not all_passed:
+        if not all_targets_met:
             report["performance_report"]["recommendations"].append(
-                "Performance targets not fully met. Review failed tests and optimize system performance."
+                "Not all performance targets were met. Review unmet targets below; "
+                "do not treat overall status as a clean pass."
             )
 
-        if not report["performance_report"]["overall_assessment"]["critical_targets_met"][
-            "accuracy_target"
-        ]:
+        if not exit_gate_scores["accuracy"]:
             report["performance_report"]["recommendations"].append(
                 "Synthetic fixture accuracy below 95% target (fixture check only; "
                 "not labeled deepfake accuracy)."
             )
 
-        if not report["performance_report"]["overall_assessment"]["critical_targets_met"][
-            "speed_target"
-        ]:
+        if not exit_gate_scores["speed"]:
             report["performance_report"]["recommendations"].append(
                 "Processing speed or throughput below target for rebuild detect_video."
             )
 
-        if not report["performance_report"]["overall_assessment"]["critical_targets_met"][
-            "concurrent_target"
-        ]:
+        if not exit_gate_scores["concurrent"]:
             report["performance_report"]["recommendations"].append(
                 "Concurrent processing below target. Consider system architecture improvements."
             )
 
-        resource_achievement = results.get("resource", {}).get("target_achievement", {})
-        gpu_met = resource_achievement.get("gpu_efficiency_met", False)
-        gpu_usage = (
-            results.get("resource", {}).get("metrics", {}).get("gpu_usage", 0.0)
-        )
         if not gpu_met:
             report["performance_report"]["recommendations"].append(
                 f"GPU efficiency NOT met: measured={gpu_usage:.2f}, "
                 f"target>={self.targets['gpu_efficiency']:.2f}. "
-                "Target unchanged. For the CPU-only rebuild detector this result is "
-                "reported and does not gate the exit code; memory still gates."
+                "Target unchanged and counted in overall status / achievement / "
+                "readiness. For the CPU-only rebuild detector this result does not "
+                "gate the process exit code; memory still gates."
             )
 
-        if not report["performance_report"]["overall_assessment"]["critical_targets_met"][
-            "resource_target"
-        ]:
+        if not memory_met:
             report["performance_report"]["recommendations"].append(
                 "Memory target not met. Consider memory optimization or hardware scaling."
             )
 
-        if all_passed and overall_target_achievement >= 0.8:
+        # Readiness follows all stated targets, including GPU (never hide unmet GPU).
+        if all_targets_met and overall_target_achievement >= 0.8:
             report["performance_report"]["deployment_readiness"] = "approved"
-        elif overall_target_achievement >= 0.6:
+        elif exit_gates_passed and overall_target_achievement >= 0.6:
             report["performance_report"]["deployment_readiness"] = "conditional"
         else:
             report["performance_report"]["deployment_readiness"] = "not_ready"
@@ -948,6 +960,11 @@ class PerformanceValidator:
         print(
             f"🚀 Deployment Readiness: {report['performance_report']['deployment_readiness'].upper()}"
         )
+        exit_gates_passed = assessment.get("exit_gates_passed", False)
+        print(
+            f"🚪 Exit Gates: {'PASSED' if exit_gates_passed else 'FAILED'} "
+            "(CPU detector; GPU efficiency does not gate exit)"
+        )
         measurement = report["performance_report"].get("measurement", {})
         if measurement:
             print(f"🔬 Measurement: {measurement.get('mode', 'unknown')}")
@@ -983,16 +1000,11 @@ class PerformanceValidator:
             f"gates_exit={gpu_gates}"
         )
 
-        print("\n✅ Critical Targets Status (exit gates):")
+        print("\n✅ All Stated Targets (including GPU):")
         targets = assessment["critical_targets_met"]
         for target, met in targets.items():
-            status = "✅ PASS" if met else "❌ FAIL"
+            status = "✅ PASS" if met else "❌ NOT MET"
             print(f"  • {target.replace('_', ' ').title()}: {status}")
-        print(
-            "  • Gpu Efficiency (reported, not an exit gate for CPU detector): "
-            f"{'✅ PASS' if gpu_met else '❌ NOT MET'} "
-            f"(measured={gpu_usage:.2f})"
-        )
 
         print("\n💡 Recommendations:")
         for rec in report["performance_report"]["recommendations"]:
@@ -1000,8 +1012,8 @@ class PerformanceValidator:
 
         print("=" * 70)
 
-    def run_complete_validation(self) -> bool:
-        """Run complete performance validation"""
+    def run_complete_validation(self) -> Dict[str, Any]:
+        """Run complete performance validation; return assessment fields."""
         self.logger.info("🚀 Starting Complete Performance Validation")
 
         try:
@@ -1009,7 +1021,12 @@ class PerformanceValidator:
                 self.logger.error(
                     "❌ System health validation failed. Aborting performance validation."
                 )
-                return False
+                return {
+                    "overall_status": "failed",
+                    "all_targets_met": False,
+                    "exit_gates_passed": False,
+                    "aborted": True,
+                }
 
             test_results: Dict[str, Any] = {}
 
@@ -1037,14 +1054,27 @@ class PerformanceValidator:
             self.save_results(report)
             self.print_performance_summary(report)
 
-            overall_status = report["performance_report"]["overall_assessment"][
-                "overall_status"
-            ]
-            return overall_status == "passed"
+            assessment = report["performance_report"]["overall_assessment"]
+            return {
+                "overall_status": assessment["overall_status"],
+                "all_targets_met": assessment.get("all_targets_met", False),
+                "exit_gates_passed": assessment.get("exit_gates_passed", False),
+                "aborted": False,
+                "gpu_efficiency_met": assessment["performance_summary"].get(
+                    "gpu_efficiency_met", False
+                ),
+                "gpu_usage": assessment["performance_summary"].get("gpu_usage", 0.0),
+            }
 
         except Exception as e:
             self.logger.error(f"❌ Performance validation failed: {str(e)}")
-            return False
+            return {
+                "overall_status": "failed",
+                "all_targets_met": False,
+                "exit_gates_passed": False,
+                "aborted": True,
+                "error": str(e),
+            }
 
 
 def main() -> None:
@@ -1056,21 +1086,41 @@ def main() -> None:
     print("  • Frame Processing: <100ms per frame")
     print("  • System Throughput: ≥10 videos/minute")
     print("  • Memory Usage: <8GB RAM (exit gate)")
-    print("  • GPU Efficiency: ≥80% (target unchanged; reported; not an exit gate for CPU-only detector)")
+    print("  • GPU Efficiency: ≥80% (target unchanged; counted in overall status; not an exit gate for CPU-only detector)")
     print("🔬 Measurement: rebuild packages/detector (cpu), not RNG simulation")
     print("=" * 70)
 
     try:
         validator = PerformanceValidator()
-        success = validator.run_complete_validation()
+        outcome = validator.run_complete_validation()
 
-        if success:
+        all_targets_met = bool(outcome.get("all_targets_met"))
+        exit_gates_passed = bool(outcome.get("exit_gates_passed"))
+        overall_status = str(outcome.get("overall_status", "failed"))
+
+        if all_targets_met:
             print("\n✅ Performance Validation Completed Successfully!")
             print("🎉 System meets all performance targets!")
-        else:
-            print("\n❌ Performance Validation Failed!")
-            print("🔧 Please address performance issues before deployment.")
-            sys.exit(1)
+            return
+
+        # Unmet targets (including GPU) are never described as a full pass.
+        print(f"\n❌ Performance Validation Overall Status: {overall_status.upper()}")
+        print("🔧 Not all performance targets were met.")
+        if not outcome.get("gpu_efficiency_met", True):
+            print(
+                f"   GPU efficiency NOT met: measured={outcome.get('gpu_usage', 0.0):.2f}, "
+                f"target>=0.80."
+            )
+        if exit_gates_passed and not outcome.get("aborted", False):
+            print(
+                "🚪 Exit gates passed for the CPU-only detector "
+                "(GPU efficiency does not gate exit)."
+            )
+            # Exit 0 only when exit gates pass; overall status still failed above.
+            return
+
+        print("🚪 Exit gates failed (or validation aborted).")
+        sys.exit(1)
 
     except Exception as e:
         print(f"\n❌ Performance Validator Error: {str(e)}")
