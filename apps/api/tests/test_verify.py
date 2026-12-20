@@ -162,6 +162,24 @@ def _email_sign(secret: str, body: bytes, *, ts: str | None = None) -> tuple[str
     return stamp, digest
 
 
+def test_contact_create_rejects_trailing_comma_email(tmp_path: Path) -> None:
+    """SMTP would drop a trailing comma and deliver to the requester mailbox."""
+
+    client, _billing, _verify = _stack(tmp_path)
+    with client:
+        org_id = _workspace(client)
+        rejected = client.post(
+            "/v1/verify/contacts",
+            headers={**AUTH, "X-Org-Id": org_id},
+            json={"display_name": "Self", "email": "user_dev@localhost,"},
+        )
+        assert rejected.status_code == 400
+        assert "email" in rejected.json()["detail"].lower()
+        listed = client.get("/v1/verify/contacts", headers={**AUTH, "X-Org-Id": org_id})
+        assert listed.status_code == 200
+        assert listed.json() == []
+
+
 def test_create_request_returns_console_link_and_isolates_workspaces(tmp_path: Path) -> None:
     client_a, _billing_a, verify_a = _stack(tmp_path, subject="user_a")
     client_b, _billing_b, _verify_b = _stack(tmp_path, subject="user_b")

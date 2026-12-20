@@ -12,6 +12,7 @@ from secureai_shared.verify_identity import (
     normalize_email,
     organizational_domain,
     parse_member_identities,
+    parse_single_mailbox,
     resolve_requester_identities_for_create,
 )
 
@@ -37,6 +38,18 @@ def test_normalize_email_variants() -> None:
     assert normalize_email("s.am+tag@googlemail.com") == "sam@gmail.com"
     assert normalize_email("USER@Example.COM.") == "user@example.com"
     assert normalize_email("Name <a.b+x@Gmail.com>") == "ab@gmail.com"
+    assert normalize_email("user@example.com,") == "user@example.com"
+    assert normalize_email("user@example.com;") == "user@example.com"
+
+
+def test_parse_single_mailbox_rejects_list_punctuation() -> None:
+    assert parse_single_mailbox("cfo@vendor.example") == "cfo@vendor.example"
+    assert parse_single_mailbox("  CFO@Vendor.Example  ") == "CFO@Vendor.Example"
+    assert parse_single_mailbox("user@example.com,") is None
+    assert parse_single_mailbox("user@example.com;") is None
+    assert parse_single_mailbox("user@example.com.") is None
+    assert parse_single_mailbox("Name <user@example.com>") is None
+    assert parse_single_mailbox("user@example.com,other@evil.example") is None
 
 
 def test_parse_and_match_email_phone_credential() -> None:
@@ -63,6 +76,9 @@ def test_parse_and_match_email_phone_credential() -> None:
     )
     assert not contact_matches_requester(
         contact=_Contact(email="cfo@vendor.example"), identities=identities
+    )
+    assert contact_matches_requester(
+        contact=_Contact(email="user_dev@acme.example,"), identities=identities
     )
 
 

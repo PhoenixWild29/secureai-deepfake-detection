@@ -22,6 +22,8 @@ from dataclasses import dataclass
 from email.message import EmailMessage
 from typing import Protocol
 
+from secureai_shared.verify_identity import parse_single_mailbox
+
 logger = logging.getLogger("secureai.verify.delivery")
 
 SmtpSendFn = Callable[..., None]
@@ -223,12 +225,13 @@ class EmailDeliveryProvider:
                 "requires auth). Free-tier SMTP relays such as Resend or Brevo "
                 "work; no paid Twilio number is required.",
             )
-        if not to or "@" not in to:
+        mailbox = parse_single_mailbox(to) if to else None
+        if mailbox is None:
             return DeliveryResult(
                 provider=self.name,
                 status="failed",
                 link=None,
-                detail="Email delivery needs a contact email address.",
+                detail="Email delivery needs a single contact email address.",
             )
 
         purpose_label = "enroll your SecureAI Verify passkey" if purpose == "enroll" else (
@@ -248,7 +251,7 @@ class EmailDeliveryProvider:
                 use_tls=self.smtp_use_tls,
                 use_ssl=self.smtp_use_ssl,
                 from_address=self.from_address,
-                to=to,
+                to=mailbox,
                 subject=subject,
                 body=body,
             )

@@ -11,6 +11,7 @@ import json
 import logging
 import re
 from dataclasses import dataclass
+from email.utils import parseaddr
 from typing import Any, Mapping
 import http.client
 from urllib.error import HTTPError, URLError
@@ -18,9 +19,32 @@ from urllib.request import Request, urlopen
 
 logger = logging.getLogger("secureai.verify.identity")
 
-_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_EMAIL = re.compile(r"^[^@\s,;<>]+@(?:[^@\s,;<>.]+\.)+[^@\s,;<>.]+$")
 _PHONE = re.compile(r"^\+?[0-9][0-9\-().\s]{5,31}$")
 _GMAIL_DOMAINS = frozenset({"gmail.com", "googlemail.com"})
+_MAILBOX_REJECT = frozenset(",;<>")
+
+
+def parse_single_mailbox(value: str) -> str | None:
+    """Return one bare mailbox, or None when the value is not exactly that address.
+
+    SMTP header parsing drops a trailing comma or semicolon, so a stored
+    ``user@example.com,`` would deliver to ``user@example.com`` while identity
+    matching still saw a different string. Reject list punctuation and require
+    ``parseaddr`` to round-trip the same mailbox.
+    """
+
+    cleaned = value.strip()
+    if not cleaned or len(cleaned) > 255:
+        return None
+    if any(ch in cleaned for ch in _MAILBOX_REJECT):
+        return None
+    name, addr = parseaddr(cleaned)
+    if name or addr != cleaned:
+        return None
+    if _EMAIL.fullmatch(addr) is None:
+        return None
+    return addr
 
 
 @dataclass(frozen=True)
@@ -94,6 +118,8 @@ def normalize_email(address: str) -> str:
     cleaned = address.strip().lower()
     if "<" in cleaned and ">" in cleaned:
         cleaned = cleaned[cleaned.rfind("<") + 1 : cleaned.rfind(">")].strip()
+    # Trailing list punctuation must not hide a requester match.
+    cleaned = cleaned.strip(" \t,;")
     if "@" not in cleaned:
         return cleaned
     local, domain = cleaned.rsplit("@", 1)

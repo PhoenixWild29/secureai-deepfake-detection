@@ -45,6 +45,7 @@ from secureai_shared.verify_action import (
     payload_sha256,
 )
 from secureai_shared.verify_callback import mint_callback_code
+from secureai_shared.verify_identity import parse_single_mailbox
 from secureai_shared.verify_evidence import (
     assertion_material,
     build_compliance_evidence,
@@ -70,7 +71,6 @@ router = APIRouter()
 
 _MANAGERS = frozenset({"owner", "admin"})
 _NAME = re.compile(r"^[\w .,'-]{1,120}$", re.UNICODE)
-_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _PHONE = re.compile(r"^\+?[0-9][0-9\s.-]{6,30}$")
 
 
@@ -449,10 +449,10 @@ def _clean_name(value: str) -> str:
 def _clean_email(value: str | None) -> str | None:
     if value is None or not value.strip():
         return None
-    cleaned = value.strip()
-    if _EMAIL.fullmatch(cleaned) is None or len(cleaned) > 255:
+    mailbox = parse_single_mailbox(value)
+    if mailbox is None:
         raise HTTPException(status_code=400, detail="email is invalid")
-    return cleaned
+    return mailbox
 
 
 def _clean_phone(value: str | None) -> str | None:
