@@ -281,7 +281,7 @@ The code references these standard benchmarks:
 
 ```bash
 # Run benchmark tests
-PYTHONPATH=ai_model python scripts/test/test_enhanced_models.py --output_dir benchmark_results
+PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py --output_dir benchmark_results
 
 # Check accuracy metrics
 cat benchmark_results/metrics.json

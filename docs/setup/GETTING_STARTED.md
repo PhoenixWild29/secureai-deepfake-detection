@@ -33,7 +33,7 @@ pip3 install -r requirements.txt
 
 **Note:** This may take 5-10 minutes as it downloads PyTorch and other libraries.
 
-**Import path note:** Legacy helpers under `scripts/utilities/` and `scripts/test/` import `ai_model` and `integration` from the repository root. Run them from the repo root with `PYTHONPATH=.` (use `PYTHONPATH=ai_model` for `test_enhanced_models.py`, which imports detector modules without the `ai_model.` package prefix).
+**Import path note:** Legacy helpers under `scripts/utilities/` and `scripts/test/` import `ai_model` and `integration` from the repository root. Run them from the repo root with `PYTHONPATH=.`. `test_enhanced_models.py` needs `PYTHONPATH=.:ai_model`: it imports detector modules without the `ai_model.` prefix, and `ai_model/detect.py` falls back to `from ai_model...`.
 
 ### Step 2: Verify Installation
 

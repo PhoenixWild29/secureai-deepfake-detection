@@ -84,12 +84,13 @@ python ai_model/train_enhanced.py --use_laa --use_clip --no_dm_aware
 
 ### Benchmark Models:
 ```bash
-# test_enhanced_models.py imports modules from ai_model/ without the package prefix
+# test_enhanced_models.py imports detector modules without the ai_model. prefix,
+# and ai_model/detect.py falls back to `from ai_model...` so both paths are required.
 # Test enhanced models on multiple datasets
-PYTHONPATH=ai_model python scripts/test/test_enhanced_models.py --test_datasets datasets/val datasets/test
+PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py --test_datasets datasets/val datasets/test
 
 # Compare model performance
-PYTHONPATH=ai_model python scripts/test/test_enhanced_models.py --output_dir benchmark_results
+PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py --output_dir benchmark_results
 ```
 
 ## 🔧 Installation & Setup
@@ -313,8 +314,8 @@ print(f"Stored on blockchain: {tx_hash}")
 # Legacy component smoke tests (repo-root imports)
 PYTHONPATH=. python scripts/test/test_system.py
 
-# Test enhanced models (imports from ai_model/ without package prefix)
-PYTHONPATH=ai_model python scripts/test/test_enhanced_models.py
+# Test enhanced models (bare ai_model/ imports plus detect.py package fallback)
+PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py
 
 # Test API helpers
 PYTHONPATH=. python scripts/test/test_api.py
