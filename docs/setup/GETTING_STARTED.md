@@ -33,7 +33,7 @@ pip3 install -r requirements.txt
 
 **Note:** This may take 5-10 minutes as it downloads PyTorch and other libraries.
 
-**Import path note:** Legacy helpers under `scripts/utilities/` and `scripts/test/` import `ai_model` and `integration` from the repository root. Run them from the repo root with `PYTHONPATH=.`. `scripts/test/test_enhanced_models.py` is not runnable on the current tree because it imports `EnsembleDetector` from `enhanced_detector`.
+**Import path note:** Legacy helpers under `scripts/utilities/` and `scripts/test/` import `ai_model` and `integration` from the repository root. Run them from the repo root with `PYTHONPATH=.`. `scripts/test/test_enhanced_models.py` adds the repo root itself and imports `EnsembleDetector` from `ai_model.ensemble_detector`.
 
 ### Step 2: Verify Installation
 
@@ -79,7 +79,7 @@ You'll see a beautiful web interface where you can:
 
 ### Quick Test with Sample Video
 
-The checked-in sample clip is `test_videos/sample_video.mp4`:
+The checked-in sample clip is `test_videos/sample_video.mp4`, not `sample_video.mp4` at the repository root:
 
 ```bash
 PYTHONPATH=. python scripts/utilities/simple_demo.py test_videos/sample_video.mp4
@@ -136,8 +136,8 @@ Here's what you have:
 
 ```
 SecureAI-DeepFake-Detection/
-├── 📄 quick_start.py          # Interactive startup script
-├── 📄 simple_demo.py          # Quick testing script
+├── 📄 scripts/utilities/quick_start.py  # Interactive startup script
+├── 📄 scripts/utilities/simple_demo.py  # Quick testing script
 ├── 📄 api.py                  # Web server (Flask)
 │
 ├── 🤖 ai_model/               # AI Detection Models
@@ -155,8 +155,8 @@ SecureAI-DeepFake-Detection/
 │
 └── 📚 Documentation/
     ├── README.md              # Main documentation
-    ├── GETTING_STARTED.md     # This file!
-    └── API_Documentation.md   # API reference
+    ├── docs/setup/GETTING_STARTED.md     # This file!
+    └── docs/guides/API_Documentation.md  # API reference
 ```
 
 ## 🔧 Common Issues & Solutions
@@ -241,7 +241,7 @@ python ai_model/train_enhanced.py --epochs 50
 ### 3. Batch Process Multiple Videos
 ```bash
 # Process a folder of videos
-PYTHONPATH=. python scripts/utilities/batch_processor.py videos/ --output results/
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output results/
 ```
 
 ### 4. Integrate with Your App
@@ -254,7 +254,7 @@ if result['is_fake']:
 ```
 
 ### 5. Deploy to Production
-- See `DEPLOYMENT.md` for cloud deployment guides
+- See `docs/deployment/DEPLOYMENT.md` for cloud deployment guides
 - Use Docker: `docker-compose up`
 - Deploy to AWS, Azure, or GCP
 
@@ -262,8 +262,8 @@ if result['is_fake']:
 
 ### Documentation
 - **README.md** - Full project documentation
-- **API_Documentation.md** - API endpoints and usage
-- **Technical_Documentation.md** - Deep dive into models
+- **docs/guides/API_Documentation.md** - API endpoints and usage
+- **docs/guides/Technical_Documentation.md** - Deep dive into models
 
 ### Support
 - Check existing documentation files
@@ -282,7 +282,7 @@ You're ready when you can:
 
 ## 💡 Pro Tips
 
-1. **Start Simple**: Use `simple_demo.py` to test before running the full web server
+1. **Start Simple**: Use `scripts/utilities/simple_demo.py` to test before running the full web server
 
 2. **Test with Known Videos**: Try videos you know are real first to calibrate your expectations
 

@@ -15,15 +15,15 @@ The archived UAT environment includes:
 - ✅ **Persona configurations** for all three target users
 - ✅ **Test scenarios** with realistic test cases
 - ✅ **Sample test data** with metadata
-- ✅ **Automated test runner** for comprehensive testing (`scripts/utilities/uat_test_runner.py`)
-- ✅ **Monitoring and logging** capabilities
-- ✅ **Report generation** and results tracking
+- **Automated test runner** (`scripts/utilities/uat_test_runner.py`); on a current checkout it aborts at the legacy `main.py` health check and does not finish persona tests
+- **Monitoring and logging** capabilities in the archived tree; the current health-check abort happens before persona logs are written
+- **Report generation** and results tracking; result files are not produced while the health check aborts
 
 ---
 
 ## 🎯 Quick Start (3 Steps)
 
-Stay in the repository root for every command below so the runner can launch `python main.py --mode=test --action=health` from that directory.
+Stay in the repository root for every command below. The runner still launches `python main.py --mode=test --action=health` from that directory; on a current checkout that health check fails because `main.py` imports `video_processing` from `archive/video_processing/`.
 
 ### Step 1: Place the UAT environment at the repository root
 ```bash
@@ -53,17 +53,26 @@ ls uat_environment/
 PYTHONPATH=scripts/utilities python uat_environment/start_uat.py
 ```
 
-These commands load the archived config and import `uat_test_runner`. The legacy runner then stops: it launches `python main.py --mode=test --action=health`, and `main.py` imports `video_processing`, which is checked in only at `archive/video_processing/`. The legacy UAT runner cannot complete on the current tree. For the rebuild API, use `curl http://localhost:8000/health`.
+What this command actually does on a current checkout:
+- Loads `./uat_environment` config and imports `uat_test_runner`
+- Runs the legacy health check (`python main.py --mode=test --action=health`)
+- Aborts with `ModuleNotFoundError: No module named 'video_processing'` before persona tests, reports, or pass/fail recommendations
+
+For product readiness, use the rebuild API instead: `curl http://localhost:8000/health`.
 
 ### Step 3: Review Results
-After execution, check:
+If the harness ever gets past the health check, look for:
 - `uat_environment/results/` - Detailed results for each persona
 - `uat_environment/logs/` - Execution logs
 - Console output - Summary and recommendations
 
+On a current checkout the start command stops at the health-check failure above, so those result directories are not produced.
+
 ---
 
-## 👥 Target Personas Ready for Testing
+## 👥 Target Personas
+
+These persona definitions are in the archived UAT tree. The automated start command does not reach them on a current checkout.
 
 ### 🔒 Security Professionals
 - **Focus**: Threat detection, incident response, forensic analysis
@@ -92,7 +101,7 @@ After execution, check:
 | **Moderation Testing** | 3-4 hours | Content policy enforcement, bulk operations |
 | **Analysis** | 1 hour | Results compilation, report generation |
 
-**Total Time**: 8-12 hours for complete UAT
+**Total Time**: 8-12 hours if a manual UAT is run. The archived start command does not complete that timeline on a current checkout.
 
 ---
 
@@ -146,6 +155,9 @@ Edit: `uat_environment/config/uat_config.json`
 **Issue**: Health check cannot find `main.py`
 **Solution**: Run the commands from the repository root so `main.py` is on the working-directory path.
 
+**Issue**: Health check finds `main.py` but fails with `No module named 'video_processing'`
+**Solution**: Legacy `main.py` imports `video_processing` from `archive/video_processing/`, which is not on the default path. The archived UAT harness still calls that health check. For product readiness, use the rebuild API instead: `curl http://localhost:8000/health`.
+
 **Issue**: "Configuration file missing"
 **Solution**: Check that `uat_environment/config/uat_config.json` exists at the repository root.
 
@@ -157,8 +169,8 @@ Edit: `uat_environment/config/uat_config.json`
 
 ### Getting Help
 
-1. **Check Logs**: Review `uat_environment/logs/` for detailed error information
-2. **Validate System**: Run health checks before UAT
+1. **Check Logs**: Review `uat_environment/logs/` for detailed error information (if the harness got past startup)
+2. **Validate System**: Prefer `curl http://localhost:8000/health` for the rebuild API; do not expect legacy `main.py --mode=test --action=health` to pass
 3. **Review Configuration**: Ensure all config files are properly formatted
 4. **Contact Support**: Use the support documentation in the main UAT framework
 
@@ -187,7 +199,7 @@ cp -a archive/uat_environment ./uat_environment
 PYTHONPATH=scripts/utilities python uat_environment/start_uat.py
 ```
 
-Those commands place the harness and import the runner. The legacy UAT process cannot complete on the current tree because the health check cannot import `video_processing`.
+That start command imports the runner, then fails the legacy health check with `No module named 'video_processing'`. It does not run persona tests or write comprehensive validation results on a current checkout. Use `curl http://localhost:8000/health` for rebuild readiness.
 
 **Good luck with your User Acceptance Testing! 🚀**
 

@@ -26,7 +26,7 @@ PYTHONPATH=. python scripts/utilities/quick_start.py
 
 ### Batch Process Folder
 ```bash
-PYTHONPATH=. python scripts/utilities/batch_processor.py videos/ --output batch_results/
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output results/
 ```
 
 ## 💻 Python API
@@ -60,9 +60,9 @@ result = detect_fake('video.mp4', model_type='ensemble')
 import os
 from ai_model.detect import detect_fake
 
-for video in os.listdir('videos/'):
+for video in os.listdir('test_batch_videos/'):
     if video.endswith('.mp4'):
-        result = detect_fake(f'videos/{video}')
+        result = detect_fake(f'test_batch_videos/{video}')
         print(f"{video}: {'FAKE' if result['is_fake'] else 'REAL'}")
 ```
 
@@ -143,15 +143,15 @@ docker-compose up
 
 ## 📚 Full Docs
 
-- **Setup**: GETTING_STARTED.md
-- **Usage**: USAGE_GUIDE.md
+- **Setup**: docs/setup/GETTING_STARTED.md
+- **Usage**: docs/guides/USAGE_GUIDE.md
 - **Features**: README.md
-- **API**: API_Documentation.md
+- **API**: docs/guides/API_Documentation.md
 
 ## 💡 Pro Tips
 
-1. Start with `quick_start.py` first time
-2. Use `simple_demo.py` for testing
+1. Start with `scripts/utilities/quick_start.py` first time
+2. Use `scripts/utilities/simple_demo.py` for testing
 3. Use web interface for production
 4. Save results - they're in `results/` folder
 5. Test with small videos first
@@ -179,6 +179,6 @@ python api.py
 
 ---
 
-**Need more help? Check GETTING_STARTED.md** 📖
+**Need more help? Check docs/setup/GETTING_STARTED.md** 📖
 
 

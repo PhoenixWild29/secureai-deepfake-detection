@@ -17,8 +17,9 @@ Let's get it running in **3 simple steps**!
 
 ### Step 1️⃣: Install Dependencies (5-10 minutes)
 
-**Windows Users:** 
+**Windows Users:**
 - From the repository root, run `scripts\setup\INSTALL_DEPENDENCIES.bat`
+- That script installs `requirements.txt` from the current directory, so run it from the repository root. Double-clicking the file inside `scripts/setup/` uses that folder as the working directory.
 - Wait for installation to complete
 
 **Mac/Linux Users:**
@@ -35,7 +36,7 @@ pip install -r requirements.txt
 ### Step 2️⃣: Test It Works (30 seconds)
 
 **Windows Users:**
-- `scripts/setup/TEST_DETECTION.bat` calls `simple_demo.py` at the repository root, which is not checked in there. Use the Python command below instead.
+- `scripts/setup/TEST_DETECTION.bat` still calls `simple_demo.py`, which is not at the repository root. Use the command below instead.
 
 **Mac/Linux/Command Line:**
 
@@ -55,7 +56,7 @@ PYTHONPATH=. python scripts/utilities/simple_demo.py
 
 **Option A: Web Interface (Recommended)**
 
-**Windows:** From the repository root, run `scripts\setup\START_WEB_INTERFACE.bat`
+**Windows:** From the repository root, run `scripts\setup\START_WEB_INTERFACE.bat` (it starts `api.py` from the current directory).
 
 **Mac/Linux:**
 ```bash
@@ -94,7 +95,7 @@ Open http://localhost:5000 and upload videos
 
 ### 3. Batch Process Videos
 ```bash
-PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output batch_results/
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output results/
 ```
 
 ### 4. Use in Your Code
@@ -160,7 +161,7 @@ You have these **startup scripts**:
 - `scripts/utilities/simple_demo.py` - Quick testing
 - `api.py` - Web interface
 - `scripts/setup/START_WEB_INTERFACE.bat` - Windows start, run from the repository root
-- `scripts/setup/TEST_DETECTION.bat` - calls `simple_demo.py` at the repository root; use the Python command instead
+- `scripts/setup/TEST_DETECTION.bat` - checked in, but it calls `simple_demo.py` at the repository root; use the Python command above
 
 ---
 
@@ -211,7 +212,7 @@ When you analyze a video, you get:
 **A:** 90-94% accuracy on standard benchmarks. Best-in-class for 2025.
 
 ### Q: Can I train my own models?
-**A:** Yes! See `USAGE_GUIDE.md` section on training.
+**A:** Yes! See `docs/guides/USAGE_GUIDE.md` section on training.
 
 ### Q: Is there an API?
 **A:** Yes! REST API at `http://localhost:5000/api/*`
@@ -251,12 +252,12 @@ pip install -r requirements.txt
 
 You have complete documentation:
 
-1. **START_HERE.md** ⬅️ You are here!
-2. **QUICK_REFERENCE.md** - Command cheatsheet
-3. **GETTING_STARTED.md** - Detailed setup guide
-4. **USAGE_GUIDE.md** - Complete usage documentation
+1. **docs/setup/START_HERE.md** ⬅️ You are here!
+2. **docs/guides/QUICK_REFERENCE.md** - Command cheatsheet
+3. **docs/setup/GETTING_STARTED.md** - Detailed setup guide
+4. **docs/guides/USAGE_GUIDE.md** - Complete usage documentation
 5. **README.md** - Technical overview
-6. **API_Documentation.md** - API reference
+6. **docs/guides/API_Documentation.md** - API reference
 
 ---
 
@@ -266,7 +267,7 @@ Here's what to do right now:
 
 **1. Install dependencies** (if not done)
 ```bash
-# Windows
+# Windows, from the repository root
 scripts\setup\INSTALL_DEPENDENCIES.bat
 
 # Mac/Linux
@@ -275,16 +276,12 @@ pip install -r requirements.txt
 
 **2. Test it works**
 ```bash
-# Windows
-PYTHONPATH=. python scripts/utilities/simple_demo.py
-
-# Mac/Linux
 PYTHONPATH=. python scripts/utilities/simple_demo.py
 ```
 
 **3. Start web interface**
 ```bash
-# Windows
+# Windows, from the repository root
 scripts\setup\START_WEB_INTERFACE.bat
 
 # Mac/Linux
@@ -318,9 +315,9 @@ Your deepfake detection system is ready to use. You have:
 
 ## 💬 Need Help?
 
-1. Check `QUICK_REFERENCE.md` for quick commands
-2. Read `GETTING_STARTED.md` for detailed setup
-3. See `USAGE_GUIDE.md` for usage examples
+1. Check `docs/guides/QUICK_REFERENCE.md` for quick commands
+2. Read `docs/setup/GETTING_STARTED.md` for detailed setup
+3. See `docs/guides/USAGE_GUIDE.md` for usage examples
 4. Review code comments in `ai_model/detect.py`
 
 ---

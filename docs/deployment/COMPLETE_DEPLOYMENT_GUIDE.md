@@ -208,7 +208,8 @@ cd /opt/secureai-deepfake-detection
 git clone https://github.com/yourusername/secureai-deepfake-detection.git .
 
 # Make deployment script executable
-chmod +x deploy.sh
+# deploy.sh is not at the repository root; the checked-in script is scripts/deployment/deploy.sh
+chmod +x scripts/deployment/deploy.sh
 
 # Create production environment file
 cat > .env.production << 'EOF'
@@ -270,7 +271,7 @@ nano .env
 
 ```bash
 # Run the deployment script
-sudo ./deploy.sh
+sudo ./scripts/deployment/deploy.sh
 
 # The script will:
 # ✅ Install system dependencies
@@ -562,7 +563,7 @@ PYTHONPATH=. python scripts/utilities/security_auditor.py
 #### **Blockchain Integration Test**
 ```bash
 # Run blockchain integration tests
-python solana_integration_tester.py
+python scripts/utilities/solana_integration_tester.py
 
 # Expected output:
 # ✅ RPC connectivity: OK
@@ -573,7 +574,7 @@ python solana_integration_tester.py
 #### **Compliance Assessment**
 ```bash
 # Run compliance assessment
-python Compliance_Assessment_Tool.py --config compliance_config.yaml
+python scripts/utilities/Compliance_Assessment_Tool.py --config docs/compliance/compliance_config.yaml
 
 # Expected output:
 # ✅ GDPR compliance: 98%
@@ -586,7 +587,7 @@ python Compliance_Assessment_Tool.py --config compliance_config.yaml
 
 ```bash
 # Run enterprise integration tests
-python Integration_Test_Runner.py --config integration_test_config.yaml
+python scripts/utilities/Integration_Test_Runner.py --config docs/testing/integration_test_config.yaml
 
 # This will test:
 # ✅ SIEM integrations (Splunk, QRadar)
@@ -598,13 +599,13 @@ python Integration_Test_Runner.py --config integration_test_config.yaml
 ### **Step 4: User Acceptance Testing**
 
 ```bash
-# Run UAT test suite
-python uat_test_runner.py
-
-# This will execute:
-# ✅ Security professional scenarios
-# ✅ Compliance officer scenarios
-# ✅ Content moderator scenarios
+# Legacy UAT runner needs ./uat_environment at the repository root.
+# On a current checkout it calls main.py health and aborts with
+# ModuleNotFoundError: No module named 'video_processing'.
+# It does not execute persona scenarios.
+# cp -a archive/uat_environment ./uat_environment
+# python scripts/utilities/uat_test_runner.py
+# Rebuild readiness: curl http://localhost:8000/health
 ```
 
 ---
@@ -772,7 +773,7 @@ curl -vI https://secureai.yourdomain.com 2>&1 | grep -A 10 "SSL certificate"
 - Check logs: `sudo journalctl -u secureai -f`
 - Health check: `/opt/secureai-deepfake-detection/health-check.sh`
 - Documentation: See all `*_Guide.md` files
-- Troubleshooting: See `Troubleshooting_Guide.md`
+- Troubleshooting: See `docs/troubleshooting/Troubleshooting_Guide.md`
 
 ---
 

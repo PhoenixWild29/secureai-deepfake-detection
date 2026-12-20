@@ -29,12 +29,11 @@ class PerformanceMonitor:
         self.metrics_history = []
         self.max_history_size = 3600  # 1 hour of data at 1-second intervals
         
-        # Performance targets
+        # Performance targets (CPU-only product; no GPU usage target)
         self.targets = {
             "frame_processing_time": 0.100,  # 100ms
             "memory_usage": 8 * 1024 * 1024 * 1024,  # 8GB
             "cpu_usage": 0.80,  # 80%
-            "gpu_usage": 0.80,  # 80%
             "detection_accuracy": 0.95  # 95%
         }
         

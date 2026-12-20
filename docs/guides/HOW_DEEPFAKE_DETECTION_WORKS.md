@@ -279,11 +279,14 @@ The code references these standard benchmarks:
 
 ### Test on Known Datasets
 
-`scripts/test/test_enhanced_models.py` is not runnable on the current tree: it imports `EnsembleDetector` from `enhanced_detector`, and that class is defined in `ai_model/ensemble_detector.py`. Do not treat the command below as a working benchmark.
-
 ```bash
-# Not runnable as written
-# PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py --output_dir benchmark_results
+# Run benchmark tests (repo-root imports; script also inserts the repo root itself)
+# Default datasets are datasets/train and datasets/val (jpg frames). This script
+# scores *.mp4 under real/ and fake/, so those defaults produce no scored videos.
+PYTHONPATH=. python scripts/test/test_enhanced_models.py --output_dir benchmark_results --test_datasets /path/to/mp4_dataset
+
+# Check accuracy metrics (timestamped run directory; omitted if nothing was scored)
+cat benchmark_results/benchmark_*/benchmark_summary.csv
 ```
 
 ### Expected Metrics

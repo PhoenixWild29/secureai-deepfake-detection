@@ -83,11 +83,16 @@ python ai_model/train_enhanced.py --use_laa --use_clip --no_dm_aware
 ```
 
 ### Benchmark Models:
-`scripts/test/test_enhanced_models.py` is not runnable on the current tree. It imports `EnsembleDetector` from `enhanced_detector`, but that class lives in `ai_model/ensemble_detector.py` (`enhanced_detector.py` defines `EnhancedDetector`). There is also no `datasets/test` directory; `datasets/val` is the checked-in split. Fixing the script is a code change, outside this docs update.
-
 ```bash
-# Not runnable as written. Shown only so the broken import is visible:
-# PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py --test_datasets datasets/val
+# Script adds the repo root to sys.path and imports ai_model.ensemble_detector.
+# Needs torch, OpenCV, and the ensemble's CLIP dependencies; enhanced load fails hard if CLIP cannot start.
+# Scores *.mp4 under <dataset>/real and <dataset>/fake. datasets/val holds jpg frames, not mp4s.
+# There is no datasets/test directory in this repository.
+PYTHONPATH=. python scripts/test/test_enhanced_models.py --test_datasets /path/to/mp4_dataset
+
+# Compare model performance (writes benchmark_results/benchmark_<timestamp>/benchmark_summary.csv
+# only when at least one *.mp4 was scored)
+PYTHONPATH=. python scripts/test/test_enhanced_models.py --output_dir benchmark_results --test_datasets /path/to/mp4_dataset
 ```
 
 ## 🔧 Installation & Setup
@@ -145,7 +150,7 @@ docker run -d --name redis-secureai -p 6379:6379 redis:7-alpine
 # macOS: brew install postgresql
 
 # Create database and user
-# See POSTGRESQL_SETUP_COMPLETE.md for detailed instructions
+# See docs/infrastructure/POSTGRESQL_SETUP_COMPLETE.md for detailed instructions
 ```
 
 #### 3. AWS S3 (Cloud Storage)
@@ -164,13 +169,13 @@ S3_RESULTS_BUCKET_NAME=secureai-deepfake-results
 SENTRY_DSN=https://your-sentry-dsn@sentry.io/project-id
 ```
 
-**Note**: All services are optional. The application will work with file-based storage if services are not configured. See `ALL_SERVICES_SETUP_COMPLETE.md` for detailed setup instructions.
+**Note**: All services are optional. The application will work with file-based storage if services are not configured. See `archive/completed/ALL_SERVICES_SETUP_COMPLETE.md` for the archived setup notes.
 
 ## 🎯 Usage
 
 ### Quick Test (Recommended)
 ```bash
-# Nested scripts need the repo root on PYTHONPATH for ai_model/integration imports
+# From repository root. Nested scripts do not put the repo root on sys.path.
 PYTHONPATH=. python scripts/test/test_system.py
 ```
 
@@ -178,12 +183,12 @@ PYTHONPATH=. python scripts/test/test_system.py
 ```python
 from ai_model.ensemble_detector import EnsembleDetector
 
-# Load ensemble model (CLIP + ResNet50; optional constructor args are on the class)
+# Load ensemble (CPU is used when no CUDA device is available)
 detector = EnsembleDetector()
 
 # Detect deepfake in video
 result = detector.detect('path/to/video.mp4')
-print(result)
+print(f"Deepfake: {result.get('is_deepfake')} (confidence: {result.get('confidence', 0):.2f})")
 ```
 
 ### Web Interface
@@ -197,11 +202,11 @@ python api.py
 
 ### Batch Processing
 ```bash
-# Process multiple videos (positional input dir; JSON/CSV written under --output)
-PYTHONPATH=. python scripts/utilities/batch_processor.py videos/ --output results/
+# Process multiple videos (positional input dir; JSON/CSV under --output)
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output results/
 
 # Recursive + custom pattern
-PYTHONPATH=. python scripts/utilities/batch_processor.py videos/ --pattern '*.mp4' --recursive --output results/
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --pattern '*.mp4' --recursive --output results/
 ```
 
 ## 🏗️ Project Structure
@@ -290,12 +295,12 @@ print(f"Stored on blockchain: {tx_hash}")
 ### PostgreSQL Database
 - **Purpose**: Persistent storage for analysis results and user data
 - **Status**: Optional, falls back to file-based storage
-- **Setup**: See `POSTGRESQL_SETUP_COMPLETE.md` or `STEP2_POSTGRESQL_SETUP.md`
+- **Setup**: See `docs/infrastructure/POSTGRESQL_SETUP_COMPLETE.md` or `docs/infrastructure/STEP2_POSTGRESQL_SETUP.md`
 
 ### AWS S3 Cloud Storage
 - **Purpose**: Scalable cloud storage for videos and analysis results
 - **Status**: Optional, falls back to local storage
-- **Setup**: See `STEP3_AWS_S3_SETUP.md` or `S3_SETUP_COMPLETE.md`
+- **Setup**: See `docs/infrastructure/STEP3_AWS_S3_SETUP.md` or `docs/infrastructure/S3_SETUP_COMPLETE.md`
 
 ### Sentry Error Tracking
 - **Purpose**: Real-time error monitoring and performance tracking
@@ -308,23 +313,25 @@ print(f"Stored on blockchain: {tx_hash}")
 
 ### Run Comprehensive Tests:
 ```bash
-# Legacy component smoke tests (repo-root imports)
+# Legacy component smoke tests
 PYTHONPATH=. python scripts/test/test_system.py
 
-# test_enhanced_models.py is not runnable: it imports EnsembleDetector from enhanced_detector
-# PYTHONPATH=.:ai_model python scripts/test/test_enhanced_models.py
+# Test enhanced models (defaults datasets/train and datasets/val are jpg frames;
+# the script scores *.mp4, so pass an mp4 dataset with real/ and fake/ folders)
+PYTHONPATH=. python scripts/test/test_enhanced_models.py --test_datasets /path/to/mp4_dataset
 
-# Test API helpers
+# Test API helpers. This script looks for sample_video.mp4 in the current directory.
+# The checked-in clip is test_videos/sample_video.mp4.
 PYTHONPATH=. python scripts/test/test_api.py
 ```
 
 ### Validate on Custom Videos:
 ```bash
-# Test single video
+# Test single video (repo-root import)
 PYTHONPATH=. python -c "from ai_model.detect import detect_fake; print(detect_fake('your_video.mp4', model_type='enhanced'))"
 
 # Batch test directory (no --model_type flag; detector chooses internally)
-PYTHONPATH=. python scripts/utilities/batch_processor.py your_videos/ --output results/
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output results/
 ```
 
 ## 🤝 Contributing

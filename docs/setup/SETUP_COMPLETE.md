@@ -73,20 +73,20 @@ You have multiple test videos ready:
 
 ### 🚀 Easy Startup Scripts
 
-1. **quick_start.py**
+1. **scripts/utilities/quick_start.py**
    - Interactive startup
    - System checks
    - Guided experience
 
-2. **simple_demo.py**
+2. **scripts/utilities/simple_demo.py**
    - Quick testing tool
    - Test single videos
    - See results immediately
 
-3. **Windows Batch Files** (for Windows users)
-   - `scripts/setup/INSTALL_DEPENDENCIES.bat` - run from the repository root
-   - `scripts/setup/START_WEB_INTERFACE.bat` - run from the repository root
-   - `scripts/setup/TEST_DETECTION.bat` - calls `simple_demo.py` at the repository root; use the Python command instead
+3. **Windows Batch Files** (for Windows users, under `scripts/setup/`)
+   - `scripts/setup/INSTALL_DEPENDENCIES.bat` - install, run from the repository root
+   - `scripts/setup/START_WEB_INTERFACE.bat` - start `api.py`, run from the repository root
+   - `scripts/setup/TEST_DETECTION.bat` - checked in, but it calls `simple_demo.py` at the repository root; use the Python command below
 
 ### 📦 Updated Configuration
 
@@ -178,7 +178,7 @@ python api.py
 ### Option 3: Batch Process Multiple Videos
 
 ```bash
-PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output batch_results/
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output results/
 ```
 
 Processes all videos in folder and generates report.
@@ -285,15 +285,15 @@ python api.py
 ## 📚 Documentation Quick Guide
 
 **Start here first:**
-1. **START_HERE.md** - Read this for overview and quick start
+1. **docs/setup/START_HERE.md** - Read this for overview and quick start
 
 **Then explore:**
-2. **QUICK_REFERENCE.md** - When you need a quick command
-3. **USAGE_GUIDE.md** - When you want to learn everything
-4. **GETTING_STARTED.md** - For detailed setup and troubleshooting
+2. **docs/guides/QUICK_REFERENCE.md** - When you need a quick command
+3. **docs/guides/USAGE_GUIDE.md** - When you want to learn everything
+4. **docs/setup/GETTING_STARTED.md** - For detailed setup and troubleshooting
 
 **For developers:**
-5. **API_Documentation.md** - API endpoints
+5. **docs/guides/API_Documentation.md** - API endpoints
 6. **README.md** - Technical details
 
 ---

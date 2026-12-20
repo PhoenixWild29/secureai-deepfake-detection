@@ -26,7 +26,7 @@ This will:
 ### Step 2: Run Specialized Penetration Testing
 ```bash
 # Execute comprehensive penetration testing
-python penetration_tester.py --target http://localhost:8000
+python scripts/utilities/penetration_tester.py --target http://localhost:8000
 ```
 
 This provides:
@@ -192,10 +192,10 @@ Check the generated reports in:
 ### **Custom Penetration Testing**
 ```bash
 # Target specific areas
-python penetration_tester.py --target http://localhost:8000 --phases recon vuln
+python scripts/utilities/penetration_tester.py --target http://localhost:8000 --phases recon vuln
 
 # Focus on specific vulnerabilities
-python penetration_tester.py --target http://localhost:8000 --phases exploit post
+python scripts/utilities/penetration_tester.py --target http://localhost:8000 --phases exploit post
 ```
 
 ### **Continuous Security Monitoring**
@@ -270,7 +270,7 @@ Your security audit framework is ready to thoroughly assess the SecureAI system'
 
 **Start with**: `PYTHONPATH=. python scripts/utilities/security_auditor.py`
 
-**Advanced testing**: `python penetration_tester.py --target http://localhost:8000`
+**Advanced testing**: `python scripts/utilities/penetration_tester.py --target http://localhost:8000`
 
 **Review results**: Check `security_audit_results/` and `penetration_test_results/`
 

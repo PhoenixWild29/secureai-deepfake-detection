@@ -253,14 +253,14 @@ for model, result in results.items():
 ### Using Batch Processor Script
 
 ```bash
-# Process entire folder (positional input; results JSON/CSV under --output)
-PYTHONPATH=. python scripts/utilities/batch_processor.py videos/ --output results/
+# Process entire folder (positional input; JSON/CSV under --output)
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output results/
 
 # Recursive with a custom glob
-PYTHONPATH=. python scripts/utilities/batch_processor.py videos/ --pattern '*.mp4' --recursive --output results/
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --pattern '*.mp4' --recursive --output results/
 
 # Optional concurrency (default --workers 1). Reports are always written to --output.
-PYTHONPATH=. python scripts/utilities/batch_processor.py videos/ --workers 1 --output results/
+PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --workers 1 --output results/
 ```
 
 ### Programmatic Batch Processing
@@ -269,7 +269,7 @@ PYTHONPATH=. python scripts/utilities/batch_processor.py videos/ --workers 1 --o
 import os
 from ai_model.detect import detect_fake
 
-video_folder = 'videos/'
+video_folder = 'test_batch_videos/'
 results = []
 
 for filename in os.listdir(video_folder):
@@ -587,7 +587,7 @@ def scan_video_library(library_path):
 
 3. **Batch processing**: Process multiple videos efficiently
    ```bash
-   PYTHONPATH=. python scripts/utilities/batch_processor.py videos/ --workers 4 --output results/
+   PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --workers 4 --output results/
    ```
 
 ### Accuracy Improvements

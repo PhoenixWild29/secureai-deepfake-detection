@@ -50,7 +50,7 @@ WHAT YOU CAN DO RIGHT NOW:
    - Quick detection without web interface
 
 3. 📊 BATCH PROCESSING
-   - Run: PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output batch_results/
+   - Run: PYTHONPATH=. python scripts/utilities/batch_processor.py test_batch_videos/ --output results/
    - Process multiple videos at once
 
 4. 🔧 SYSTEM VERIFICATION
@@ -78,15 +78,15 @@ WHAT YOU CAN DO RIGHT NOW:
    - Statistics and insights
 
 📚 DOCUMENTATION:
-   - START_HERE.md - Main getting started guide
-   - QUICK_REFERENCE.md - Command cheatsheet
-   - USAGE_GUIDE.md - Complete documentation
-   - YOUR_SYSTEM_IS_READY.txt - Quick reference
+   - docs/setup/START_HERE.md - Main getting started guide
+   - docs/guides/QUICK_REFERENCE.md - Command cheatsheet
+   - docs/guides/USAGE_GUIDE.md - Complete documentation
+   - docs/guides/YOUR_SYSTEM_IS_READY.txt - Quick reference
 
 🛠️ STARTUP SCRIPTS:
-   - scripts\setup\START_SERVER.bat - Windows one-click start
-   - test_system_simple.py - System verification
-   - simple_demo.py - Quick testing
+   - scripts/setup/START_SERVER.bat - Windows start; run it from the repository root so `py api.py` finds `api.py`
+   - scripts/test/test_system_simple.py - System verification
+   - scripts/utilities/simple_demo.py - Quick testing
 
 ================================================================================
 🎯 RECOMMENDED FIRST STEPS:
@@ -98,7 +98,7 @@ STEP 1: Start the Web Interface
 
 STEP 2: Test with Sample Video
    - Click "Upload Video" or drag & drop
-   - Select sample_video.mp4
+   - Select test_videos/sample_video.mp4
    - Watch the analysis (takes ~2-3 seconds)
 
 STEP 3: Explore the Interface
@@ -142,7 +142,7 @@ If web server won't start:
 
 If you get import errors:
 1. Run: py -m pip install -r requirements.txt
-2. Verify with: py test_system_simple.py
+2. Verify with: set PYTHONPATH=. && py scripts/test/test_system_simple.py
 
 If processing is slow:
 1. This is normal on CPU (2-10 seconds per video)

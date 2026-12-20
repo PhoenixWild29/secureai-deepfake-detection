@@ -12,7 +12,8 @@ git clone <your-repo-url>
 cd SecureAI-DeepFake-Detection
 
 # 2. Create .env file with production settings
-cp .env.example .env
+# No root .env.example is checked in. Create .env and set SECRET_KEY and the other required values.
+touch .env
 nano .env  # Edit with your settings
 
 # 3. Build frontend

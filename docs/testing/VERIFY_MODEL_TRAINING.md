@@ -32,11 +32,11 @@ else:
 
 ### Option 1: Run Benchmark Tests
 
-`scripts/test/test_enhanced_models.py` is not runnable on the current tree. It imports `EnsembleDetector` from `enhanced_detector`; that class is in `ai_model/ensemble_detector.py`. The container command below is recorded only as the historical invocation.
-
 ```bash
-# Not runnable as written
-# docker exec -it -e PYTHONPATH=/app:/app/ai_model secureai-backend python scripts/test/test_enhanced_models.py --output_dir /tmp/benchmark_results
+# On your server, if test script is available.
+# The script imports ai_model.ensemble_detector and scores *.mp4 under each dataset's real/ and fake/ folders.
+# datasets/val holds jpg frames, so that path scores no videos.
+docker exec -e PYTHONPATH=/app -w /app -it secureai-backend python scripts/test/test_enhanced_models.py --output_dir /tmp/benchmark_results --test_datasets /path/to/mp4_dataset
 ```
 
 ### Option 2: Test on Sample Video
@@ -48,7 +48,7 @@ from ai_model.detect import detect_fake
 import json
 
 # Test with a sample video (if available)
-result = detect_fake('uploads/sample_video.mp4', model_type='enhanced')
+result = detect_fake('test_videos/sample_video.mp4', model_type='enhanced')
 print(json.dumps(result, indent=2))
 "
 ```

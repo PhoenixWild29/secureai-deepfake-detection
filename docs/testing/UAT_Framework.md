@@ -69,11 +69,11 @@ pip install -r requirements.txt
 # python main.py --mode=test does not start on a current checkout.
 # main.py imports video_processing from archive/video_processing/.
 # Rebuild API health: curl http://localhost:8000/health
-# Legacy UAT runner cannot complete: main.py imports video_processing, archived at archive/video_processing/.
-# Path setup only, from the repository root:
-# cp -a archive/uat_environment ./uat_environment
-# PYTHONPATH=scripts/utilities python uat_environment/start_uat.py
-# Rebuild API health: curl http://localhost:8000/health
+# Archived UAT harness (from repository root):
+#   cp -a archive/uat_environment ./uat_environment
+#   PYTHONPATH=scripts/utilities python uat_environment/start_uat.py
+# Health check still calls legacy main.py, which needs archive/video_processing on PYTHONPATH
+# or fails with ModuleNotFoundError. Prefer rebuild: curl http://localhost:8000/health
 ```
 
 ### Test Data Requirements

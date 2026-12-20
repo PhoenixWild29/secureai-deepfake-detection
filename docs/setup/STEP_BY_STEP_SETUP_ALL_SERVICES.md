@@ -196,13 +196,13 @@ The integration is automatic. Errors will appear in Sentry dashboard when they o
 
 ## STEP 5: Final Verification ✅
 
-Run the integration test:
+Run the integration test from the repository root (`database`, `storage`, and related packages import from there):
 
 ```bash
-py test_integration.py
+PYTHONPATH=. py scripts/test/test_integration.py
 ```
 
-All services should show `[OK]` status.
+Configured services report `[OK]`. Unconfigured optional services report `[WARN]` or `[ERROR]` with install hints; that is expected when Redis, Postgres, S3, or Sentry are not set up.
 
 ---
 
@@ -266,7 +266,7 @@ VITE_API_BASE_URL=http://localhost:5000
 
 After setup:
 1. Restart your application
-2. Run `py test_integration.py` to verify
+2. Run `PYTHONPATH=. py scripts/test/test_integration.py` to verify
 3. Check logs for any warnings
 4. Test each service individually
 
