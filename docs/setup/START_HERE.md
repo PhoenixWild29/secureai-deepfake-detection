@@ -193,7 +193,7 @@ When you analyze a video, you get:
 ## 💡 Common Questions
 
 ### Q: Do I need a powerful computer?
-**A:** No! Works on any modern computer. GPU makes it faster but not required.
+**A:** No! Works on any modern computer. SecureAI is CPU-only; a GPU is not required.
 
 ### Q: How long does analysis take?
 **A:** 15-60 seconds per video, depending on length and your computer.
@@ -239,8 +239,8 @@ pip install -r requirements.txt
 - Process smaller videos
 
 ### "CUDA not available"
-- This is OK! Uses CPU (just slower)
-- To use GPU, install CUDA from https://pytorch.org/
+- Expected. SecureAI uses CPU; a GPU is not required
+- You can ignore CUDA/GPU install prompts
 
 ---
 

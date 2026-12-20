@@ -10,7 +10,7 @@ This guide provides step-by-step instructions for executing User Acceptance Test
 
 ### System Requirements
 - [ ] Python 3.8+ installed
-- [ ] GPU-enabled workstation (recommended)
+- [ ] CPU workstation (GPU not required)
 - [ ] 8GB+ RAM available
 - [ ] Stable internet connection
 - [ ] Test data downloaded and organized

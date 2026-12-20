@@ -72,12 +72,11 @@
 **For Production:**
 1. **Primary**: Use **batch processing with batch size 8** for maximum speed (1.22x)
 2. **Alternative**: Use **TorchScript** for easier deployment (1.12x)
-3. **Future**: Add **GPU support** for 10-50x speedup
+3. **CPU-only**: SecureAI inference does not require a GPU
 
 **Implementation:**
 - Process videos in batches of 8 frames
-- Use TorchScript for consistent performance
-- Consider GPU if available (would see 10-50x improvement)
+- Use TorchScript for consistent performance on CPU
 
 ---
 
@@ -110,10 +109,10 @@
    "
    ```
 
-3. **Consider GPU** for production:
+3. **Stay on CPU for production**:
    - Current: 5.15 FPS on CPU
-   - With GPU: Could achieve 50-250 FPS
-   - Would enable real-time video processing
+   - Optimized batching: ~6.30 FPS
+   - A GPU is not required for SecureAI inference
 
 ---
 
@@ -127,5 +126,5 @@
 | **Best Speedup** | 1.22x | ✅ Good |
 | **Production Ready** | Yes | ✅ Ready |
 
-**Overall Assessment**: Model is production-ready with excellent accuracy. Inference speed is acceptable on CPU, with 1.22x improvement available through batch processing. GPU would provide significant additional speedup.
+**Overall Assessment**: Model is production-ready with excellent accuracy. Inference speed is acceptable on CPU, with 1.22x improvement available through batch processing. SecureAI does not require a GPU.
 

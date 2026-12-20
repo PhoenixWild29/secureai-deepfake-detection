@@ -51,7 +51,7 @@ graph TB
 #### **Compute Infrastructure**
 - **Kubernetes**: Amazon EKS cluster with managed node groups
 - **Auto Scaling**: Horizontal Pod Autoscaler (HPA) and Cluster Autoscaler
-- **GPU Support**: NVIDIA GPU instances for AI/ML workloads
+- **AI/ML Workers**: CPU instances only (no GPU required for SecureAI inference)
 - **Spot Instances**: Cost optimization with spot instance integration
 
 #### **Storage & Database**
@@ -153,10 +153,11 @@ module "eks" {
       }
     }
     
-    gpu = {
-      name = "gpu-nodes"
+    ai_workers = {
+      name = "ai-cpu-nodes"
       
-      instance_types = ["g4dn.xlarge", "g4dn.2xlarge"]
+      # CPU workers only — SecureAI inference does not require GPUs
+      instance_types = ["m6i.xlarge", "m6i.2xlarge"]
       
       min_size     = 1
       max_size     = 5
@@ -165,14 +166,8 @@ module "eks" {
       disk_size = 100
       
       labels = {
-        node-type = "gpu"
+        node-type = "ai-cpu"
       }
-      
-      taints = [{
-        key    = "nvidia.com/gpu"
-        value  = "true"
-        effect = "NO_SCHEDULE"
-      }]
     }
   }
   
@@ -313,7 +308,8 @@ data:
     processing:
       max-concurrent-analyses: 100
       analysis-timeout: 300s
-      gpu-enabled: true
+      detector-mode: cpu
+      gpu-enabled: false
     
     security:
       jwt:
@@ -431,14 +427,12 @@ spec:
           requests:
             memory: "4Gi"
             cpu: "1000m"
-            nvidia.com/gpu: 1
           limits:
             memory: "8Gi"
             cpu: "2000m"
-            nvidia.com/gpu: 1
         env:
-        - name: CUDA_VISIBLE_DEVICES
-          value: "0"
+        - name: DETECTOR_MODE
+          value: "cpu"
         - name: MODEL_PATH
           value: "/models"
         volumeMounts:
@@ -448,12 +442,6 @@ spec:
       - name: model-storage
         persistentVolumeClaim:
           claimName: model-storage-pvc
-      nodeSelector:
-        node-type: gpu
-      tolerations:
-      - key: nvidia.com/gpu
-        operator: Exists
-        effect: NoSchedule
 ```
 
 ---
@@ -628,12 +616,12 @@ data:
         ]
       },
       {
-        "title": "GPU Utilization",
+        "title": "CPU Utilization",
         "type": "graph",
         "targets": [
           {
-            "expr": "nvidia_utilization_gpu",
-            "legendFormat": "GPU {{instance}}"
+            "expr": "rate(process_cpu_seconds_total{job=\"secureai-ai-service\"}[5m])",
+            "legendFormat": "CPU {{instance}}"
           }
         ]
       }
@@ -784,12 +772,6 @@ spec:
       target:
         type: Utilization
         averageUtilization: 60
-  - type: Resource
-    resource:
-      name: nvidia.com/gpu
-      target:
-        type: Utilization
-        averageUtilization: 70
   - type: Pods
     pods:
       metric:
@@ -1106,7 +1088,7 @@ spec:
 apiVersion: v1
 kind: PodSecurityPolicy
 metadata:
-  name: secureai-gpu-psp
+  name: secureai-cpu-psp
 spec:
   privileged: false
   allowPrivilegeEscalation: false
@@ -1119,12 +1101,6 @@ spec:
     - 'secret'
     - 'downwardAPI'
     - 'persistentVolumeClaim'
-    - 'hostPath'
-  allowedHostPaths:
-    - pathPrefix: "/dev/nvidia0"
-    - pathPrefix: "/dev/nvidia1"
-    - pathPrefix: "/dev/nvidiactl"
-    - pathPrefix: "/dev/nvidia-uvm"
   runAsUser:
     rule: 'MustRunAsNonRoot'
   seLinux:
@@ -1269,11 +1245,9 @@ data:
       requests:
         memory: "4Gi"
         cpu: "1000m"
-        nvidia.com/gpu: 1
       limits:
         memory: "8Gi"
         cpu: "2000m"
-        nvidia.com/gpu: 1
 ```
 
 ### **Performance Monitoring**
@@ -1288,7 +1262,7 @@ video_analyses_total = Counter('secureai_video_analyses_total', 'Total video ana
 analysis_duration = Histogram('secureai_analysis_duration_seconds', 'Analysis duration', ['analysis_type'])
 active_connections = Gauge('secureai_active_connections', 'Active WebSocket connections')
 queue_size = Gauge('secureai_analysis_queue_size', 'Analysis queue size')
-gpu_utilization = Gauge('secureai_gpu_utilization', 'GPU utilization percentage', ['gpu_id'])
+cpu_utilization = Gauge('secureai_cpu_utilization', 'CPU utilization percentage', ['instance'])
 
 # Application metrics
 http_requests_total = Counter('secureai_http_requests_total', 'Total HTTP requests', ['method', 'endpoint', 'status'])

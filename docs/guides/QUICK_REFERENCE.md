@@ -114,9 +114,9 @@ result = detect_fake('video.mp4', model_type='cnn')
 ```
 
 ### Slow processing
-- Use GPU (10x faster)
-- Use CNN model (3x faster)
+- Use CNN model (faster on CPU)
 - Reduce video resolution
+- Lower frame count / concurrent load (GPU not required)
 
 ## 📁 File Locations
 

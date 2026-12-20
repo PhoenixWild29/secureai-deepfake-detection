@@ -274,8 +274,9 @@ kubectl exec -it deployment/secureai-backend -n secureai -- ls -la /var/lib/secu
 # 3. Check AI model status
 kubectl exec -it deployment/secureai-analysis -n secureai -- curl http://localhost:8080/health
 
-# 4. Check GPU availability (if using GPU)
-kubectl exec -it deployment/secureai-analysis -n secureai -- nvidia-smi
+# 4. Check CPU/memory on the analysis pod (GPU not required)
+kubectl exec -it deployment/secureai-analysis -n secureai -- \
+  sh -c 'nproc; free -h'
 ```
 
 #### **Solutions**

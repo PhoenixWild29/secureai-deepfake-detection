@@ -37,7 +37,7 @@ Instead of:
 The inference is **already working correctly** - it's using real PyTorch models:
 - `self.model(input_tensor)` - This is real inference
 - Not simulated, just not optimized for Jetson hardware
-- Works perfectly on CPU/GPU
+- Works on CPU (GPU not required for SecureAI)
 
 ## If Message Still Shows Old Text
 

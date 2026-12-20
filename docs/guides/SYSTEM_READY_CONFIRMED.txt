@@ -146,7 +146,7 @@ If you get import errors:
 
 If processing is slow:
 1. This is normal on CPU (2-10 seconds per video)
-2. GPU would be 5-10x faster but not required
+2. CPU-only product — a GPU is not required
 3. Use CNN model for faster results
 
 ================================================================================

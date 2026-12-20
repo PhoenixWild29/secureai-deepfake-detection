@@ -14,8 +14,8 @@ Before you start, make sure you have:
 
 3. **At least 4GB of RAM** (8GB+ recommended)
 
-4. **(Optional) NVIDIA GPU** with CUDA for faster processing
-   - CPU will work but is slower
+4. **CPU only** — a GPU is not required
+   - SecureAI detection runs on CPU; do not treat CUDA/GPU as a prerequisite
 
 ## 📦 Quick Installation (3 Steps)
 
@@ -168,8 +168,7 @@ pip install -r requirements.txt
 
 ### Issue 2: "CUDA not available" warning
 
-**Solution:** This is OK! The system will use CPU. It's just slower.
-- If you have an NVIDIA GPU, install CUDA from: https://pytorch.org/
+**Solution:** Expected. SecureAI runs on CPU; a GPU is not required. You can ignore CUDA/GPU warnings.
 
 ### Issue 3: Port 5000 already in use
 
@@ -190,8 +189,8 @@ app.run(debug=True, host='0.0.0.0', port=5001)  # Use 5001 instead
 
 **Solution:** 
 - This is normal for CPU processing (can take 1-2 minutes per video)
-- Use a GPU for 5-10x faster processing
-- Reduce video length/quality for faster testing
+- A GPU is not required; reduce video length/quality for faster testing
+- Lower frame count or concurrent load if needed
 
 ## 🎓 Understanding the Results
 

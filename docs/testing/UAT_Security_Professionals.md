@@ -250,7 +250,7 @@ Validate the system's effectiveness in real-world security scenarios including t
 - **Attack Vectors**: 12 malicious samples
 
 ### Test Environment
-- **Hardware**: GPU-enabled workstation
+- **Hardware**: CPU workstation (GPU not required)
 - **Network**: Isolated test environment
 - **Access**: Admin-level system access
 - **Monitoring**: Full audit logging enabled

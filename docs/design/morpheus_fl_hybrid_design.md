@@ -1,9 +1,11 @@
 # Morpheus + Federated Learning Hybrid Design for SecureAI DeepFake Detection
 
-This document captures the architectural and implementation updates added to this repository. The goal is to detect anomalies in streaming log data using the NVIDIA Morpheus framework combined with a federated learning (FL) coordinator for privacy‑preserving model updates.
+> **Product note:** SecureAI AI inference is CPU-only. A GPU is **not required** for this product. This document describes an optional experimental Morpheus/FL design path; it is not a product requirement and must not be read as requiring NVIDIA GPUs for SecureAI detection.
+
+This document captures architectural notes for an optional anomaly-detection design using NVIDIA Morpheus with a federated learning (FL) coordinator. The supported SecureAI path uses CPU detectors and enhanced rule-based monitoring without Morpheus or a GPU.
 
 ## Overview
-* **GPU‑accelerated streaming inference:** Morpheus connects to Kafka, performs GPU preprocessing with RAPIDS, runs models on Triton Inference Server, and emits scores in real time. 
+* **Optional Morpheus streaming path:** If someone evaluates the third-party Morpheus stack separately, it may use GPU hosts. SecureAI product inference does not.
 * **Digital Fingerprinting:** Unsupervised anomaly detection workflow learns per‑entity baselines and flags deviations.
 * **Federated Learning:** A Flower‑based coordinator aggregates model deltas from edge nodes without sharing raw data.
 
@@ -50,7 +52,7 @@ Under `federated/`:
 
 ## Deployment
 * **Helm chart:** a `helm/` directory defines chart scaffolding with `Chart.yaml`, `values.yaml`, and templated deployments for Morpheus, Triton, Kafka, FL components, Prometheus and Grafana.
-* **Terraform:** `infra/` contains modules for AWS EKS and GCP GKE clusters, GPU node pools, and Helm releases.
+* **Terraform:** `infra/` contains modules for AWS EKS and GCP GKE clusters, CPU node pools, and Helm releases (no GPU required for SecureAI).
 * **CI/CD:** GitHub Actions workflows build and push containers and deploy Helm releases via OIDC‑based authentication.
 
 ---

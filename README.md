@@ -95,7 +95,7 @@ python test_enhanced_models.py --output_dir benchmark_results
 
 ### Prerequisites
 - Python 3.11+
-- PyTorch 2.7.1+ with CUDA support
+- PyTorch 2.7.1+ (CPU is sufficient; a GPU is not required)
 - Rust and Cargo (for blockchain)
 - Solana CLI
 - Anchor Framework
@@ -113,8 +113,8 @@ cd SecureAI-DeepFake-Detection
 # Install Python dependencies
 pip install -r requirements.txt
 
-# Install PyTorch with CUDA
-pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
+# Install PyTorch (CPU; no GPU required)
+pip install torch torchvision torchaudio
 
 # Install CLIP for enhanced detection
 pip install git+https://github.com/openai/CLIP.git
@@ -355,7 +355,7 @@ This implementation incorporates techniques from:
 ## 🆘 Troubleshooting
 
 ### Common Issues:
-- **CUDA not available**: Install PyTorch with CUDA support
+- **CUDA / GPU warnings**: Safe to ignore. SecureAI runs on CPU; a GPU is not required
 - **CLIP import error**: `pip install git+https://github.com/openai/CLIP.git`
 - **Dataset download failed**: Check internet connection and disk space
 - **Blockchain deployment**: Use Solana Playground for easier deployment
@@ -365,7 +365,7 @@ This implementation incorporates techniques from:
 - **Sentry errors**: Verify `SENTRY_DSN` in `.env` file
 
 ### Performance Optimization:
-- Use CUDA-enabled GPU for faster inference
+- Run on CPU (no GPU required for this product)
 - Reduce frame count for faster processing
 - Use batch processing for multiple videos
 - Enable Redis caching for faster API responses
