@@ -36,6 +36,14 @@ from secureai_shared.verify_store import (
     RequestStatus,
 )
 
+
+class _RecordingEmailSender:
+    def __init__(self) -> None:
+        self.calls: list[dict[str, object]] = []
+
+    def __call__(self, **kwargs: object) -> None:
+        self.calls.append(dict(kwargs))
+
 AUTH = {"Authorization": "Bearer dev"}
 
 _ATTESTATION_PEM = (
@@ -502,17 +510,34 @@ def test_revoke_blocks_approve_after_options(tmp_path: Path) -> None:
         assert approved.status_code in {404, 409}
 
 
-def test_clerk_mode_create_returns_503(tmp_path: Path) -> None:
+def test_clerk_mode_contact_enrollment_sends_email_without_returning_link(
+    tmp_path: Path, caplog
+) -> None:
+    """AUTH_MODE=clerk can enroll contacts; link goes only to the SMTP sender."""
+
+    import logging
+
     pem = _attestation_pem()
+    sender = _RecordingEmailSender()
+    delivery = EmailDeliveryProvider(
+        from_address="verify@secureai.example",
+        smtp_host="smtp.example.com",
+        smtp_username="smtp-user",
+        smtp_password="smtp-pass",
+        sender=sender,
+    )
     settings = make_settings(
         tmp_path,
         auth_mode="clerk",
         clerk_issuer="https://example.clerk.accounts.dev",
+        clerk_secret_key="sk_test_clerk",
         public_app_url="http://localhost:3000",
         attestation_private_key=pem,
         attestation_key_id="v1",
         quota_mode="unlimited",
         verify_delivery_provider="email",
+        verify_email_from="verify@secureai.example",
+        verify_smtp_host="smtp.example.com",
         verify_account_hmac_secret="test-verify-hmac",
         verify_callback_provider="stub",
     )
@@ -526,7 +551,7 @@ def test_clerk_mode_create_returns_503(tmp_path: Path) -> None:
         storage=FileSystemStorage(tmp_path),
         billing=billing,
         verify=verify,
-        verify_delivery=ConsoleDeliveryProvider(),
+        verify_delivery=delivery,
         verify_challenges=MemoryChallengeCache(),
     )
     app.state.attestation_key = load_attestation_key(pem, "v1")
@@ -539,18 +564,71 @@ def test_clerk_mode_create_returns_503(tmp_path: Path) -> None:
     from app.auth import require_user
 
     app.dependency_overrides[require_user] = fake_user
+    clerk_identities = MemberIdentities(
+        emails=frozenset({"user_clerk@acme.example"}),
+        phones=frozenset(),
+    )
     client = TestClient(app)
     with client:
         org = client.post("/v1/orgs", json={"name": "Clerk Org"})
         assert org.status_code == 201
         org_id = org.json()["id"]
-        contact = client.post(
-            "/v1/verify/contacts",
-            headers={"X-Org-Id": org_id},
-            json={"display_name": "CFO", "email": "cfo@example.com"},
+        with caplog.at_level(logging.INFO):
+            contact = client.post(
+                "/v1/verify/contacts",
+                headers={"X-Org-Id": org_id},
+                json={"display_name": "CFO", "email": "cfo@example.com"},
+            )
+        assert contact.status_code == 201, contact.text
+        body = contact.json()
+        delivery_view = body.get("delivery") or {}
+        assert delivery_view.get("status") == "sent"
+        assert delivery_view.get("link") is None
+        assert "/enroll/" not in contact.text
+        assert "http://localhost:3000/enroll/" not in contact.text
+        assert len(sender.calls) == 1
+        mailed = str(sender.calls[0]["body"])
+        assert "/enroll/" in mailed
+        assert "cfo@example.com" == sender.calls[0]["to"]
+        log_text = " ".join(record.getMessage() for record in caplog.records)
+        assert "/enroll/" not in log_text
+        token = mailed.rsplit("/enroll/", 1)[-1].split()[0]
+        assert token
+        assert token not in contact.text
+        assert token not in log_text
+
+        # Approval request under clerk also omits the /v/{token} link.
+        verify.complete_enrollment(
+            body["id"],
+            credential_id="cred_clerk_001",
+            public_key="dGVzdA==",
+            sign_count=0,
+            aaguid="00000000-0000-0000-0000-000000000000",
+            transports=["internal"],
         )
-        assert contact.status_code == 503
-        assert "console" in contact.json()["detail"].lower()
+        with patch(
+            "secureai_shared.verify_identity.fetch_clerk_user_identities",
+            return_value=clerk_identities,
+        ):
+            created = client.post(
+                "/v1/verify/requests",
+                headers={"X-Org-Id": org_id},
+                json={
+                    "contact_id": body["id"],
+                    "action_type": "payment",
+                    "amount": "10",
+                    "currency": "USD",
+                    "payee": "ACME",
+                    "account_number": "1111222233334444",
+                },
+            )
+        assert created.status_code == 201, created.text
+        req_delivery = (created.json().get("delivery") or {})
+        assert req_delivery.get("status") == "sent"
+        assert req_delivery.get("link") is None
+        assert "/v/" not in created.text
+        assert len(sender.calls) == 2
+        assert "/v/" in str(sender.calls[1]["body"])
 
 
 def test_approve_evidence_includes_challenge_nonce_and_receipt_verifies(tmp_path: Path) -> None:
@@ -1737,7 +1815,7 @@ def test_slack_signature_required_when_secret_configured(tmp_path: Path) -> None
 
 
 def test_slack_clerk_mode_creates_with_signed_command(tmp_path: Path) -> None:
-    """Signed Slack intake creates in AUTH_MODE=clerk; UI create stays 503."""
+    """Signed Slack intake creates in AUTH_MODE=clerk without returning /v/{token}."""
 
     import json as _json
 
@@ -1749,6 +1827,7 @@ def test_slack_clerk_mode_creates_with_signed_command(tmp_path: Path) -> None:
         verify = bootstrap.app.state.verify
         billing = bootstrap.app.state.billing
 
+    sender = _RecordingEmailSender()
     settings = make_settings(
         tmp_path,
         auth_mode="clerk",
@@ -1760,6 +1839,7 @@ def test_slack_clerk_mode_creates_with_signed_command(tmp_path: Path) -> None:
         quota_mode="unlimited",
         verify_delivery_provider="email",
         verify_email_from="verify@secureai.example",
+        verify_smtp_host="smtp.example.com",
         verify_account_hmac_secret="test-verify-hmac",
         verify_callback_provider="stub",
         slack_signing_secret="slack-secret",
@@ -1774,7 +1854,11 @@ def test_slack_clerk_mode_creates_with_signed_command(tmp_path: Path) -> None:
         storage=FileSystemStorage(tmp_path),
         billing=billing,
         verify=verify,
-        verify_delivery=EmailDeliveryProvider(from_address="verify@secureai.example"),
+        verify_delivery=EmailDeliveryProvider(
+            from_address="verify@secureai.example",
+            smtp_host="smtp.example.com",
+            sender=sender,
+        ),
         verify_challenges=MemoryChallengeCache(),
     )
     app.state.attestation_key = load_attestation_key(pem, "v1")
@@ -1793,29 +1877,6 @@ def test_slack_clerk_mode_creates_with_signed_command(tmp_path: Path) -> None:
     )
     client = TestClient(app)
     with client:
-        # Authenticated UI create remains blocked in clerk mode.
-        blocked = client.post(
-            "/v1/verify/contacts",
-            headers={"X-Org-Id": org_id},
-            json={"display_name": "Blocked", "email": "blocked@example.com"},
-        )
-        assert blocked.status_code == 503
-        assert "console" in blocked.json()["detail"].lower()
-        blocked_request = client.post(
-            "/v1/verify/requests",
-            headers={"X-Org-Id": org_id},
-            json={
-                "contact_id": contact_id,
-                "action_type": "payment",
-                "amount": "10",
-                "currency": "USD",
-                "payee": "ACME",
-                "account_number": "1111222233334444",
-            },
-        )
-        assert blocked_request.status_code == 503
-        assert "console" in blocked_request.json()["detail"].lower()
-
         body = (
             "command=%2Fsecureai-verify&team_id=T_HOME&user_id=U_MEMBER"
             "&trigger_id=trig_clerk_1"
@@ -1839,6 +1900,7 @@ def test_slack_clerk_mode_creates_with_signed_command(tmp_path: Path) -> None:
         text = created.json()["text"]
         assert "Verify request" in text
         assert "vrf_" in text
+        assert "sent to the enrolled contact" in text
         assert "/v/" not in text
         assert "http://" not in text.lower()
         assert "https://" not in text.lower()
@@ -1846,6 +1908,8 @@ def test_slack_clerk_mode_creates_with_signed_command(tmp_path: Path) -> None:
         assert len(rows) == 1
         assert rows[0].action.origin is ActionOrigin.agent
         assert rows[0].requester_user_id == "user_dev"
+        assert len(sender.calls) == 1
+        assert "/v/" in str(sender.calls[0]["body"])
 
         # contact:vct_… in text also works without relying on the contact map alone.
         body_inline = (
@@ -1892,7 +1956,7 @@ def test_email_inbound_clerk_mode_omits_approver_link(tmp_path: Path) -> None:
         phones=frozenset(),
     )
 
-    def _clerk_email_app(*, from_address: str):
+    def _clerk_email_app(*, from_address: str, smtp_host: str, sender=None):
         settings = make_settings(
             tmp_path,
             auth_mode="clerk",
@@ -1904,6 +1968,7 @@ def test_email_inbound_clerk_mode_omits_approver_link(tmp_path: Path) -> None:
             quota_mode="unlimited",
             verify_delivery_provider="email",
             verify_email_from=from_address,
+            verify_smtp_host=smtp_host,
             verify_account_hmac_secret="test-verify-hmac",
             verify_callback_provider="stub",
             email_inbound_webhook_secret="email-secret",
@@ -1924,16 +1989,34 @@ def test_email_inbound_clerk_mode_omits_approver_link(tmp_path: Path) -> None:
             storage=FileSystemStorage(tmp_path),
             billing=billing,
             verify=verify,
-            verify_delivery=EmailDeliveryProvider(from_address=from_address),
+            verify_delivery=EmailDeliveryProvider(
+                from_address=from_address,
+                smtp_host=smtp_host,
+                sender=sender,
+            ),
             verify_challenges=MemoryChallengeCache(),
         )
         app.state.attestation_key = load_attestation_key(pem, "v1")
         return TestClient(app)
 
-    for from_address, expected_status, message_id in (
-        ("verify@secureai.example", "stubbed", "<msg-clerk-stub@acme.example>"),
-        ("", "not_configured", "<msg-clerk-none@acme.example>"),
-    ):
+    cases = (
+        (
+            "verify@secureai.example",
+            "smtp.example.com",
+            _RecordingEmailSender(),
+            "sent",
+            "<msg-clerk-sent@acme.example>",
+        ),
+        (
+            "verify@secureai.example",
+            "",
+            None,
+            "not_configured",
+            "<msg-clerk-nosmtp@acme.example>",
+        ),
+        ("", "", None, "not_configured", "<msg-clerk-none@acme.example>"),
+    )
+    for from_address, smtp_host, sender, expected_status, message_id in cases:
         payload = {
             "to": "verify+acme@inbound.example",
             "from": "ap@acme.example",
@@ -1945,7 +2028,9 @@ def test_email_inbound_clerk_mode_omits_approver_link(tmp_path: Path) -> None:
         }
         raw = _json.dumps(payload).encode()
         ts, sig = _email_sign("email-secret", raw)
-        client = _clerk_email_app(from_address=from_address)
+        client = _clerk_email_app(
+            from_address=from_address, smtp_host=smtp_host, sender=sender
+        )
         with client:
             with patch(
                 "secureai_shared.verify_identity.fetch_clerk_user_identities",
@@ -1969,6 +2054,9 @@ def test_email_inbound_clerk_mode_omits_approver_link(tmp_path: Path) -> None:
         assert delivery.get("status") == expected_status
         assert "/v/" not in created.text
         assert "http://localhost:3000/v/" not in created.text
+        if sender is not None:
+            assert len(sender.calls) == 1
+            assert "/v/" in str(sender.calls[0]["body"])
 
 
 def test_slack_clerk_mode_rejects_bad_signature(tmp_path: Path) -> None:

@@ -472,31 +472,12 @@ def _rp(request: Request):
         raise HTTPException(status_code=503, detail=exc.detail) from exc
 
 
-def _require_dev_console_delivery(request: Request) -> None:
-    """Authenticated Verify create is local-only until a real delivery provider ships.
+def _require_verify_create_allowed(request: Request) -> None:
+    """Allow Verify create under console (dev) or email/twilio delivery.
 
-    Slack/email intake uses ``_require_intake_create_allowed`` instead so a signed
-    production command can create while AUTH_MODE stays clerk.
-    """
-
-    settings = request.app.state.settings
-    if settings.auth_mode == "dev" and settings.verify_delivery_provider == "console":
-        return
-    raise HTTPException(
-        status_code=503,
-        detail=(
-            "Verify create requires AUTH_MODE=dev and VERIFY_DELIVERY_PROVIDER=console "
-            "until a production delivery provider is configured"
-        ),
-    )
-
-
-def _require_intake_create_allowed(request: Request) -> None:
-    """Allow signed Slack/email intake create under clerk + email/twilio stubs.
-
-    Console delivery remains AUTH_MODE=dev only. Authenticated
-    ``POST /v1/verify/contacts`` and ``POST /v1/verify/requests`` keep the
-    stricter ``_require_dev_console_delivery`` gate.
+    Console remains AUTH_MODE=dev only and may return a copyable link.
+    Clerk / production uses ``email`` (SMTP) or ``twilio`` (SMS stub); enrollment
+    and approval links are never returned to the requester.
     """
 
     settings = request.app.state.settings
@@ -507,8 +488,9 @@ def _require_intake_create_allowed(request: Request) -> None:
     raise HTTPException(
         status_code=503,
         detail=(
-            "Verify intake create requires AUTH_MODE=dev with console delivery, "
-            "or VERIFY_DELIVERY_PROVIDER=email|twilio while AUTH_MODE=clerk"
+            "Verify create requires AUTH_MODE=dev with VERIFY_DELIVERY_PROVIDER=console, "
+            "or VERIFY_DELIVERY_PROVIDER=email|twilio (clerk-safe; links are not "
+            "returned to the requester)"
         ),
     )
 
@@ -748,7 +730,7 @@ def create_contact(
     user: Annotated[AuthContext, Depends(require_user)],
 ) -> ContactView:
     _limit_authed(request, user)
-    _require_dev_console_delivery(request)
+    _require_verify_create_allowed(request)
     org_id, role = _require_workspace(request, user)
     if role not in _MANAGERS:
         raise HTTPException(status_code=403, detail="Only owners and admins can enroll contacts")
@@ -967,7 +949,7 @@ def create_request(
     user: Annotated[AuthContext, Depends(require_user)],
 ) -> RequestView:
     _limit_authed(request, user)
-    _require_dev_console_delivery(request)
+    _require_verify_create_allowed(request)
     org_id, role = _require_workspace(request, user)
     store = request.app.state.verify
     contact = store.get_contact(body.contact_id, org_id=org_id)
@@ -1540,7 +1522,7 @@ def _create_from_intake(
     from secureai_shared.verify_integrations import IntakeParseResult
 
     assert isinstance(parsed, IntakeParseResult)
-    _require_intake_create_allowed(request)
+    _require_verify_create_allowed(request)
     if request.app.state.billing.membership(org_id, requester_user_id) is None:
         raise HTTPException(
             status_code=403,
@@ -1621,8 +1603,7 @@ def _create_from_intake(
         correlation_id=row.id,
     )
     # Never return the single-use approver bearer to the intake requester.
-    # ``_delivery_view`` already strips ``link`` unless AUTH_MODE=dev + console;
-    # clerk-mode Slack/email intake must keep that strip for stubbed delivery.
+    # ``_delivery_view`` already strips ``link`` unless AUTH_MODE=dev + console.
     return _request_view(row, _delivery_view(request, delivery))
 
 
@@ -1755,7 +1736,13 @@ async def slack_slash_verify(request: Request) -> JSONResponse:
             raise
         cache.put(dedupe_key, view.id, ttl_seconds=60 * 5)
         delivery = view.delivery
-        if delivery is not None and delivery.status in {"stubbed", "not_configured"}:
+        if delivery is not None and delivery.status == "sent":
+            delivery_note = "Approver notification sent to the enrolled contact."
+        elif delivery is not None and delivery.status in {
+            "stubbed",
+            "not_configured",
+            "failed",
+        }:
             delivery_note = (
                 f"Outbound delivery is {delivery.status}; the approver link is "
                 "not returned to the requester."
