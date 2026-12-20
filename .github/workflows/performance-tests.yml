@@ -39,19 +39,31 @@ jobs:
         pip install torch torchvision
         if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
         pip install pytest pytest-benchmark locust
+        # Rebuild API health entry point + CPU detector measured by the validator.
+        # Legacy main.py --mode=test --action=health imports archived video_processing.
+        pip install -r apps/api/requirements-dev.txt
+        pip install -e packages/shared -e packages/detector
     
     - name: Run performance validator
       run: |
         # Canonical path after scripts/ layout; fail loudly if the file is gone.
         VALIDATOR="scripts/utilities/performance_validator.py"
+        HEALTH="scripts/utilities/api_health_check.py"
         if [ ! -f "${VALIDATOR}" ]; then
           echo "performance_validator.py missing at ${VALIDATOR}"
           exit 1
         fi
-        echo "🚀 Running performance validation..."
-        python "${VALIDATOR}"
+        if [ ! -f "${HEALTH}" ]; then
+          echo "api_health_check.py missing at ${HEALTH}"
+          exit 1
+        fi
+        echo "🏥 Checking rebuild API health entry point (GET /health)..."
+        PYTHONPATH=apps/api python "${HEALTH}"
+        echo "🚀 Running performance validation (rebuild CPU detector)..."
+        PYTHONPATH=apps/api python "${VALIDATOR}"
       env:
         PERFORMANCE_TEST_MODE: 'ci'
+        DETECTOR_MODE: 'cpu'
     
     - name: Check performance targets
       run: |
