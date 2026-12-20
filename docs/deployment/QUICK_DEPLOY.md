@@ -142,7 +142,7 @@ sudo journalctl -u secureai -f
 
 ## 🆘 Need Help?
 
-- **Full Guide**: See `PRODUCTION_DEPLOYMENT_GUIDE.md`
+- **Full Guide**: See `docs/deployment/PRODUCTION_DEPLOYMENT_GUIDE.md`
 - **Troubleshooting**: Check logs with `sudo journalctl -u secureai -n 50`
 - **Docker Issues**: Check with `docker-compose logs secureai-backend`
 

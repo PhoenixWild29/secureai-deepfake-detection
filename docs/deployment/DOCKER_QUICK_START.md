@@ -13,8 +13,8 @@
 ```bash
 # On your cloud server
 git clone <your-repo-url> ~/secureai && cd ~/secureai
-chmod +x quick-deploy-docker.sh
-./quick-deploy-docker.sh
+chmod +x scripts/deployment/quick-deploy-docker.sh
+./scripts/deployment/quick-deploy-docker.sh
 ```
 
 **That's it!** The script will:

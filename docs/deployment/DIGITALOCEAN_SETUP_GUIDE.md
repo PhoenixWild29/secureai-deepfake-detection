@@ -194,7 +194,7 @@ docker --version
 docker compose version
 ```
 
-Then you're ready to deploy! See `GET_STARTED_DEPLOYMENT.md`
+Then you're ready to deploy! See `docs/setup/GET_STARTED_DEPLOYMENT.md`
 
 ---
 

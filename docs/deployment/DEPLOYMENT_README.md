@@ -126,7 +126,7 @@ cd /opt/secureai-deepfake-detection
 source .venv/bin/activate
 
 # Performance validation
-python performance_validator.py
+python scripts/utilities/performance_validator.py
 
 # Security audit
 python security_auditor.py
@@ -255,7 +255,7 @@ free -h
 ps aux --sort=-%mem | head
 
 # Reduce Gunicorn workers
-sudo nano /opt/secureai-deepfake-detection/gunicorn.conf.py
+sudo nano /opt/secureai-deepfake-detection/gunicorn_config.py
 # Set: workers = 2
 
 # Restart

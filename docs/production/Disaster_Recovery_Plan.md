@@ -1,6 +1,8 @@
 # SecureAI DeepFake Detection System
 ## Disaster Recovery & Business Continuity
 
+> **Repository note:** Commands that reference `terraform/` or `k8s/` are **illustrative**. Those directories are not present in this repository. Recover using the deploy notes and images that do exist (`deploy/`, `apps/*/Dockerfile`, database backups for your hosted Postgres).
+
 ### 🛡️ Comprehensive Disaster Recovery Strategy
 
 This document outlines the complete disaster recovery plan, backup strategies, and business continuity procedures for the SecureAI DeepFake Detection System.

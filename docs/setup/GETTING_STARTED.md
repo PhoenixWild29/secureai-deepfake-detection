@@ -38,7 +38,7 @@ pip3 install -r requirements.txt
 Run the quick start script:
 
 ```bash
-python quick_start.py
+python scripts/utilities/quick_start.py
 ```
 
 This will:
@@ -54,10 +54,10 @@ Choose one of these options:
 #### Option A: Simple Demo (Test on a Video)
 
 ```bash
-python simple_demo.py path/to/your/video.mp4
+python scripts/utilities/simple_demo.py path/to/your/video.mp4
 ```
 
-Or just run `python simple_demo.py` and select from available test videos.
+Or just run `python scripts/utilities/simple_demo.py` and select from available test videos.
 
 #### Option B: Web Interface (Recommended for Multiple Users)
 
@@ -80,7 +80,7 @@ You'll see a beautiful web interface where you can:
 If you have `sample_video.mp4` in your project folder:
 
 ```bash
-python simple_demo.py sample_video.mp4
+python scripts/utilities/simple_demo.py sample_video.mp4
 ```
 
 You'll see output like:
@@ -228,7 +228,7 @@ Now that you're set up, you can:
 
 ### 1. Test with Your Own Videos
 - Upload any video through the web interface
-- Or use: `python simple_demo.py your_video.mp4`
+- Or use: `python scripts/utilities/simple_demo.py your_video.mp4`
 
 ### 2. Train Your Own Models (Advanced)
 ```bash
@@ -239,7 +239,7 @@ python ai_model/train_enhanced.py --epochs 50
 ### 3. Batch Process Multiple Videos
 ```bash
 # Process a folder of videos
-python batch_processor.py --input_dir videos/ --output_dir results/
+python scripts/utilities/batch_processor.py --input_dir videos/ --output_dir results/
 ```
 
 ### 4. Integrate with Your App
@@ -272,8 +272,8 @@ if result['is_fake']:
 
 You're ready when you can:
 
-- [ ] Run `python quick_start.py` successfully
-- [ ] Test a video with `python simple_demo.py video.mp4`
+- [ ] Run `python scripts/utilities/quick_start.py` successfully
+- [ ] Test a video with `python scripts/utilities/simple_demo.py video.mp4`
 - [ ] Access the web interface at http://localhost:5000
 - [ ] Upload and analyze a video through the web UI
 - [ ] View results and understand the metrics
@@ -298,12 +298,12 @@ You're ready when you can:
 
 Run this to start:
 ```bash
-python quick_start.py
+python scripts/utilities/quick_start.py
 ```
 
 Or dive right into testing:
 ```bash
-python simple_demo.py sample_video.mp4
+python scripts/utilities/simple_demo.py sample_video.mp4
 ```
 
 

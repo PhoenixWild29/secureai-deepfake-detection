@@ -120,7 +120,7 @@ The script will show you the results. You should see:
 | File | Purpose |
 |------|---------|
 | `.env` | Environment variables |
-| `gunicorn.conf.py` | Application server config |
+| `gunicorn_config.py` | Application server config |
 | `nginx.conf` | Web server config |
 | `secureai.service` | Systemd service config |
 | `compliance_config.yaml` | Compliance settings |
@@ -175,7 +175,7 @@ cd /opt/secureai-deepfake-detection
 source .venv/bin/activate
 
 # Performance validation
-python performance_validator.py
+python scripts/utilities/performance_validator.py
 
 # Security audit
 python security_auditor.py

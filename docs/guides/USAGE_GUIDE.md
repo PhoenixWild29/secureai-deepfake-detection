@@ -20,7 +20,7 @@ This guide covers everything you need to know to use the deepfake detection syst
 ### Method 1: Interactive Quick Start (Easiest)
 
 ```bash
-python quick_start.py
+python scripts/utilities/quick_start.py
 ```
 
 This interactive script will:
@@ -35,10 +35,10 @@ This interactive script will:
 
 ```bash
 # Test a specific video
-python simple_demo.py path/to/video.mp4
+python scripts/utilities/simple_demo.py path/to/video.mp4
 
 # Or run without arguments to select from available videos
-python simple_demo.py
+python scripts/utilities/simple_demo.py
 ```
 
 **Best for:** Quick tests, single videos, command-line users
@@ -216,7 +216,7 @@ GET /api/result/<analysis_id>
 python -c "from ai_model.detect import detect_fake; print(detect_fake('video.mp4'))"
 
 # Using simple demo
-python simple_demo.py video.mp4
+python scripts/utilities/simple_demo.py video.mp4
 ```
 
 ### Specify Model Type
@@ -254,13 +254,13 @@ for model, result in results.items():
 
 ```bash
 # Process entire folder
-python batch_processor.py --input_dir videos/ --output_dir results/
+python scripts/utilities/batch_processor.py --input_dir videos/ --output_dir results/
 
 # With specific model
-python batch_processor.py --input_dir videos/ --model_type enhanced
+python scripts/utilities/batch_processor.py --input_dir videos/ --model_type enhanced
 
 # Generate report
-python batch_processor.py --input_dir videos/ --generate_report
+python scripts/utilities/batch_processor.py --input_dir videos/ --generate_report
 ```
 
 ### Programmatic Batch Processing
@@ -587,7 +587,7 @@ def scan_video_library(library_path):
 
 3. **Batch processing**: Process multiple videos efficiently
    ```bash
-   python batch_processor.py --input_dir videos/ --workers 4
+   python scripts/utilities/batch_processor.py --input_dir videos/ --workers 4
    ```
 
 ### Accuracy Improvements

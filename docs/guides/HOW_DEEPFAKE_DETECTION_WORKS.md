@@ -226,7 +226,7 @@ The code references these standard benchmarks:
 
 **Training Code Available**:
 - `ai_model/train_enhanced.py` - Enhanced trainer
-- `train_resnet.py` - ResNet-specific trainer
+- `scripts/utilities/train_resnet.py` - ResNet-specific trainer
 - `ai_model/deepfake_classifier.py` - Training functions
 
 **Training Process** (if needed):
@@ -281,7 +281,7 @@ The code references these standard benchmarks:
 
 ```bash
 # Run benchmark tests
-python test_enhanced_models.py --output_dir benchmark_results
+python scripts/test/test_enhanced_models.py --output_dir benchmark_results
 
 # Check accuracy metrics
 cat benchmark_results/metrics.json

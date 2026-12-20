@@ -538,7 +538,7 @@ cd /opt/secureai-deepfake-detection
 source .venv/bin/activate
 
 # Run performance validation
-python performance_validator.py
+python scripts/utilities/performance_validator.py
 
 # Expected output:
 # ✅ Detection accuracy: >95%
@@ -700,7 +700,7 @@ sudo -u www-data /opt/secureai-deepfake-detection/.venv/bin/pip check
 # Test manual startup
 cd /opt/secureai-deepfake-detection
 source .venv/bin/activate
-gunicorn -c gunicorn.conf.py wsgi:app
+gunicorn -c gunicorn_config.py wsgi:app
 ```
 
 ### **Issue 2: Database Connection Errors**
@@ -727,7 +727,7 @@ free -m
 ps aux --sort=-%mem | head -10
 
 # Reduce Gunicorn workers
-nano /opt/secureai-deepfake-detection/gunicorn.conf.py
+nano /opt/secureai-deepfake-detection/gunicorn_config.py
 # Set: workers = 2
 
 # Restart service

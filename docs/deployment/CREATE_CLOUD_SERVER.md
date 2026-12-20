@@ -167,7 +167,7 @@ docker --version
 docker compose version
 ```
 
-Then follow `GET_STARTED_DEPLOYMENT.md` to deploy your app!
+Then follow `docs/setup/GET_STARTED_DEPLOYMENT.md` to deploy your app!
 
 ---
 
@@ -265,5 +265,5 @@ Before moving to deployment:
 
 **Once you have your server and can connect to it, you're ready to deploy your app!**
 
-See `GET_STARTED_DEPLOYMENT.md` for the next steps.
+See `docs/setup/GET_STARTED_DEPLOYMENT.md` for the next steps.
 

@@ -85,10 +85,10 @@ python ai_model/train_enhanced.py --use_laa --use_clip --no_dm_aware
 ### Benchmark Models:
 ```bash
 # Test enhanced models on multiple datasets
-python test_enhanced_models.py --test_datasets datasets/val datasets/test
+python scripts/test/test_enhanced_models.py --test_datasets datasets/val datasets/test
 
 # Compare model performance
-python test_enhanced_models.py --output_dir benchmark_results
+python scripts/test/test_enhanced_models.py --output_dir benchmark_results
 ```
 
 ## 🔧 Installation & Setup
@@ -198,18 +198,20 @@ python api.py
 ### Batch Processing
 ```bash
 # Process multiple videos
-python batch_processor.py --input_dir videos/ --output_dir results/
+python scripts/utilities/batch_processor.py --input_dir videos/ --output_dir results/
 
 # Generate analytics report
-python batch_processor.py --generate_report
+python scripts/utilities/batch_processor.py --generate_report
 ```
 
 ## 🏗️ Project Structure
 
 ```
 SecureAI-DeepFake-Detection/
+├── apps/                       # Rebuild product (API, web, worker)
+├── packages/                   # shared + CPU detector packages
 ├── ai_model/
-│   ├── enhanced_detector.py     # 🚀 Ensemble detection model
+│   ├── enhanced_detector.py     # Ensemble detection model (legacy)
 │   ├── deepfake_classifier.py   # CNN-based detection
 │   ├── train_enhanced.py        # Advanced training script
 │   └── detect.py               # Unified detection interface
@@ -222,25 +224,26 @@ SecureAI-DeepFake-Detection/
 │   ├── sentry_config.py        # Sentry error tracking
 │   └── logging_config.py       # Structured logging
 ├── performance/
-│   └── cache_manager.py        # Redis caching
+│   └── caching.py              # Redis caching helpers
 ├── datasets/
 │   ├── advanced_datasets.py     # Dataset management
-│   ├── data.yaml               # Dataset configuration
-│   └── unified_deepfake/       # Combined dataset structure
+│   └── data.yaml               # Dataset configuration
 ├── blockchain/
 │   └── programs/secure-ai-detector/  # Solana smart contract
-├── secureai-guardian/          # React frontend
-│   ├── components/             # React components
-│   ├── services/               # Frontend services
-│   └── package.json           # Frontend dependencies
-├── static/templates/
-│   ├── index.html              # Web interface
-│   └── analytics.html          # Results dashboard
-├── api.py                      # Flask REST API
-├── realtime_analysis.py        # Real-time video analysis
-├── batch_processor.py          # Batch video processing
-├── test_enhanced_models.py     # Model benchmarking
-├── requirements.txt            # Python dependencies
+├── secureai-guardian/          # Legacy Vite frontend
+├── apps/web/                   # Rebuild Next.js Guardian
+├── templates/
+│   └── index.html              # Legacy web template
+├── scripts/
+│   ├── utilities/batch_processor.py
+│   ├── test/test_enhanced_models.py
+│   └── deployment/deploy-production.sh
+├── deploy/
+│   ├── local/docker-compose.yml
+│   ├── railway/README.md
+│   └── vercel/README.md
+├── api.py                      # Legacy Flask REST API
+├── requirements.txt            # Legacy Python dependencies
 └── README.md
 ```
 
@@ -282,7 +285,7 @@ print(f"Stored on blockchain: {tx_hash}")
 ### Redis Caching
 - **Purpose**: Performance optimization, API response caching
 - **Status**: Optional but recommended for production
-- **Setup**: See `QUICK_SETUP_REDIS.md` or `REDIS_SETUP_COMPLETE.md`
+- **Setup**: See `docs/setup/QUICK_SETUP_REDIS.md` or `docs/infrastructure/REDIS_SETUP_COMPLETE.md`
 
 ### PostgreSQL Database
 - **Purpose**: Persistent storage for analysis results and user data
@@ -297,7 +300,7 @@ print(f"Stored on blockchain: {tx_hash}")
 ### Sentry Error Tracking
 - **Purpose**: Real-time error monitoring and performance tracking
 - **Status**: Optional but recommended for production
-- **Setup**: See `STEP4_SENTRY_SETUP.md` or `SENTRY_QUICK_SETUP.md`
+- **Setup**: See `docs/infrastructure/STEP4_SENTRY_SETUP.md` or `docs/infrastructure/SENTRY_QUICK_SETUP.md`
 
 **All services are optional** - the application works without them but provides enhanced features when configured.
 
@@ -305,32 +308,32 @@ print(f"Stored on blockchain: {tx_hash}")
 
 ### Run Comprehensive Tests:
 ```bash
-# Test all components
-python test_system.py
+# Legacy component smoke tests
+python scripts/test/test_system.py
 
 # Test enhanced models
-python test_enhanced_models.py
+python scripts/test/test_enhanced_models.py
 
-# Test API endpoints
-python test_api.py
+# Test API helpers
+python scripts/test/test_api.py
 ```
 
 ### Validate on Custom Videos:
 ```bash
 # Test single video
-python -c "from detect import detect_fake; print(detect_fake('your_video.mp4', model_type='enhanced'))"
+python -c "from ai_model.detect import detect_fake; print(detect_fake('your_video.mp4', model_type='enhanced'))"
 
 # Batch test directory
-python batch_processor.py --input_dir your_videos/ --model_type enhanced
+python scripts/utilities/batch_processor.py --input_dir your_videos/ --model_type enhanced
 ```
 
 ## 🤝 Contributing
 
 ### Adding New Detection Techniques:
-1. Implement detector class in `enhanced_detector.py`
+1. Implement detector class in `ai_model/enhanced_detector.py`
 2. Add to `EnsembleDetector` class
 3. Update training script if needed
-4. Add tests in `test_enhanced_models.py`
+4. Add tests in `scripts/test/test_enhanced_models.py`
 
 ### Adding New Datasets:
 1. Add dataset handler in `datasets/advanced_datasets.py`
@@ -372,17 +375,17 @@ This implementation incorporates techniques from:
 - Use S3 for scalable cloud storage
 
 ### Production Deployment:
-- **🌐 NEW TO CLOUD?**: See `CREATE_CLOUD_SERVER.md` - How to create a cloud server (DigitalOcean, AWS, etc.)
-- **🐳 QUICK START**: See `DOCKER_QUICK_START.md` - Get running in 5 minutes
-- **📚 GET STARTED**: See `GET_STARTED_DEPLOYMENT.md` - Complete step-by-step deployment guide
-- **📖 FILES EXPLAINED**: See `DEPLOYMENT_FILES_EXPLAINED.md` - Understand what each file does
-- **🚀 FULL GUIDE**: See `PRODUCTION_DEPLOYMENT_GUIDE.md` for complete production deployment guide
+- **🌐 NEW TO CLOUD?**: See `docs/deployment/CREATE_CLOUD_SERVER.md`
+- **🐳 QUICK START**: See `docs/deployment/DOCKER_QUICK_START.md`
+- **📚 GET STARTED**: See `docs/setup/GET_STARTED_DEPLOYMENT.md`
+- **📖 FILES EXPLAINED**: See `docs/deployment/DEPLOYMENT_FILES_EXPLAINED.md`
+- **🚀 FULL GUIDE**: See `docs/deployment/PRODUCTION_DEPLOYMENT_GUIDE.md`
 - **Docker Deployment**: Use `docker-compose.prod.yml` for containerized deployment
-- **VPS/Cloud Deployment**: Use `deploy-production.sh` for automated server setup
-- **Cloud Providers**: AWS, GCP, Azure deployment instructions included
-- See `PRODUCTION_READINESS_ROADMAP.md` for production readiness checklist
-- See `HTTPS_SETUP_GUIDE.md` for SSL/HTTPS configuration
-- See `PRODUCTION_SETUP_COMPLETE.md` for deployment checklist
-- **Windows Development**: See `WINDOWS_SERVICE_SETUP.md` for local development (NOT for production)
+- **VPS/Cloud Deployment**: Use `scripts/deployment/deploy-production.sh`
+- See `docs/production/PRODUCTION_READINESS_ROADMAP.md` for production readiness checklist
+- See `docs/infrastructure/HTTPS_SETUP_GUIDE.md` for SSL/HTTPS configuration
+- Historical checklists: `archive/completed/PRODUCTION_SETUP_COMPLETE.md`
+- **Windows Development**: See `docs/setup/WINDOWS_SERVICE_SETUP.md` (NOT for production)
+- Rebuild product notes: `README.rebuild.md`, `AGENTS.md`, `deploy/railway/README.md`, `deploy/vercel/README.md`
 
 For more help, check the [Issues](issues) page or create a new issue.

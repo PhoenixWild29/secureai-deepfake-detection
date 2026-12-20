@@ -50,7 +50,7 @@ docker exec secureai-backend python3 /app/verify_resnet50_benchmark.py
 - ⚠️ **Action required**: Model needs training on deepfake datasets
 - Steps to train:
   1. Prepare training data in `datasets/train/real/` and `datasets/train/fake/`
-  2. Run training script: `python train_resnet.py --epochs 50 --batch_size 32`
+  2. Run training script: `python scripts/utilities/train_resnet.py --epochs 50 --batch_size 32`
   3. Re-run verification after training
 
 ## Output File

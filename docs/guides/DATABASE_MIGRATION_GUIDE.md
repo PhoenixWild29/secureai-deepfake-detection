@@ -80,7 +80,7 @@ This will:
 
 ## Step 7: Update API to Use Database
 
-The API needs to be updated to use database sessions instead of file operations. See `database/api_integration_example.py` for reference.
+The API needs to be updated to use database sessions instead of file operations. There is no `database/api_integration_example.py` in this repository; use `database/db_session.py` and `database/models.py` as the integration reference.
 
 ## Verification
 

@@ -255,8 +255,8 @@ docker stats
 ```bash
 # Full deployment in one go (automated script - RECOMMENDED)
 git clone <repo> ~/secureai && cd ~/secureai
-chmod +x quick-deploy-docker.sh
-./quick-deploy-docker.sh
+chmod +x scripts/deployment/quick-deploy-docker.sh
+./scripts/deployment/quick-deploy-docker.sh
 
 # OR manual deployment:
 cd secureai-guardian && npm install && npm run build && cd ..
