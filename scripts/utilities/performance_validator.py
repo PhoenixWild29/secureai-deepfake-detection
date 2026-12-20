@@ -3,18 +3,29 @@
 Performance Validator for SecureAI DeepFake Detection System
 
 Measures the rebuild CPU detector (packages/detector) against the stated
-targets. Targets are not lowered here:
+targets for this CPU-only product / CPU-only runners:
 
-- 95% detection accuracy
+- 95% synthetic fixture accuracy (fixture check only; not labeled deepfake accuracy)
 - <100ms per frame processing
 - ≥10 videos per minute throughput
-- system throughput and resource utilization
+- memory ≤8GB
+- false-positive rate ≤0.05
+- end-to-end ≤30s
+- concurrent ≥10
+- system uptime 99.9% (target retained; not measured in this script)
 
-Accuracy is fixture classification for the rebuild heuristic (synthetic
-flat clips labeled real; high-frequency noise labeled fake). That matches
+GPU efficiency is not a performance target here. There is no GPU access on
+the weekly ubuntu-latest runners, and packages/detector has no GPU path
+(DETECTOR_MODE=cpu|stub). Do not require, gate on, or present GPU efficiency
+as a required target. Optional measured GPU utilization may be recorded when
+a device exists; never fake a GPU reading.
+
+Accuracy is a synthetic fixture check for the rebuild heuristic (flat clips
+labeled real; high-frequency noise labeled fake). That matches
 packages/detector unit tests. It is not a Celeb-DF++ / FaceForensics++
-benchmark; README.rebuild.md says the CPU detector has no published
-labeled-set accuracy.
+benchmark and must not be quoted as labeled deepfake accuracy;
+README.rebuild.md says the CPU detector has no published labeled-set
+accuracy.
 """
 
 from __future__ import annotations
@@ -46,13 +57,13 @@ class PerformanceValidator:
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(exist_ok=True)
 
-        # Performance targets — do not lower, remove, or bypass.
+        # Performance targets for CPU-only validation. GPU efficiency is omitted
+        # on purpose: runners have no GPUs and this product has no GPU path.
         self.targets = {
-            "detection_accuracy": 0.95,  # 95%
+            "detection_accuracy": 0.95,  # 95% synthetic fixture check
             "frame_processing_time": 0.100,  # 100ms
             "system_throughput": 10,  # videos per minute
             "memory_usage": 8 * 1024 * 1024 * 1024,  # 8GB in bytes
-            "gpu_efficiency": 0.80,  # 80%
             "false_positive_rate": 0.05,  # 5%
             "end_to_end_processing": 30,  # 30 seconds per video
             "concurrent_processing": 10,  # 10 simultaneous videos
@@ -124,8 +135,13 @@ class PerformanceValidator:
             "measurement": {
                 "mode": "rebuild_cpu_detector",
                 "accuracy_basis": (
-                    "synthetic fixture labels (flat→real, noise→fake); "
-                    "not a labeled deepfake benchmark"
+                    "synthetic fixture check only (flat→real, noise→fake); "
+                    "not labeled deepfake accuracy"
+                ),
+                "gpu_efficiency_required": False,
+                "gpu_efficiency_note": (
+                    "GPU efficiency is not a performance target for this "
+                    "CPU-only validation (no GPU access on runners)."
                 ),
             },
         }
@@ -234,11 +250,11 @@ class PerformanceValidator:
         return fixtures
 
     def run_accuracy_validation(self) -> Dict[str, Any]:
-        """Run accuracy validation against rebuild detector fixtures."""
-        self.logger.info("🎯 Starting Accuracy Validation...")
+        """Run synthetic fixture accuracy check against rebuild detector fixtures."""
+        self.logger.info("🎯 Starting Synthetic Fixture Accuracy Check...")
         self.logger.info(
-            "  Accuracy basis: synthetic fixture labels for packages/detector "
-            "(flat→real, high-frequency noise→fake). Not a labeled deepfake benchmark."
+            "  Accuracy basis: synthetic fixture check only for packages/detector "
+            "(flat→real, high-frequency noise→fake). Not labeled deepfake accuracy."
         )
 
         accuracy_results: Dict[str, Any] = {
@@ -289,7 +305,8 @@ class PerformanceValidator:
                 else "failed"
             )
             self.logger.info(
-                f"✅ Accuracy validation completed: {test_results['overall_accuracy']:.2%}"
+                f"✅ Synthetic fixture accuracy check completed: "
+                f"{test_results['overall_accuracy']:.2%}"
             )
 
         except Exception as e:
@@ -605,10 +622,16 @@ class PerformanceValidator:
 
         try:
             detect_video = self._import_detector()
-            self.logger.info("  📈 Monitoring RSS/CPU (and GPU if present) during detect_video...")
+            self.logger.info(
+                "  📈 Monitoring RSS/CPU during detect_video "
+                "(GPU efficiency is not a required target)..."
+            )
             with tempfile.TemporaryDirectory(prefix="secureai-perf-res-") as tmp:
                 test_results = self.measure_resources(detect_video, Path(tmp))
 
+            memory_ok = test_results["peak_memory"] <= self.targets["memory_usage"]
+
+            # Record measured GPU utilization when present; never require it.
             monitoring_results["metrics"] = {
                 "memory_usage": test_results["memory_usage"],
                 "cpu_usage": test_results["cpu_usage"],
@@ -621,30 +644,16 @@ class PerformanceValidator:
             }
 
             monitoring_results["target_achievement"] = {
-                "memory_target_met": test_results["peak_memory"]
-                <= self.targets["memory_usage"],
-                "gpu_efficiency_met": test_results["gpu_usage"]
-                >= self.targets["gpu_efficiency"],
-                "overall_target_met": (
-                    test_results["peak_memory"] <= self.targets["memory_usage"]
-                    and test_results["gpu_usage"] >= self.targets["gpu_efficiency"]
-                ),
+                "memory_target_met": memory_ok,
+                # Resource pass/fail is memory only for this CPU-only product.
+                "overall_target_met": memory_ok,
             }
 
-            monitoring_results["status"] = (
-                "passed"
-                if monitoring_results["target_achievement"]["overall_target_met"]
-                else "failed"
-            )
-            if not test_results["gpu_available"]:
-                self.logger.warning(
-                    "⚠️  No GPU device available. Rebuild detector is CPU-only; "
-                    f"gpu_usage={test_results['gpu_usage']:.2f} vs target "
-                    f"{self.targets['gpu_efficiency']:.2f}. Resource target fails honestly."
-                )
+            monitoring_results["status"] = "passed" if memory_ok else "failed"
             self.logger.info(
                 f"✅ Resource monitoring completed: "
-                f"{test_results['peak_memory']/(1024**3):.1f}GB peak memory"
+                f"{test_results['peak_memory']/(1024**3):.1f}GB peak memory; "
+                f"memory_target={'PASS' if memory_ok else 'FAIL'}"
             )
 
         except Exception as e:
@@ -770,27 +779,37 @@ class PerformanceValidator:
             sum(target_scores.values()) / len(target_scores) if target_scores else 0
         )
 
+        memory_met = bool(
+            results.get("resource", {})
+            .get("target_achievement", {})
+            .get("memory_target_met", False)
+        )
+        critical_targets_met = {
+            "accuracy_target": results.get("accuracy", {})
+            .get("target_achievement", {})
+            .get("overall_target_met", False),
+            "speed_target": results.get("speed", {})
+            .get("target_achievement", {})
+            .get("overall_target_met", False),
+            "concurrent_target": results.get("concurrent", {})
+            .get("target_achievement", {})
+            .get("overall_target_met", False),
+            "memory_target": memory_met,
+        }
+
         report["performance_report"]["overall_assessment"] = {
             "overall_status": "passed" if all_passed else "failed",
             "target_achievement_rate": overall_target_achievement,
-            "critical_targets_met": {
-                "accuracy_target": results.get("accuracy", {})
-                .get("target_achievement", {})
-                .get("overall_target_met", False),
-                "speed_target": results.get("speed", {})
-                .get("target_achievement", {})
-                .get("overall_target_met", False),
-                "concurrent_target": results.get("concurrent", {})
-                .get("target_achievement", {})
-                .get("overall_target_met", False),
-                "resource_target": results.get("resource", {})
-                .get("target_achievement", {})
-                .get("overall_target_met", False),
-            },
+            "critical_targets_met": critical_targets_met,
             "performance_summary": {
+                "synthetic_fixture_accuracy": results.get("accuracy", {})
+                .get("metrics", {})
+                .get("overall_accuracy", 0),
+                # Keep legacy key for report consumers; same fixture value.
                 "detection_accuracy": results.get("accuracy", {})
                 .get("metrics", {})
                 .get("overall_accuracy", 0),
+                "accuracy_label": "synthetic_fixture_check_only",
                 "frame_processing_time": results.get("speed", {})
                 .get("metrics", {})
                 .get("average_frame_time", 0),
@@ -800,6 +819,9 @@ class PerformanceValidator:
                 "peak_memory_usage": results.get("resource", {})
                 .get("metrics", {})
                 .get("peak_memory", 0),
+                "false_positive_rate": results.get("accuracy", {})
+                .get("metrics", {})
+                .get("false_positive_rate", 0),
             },
         }
 
@@ -808,44 +830,26 @@ class PerformanceValidator:
                 "Performance targets not fully met. Review failed tests and optimize system performance."
             )
 
-        if not report["performance_report"]["overall_assessment"]["critical_targets_met"][
-            "accuracy_target"
-        ]:
+        if not critical_targets_met["accuracy_target"]:
             report["performance_report"]["recommendations"].append(
-                "Detection accuracy below 95% target on rebuild detector fixtures."
+                "Synthetic fixture accuracy below 95% target (fixture check only; "
+                "not labeled deepfake accuracy)."
             )
 
-        if not report["performance_report"]["overall_assessment"]["critical_targets_met"][
-            "speed_target"
-        ]:
+        if not critical_targets_met["speed_target"]:
             report["performance_report"]["recommendations"].append(
                 "Processing speed or throughput below target for rebuild detect_video."
             )
 
-        if not report["performance_report"]["overall_assessment"]["critical_targets_met"][
-            "concurrent_target"
-        ]:
+        if not critical_targets_met["concurrent_target"]:
             report["performance_report"]["recommendations"].append(
                 "Concurrent processing below target. Consider system architecture improvements."
             )
 
-        if not report["performance_report"]["overall_assessment"]["critical_targets_met"][
-            "resource_target"
-        ]:
-            gpu_available = (
-                results.get("resource", {}).get("metrics", {}).get("gpu_available", True)
+        if not memory_met:
+            report["performance_report"]["recommendations"].append(
+                "Memory target not met. Consider memory optimization or hardware scaling."
             )
-            if not gpu_available:
-                report["performance_report"]["recommendations"].append(
-                    "GPU efficiency target (≥80%) cannot be met: no GPU device and the "
-                    "rebuild detector is CPU-only (DETECTOR_MODE=cpu). Memory target is "
-                    "still evaluated. Do not lower the GPU target here; decide separately "
-                    "whether a CPU product should keep a GPU efficiency gate."
-                )
-            else:
-                report["performance_report"]["recommendations"].append(
-                    "Resource utilization above targets. Consider memory optimization or hardware scaling."
-                )
 
         if all_passed and overall_target_achievement >= 0.8:
             report["performance_report"]["deployment_readiness"] = "approved"
@@ -897,7 +901,13 @@ class PerformanceValidator:
 
         print("\n📈 Key Performance Metrics:")
         summary = assessment["performance_summary"]
-        print(f"  • Detection Accuracy: {summary['detection_accuracy']:.2%}")
+        fixture_acc = summary.get(
+            "synthetic_fixture_accuracy", summary.get("detection_accuracy", 0)
+        )
+        print(
+            f"  • Synthetic Fixture Accuracy: {fixture_acc:.2%} "
+            "(fixture check only; not labeled deepfake accuracy)"
+        )
         print(
             f"  • Frame Processing Time: {summary['frame_processing_time']*1000:.1f}ms"
         )
@@ -905,6 +915,8 @@ class PerformanceValidator:
         print(
             f"  • Peak Memory Usage: {summary['peak_memory_usage']/(1024**3):.1f}GB"
         )
+        if "false_positive_rate" in summary:
+            print(f"  • False-Positive Rate: {summary['false_positive_rate']:.2%}")
 
         print("\n✅ Critical Targets Status:")
         targets = assessment["critical_targets_met"]
@@ -969,12 +981,17 @@ def main() -> None:
     """Main execution function"""
     print("🚀 SecureAI DeepFake Detection System - Performance Validator")
     print("=" * 70)
-    print("🎯 Validating Performance Targets:")
-    print("  • Detection Accuracy: ≥95%")
+    print("🎯 Validating Performance Targets (CPU-only; no GPU efficiency gate):")
+    print(
+        "  • Synthetic Fixture Accuracy: ≥95% "
+        "(fixture check only; not labeled deepfake accuracy)"
+    )
     print("  • Frame Processing: <100ms per frame")
     print("  • System Throughput: ≥10 videos/minute")
     print("  • Memory Usage: <8GB RAM")
-    print("  • GPU Efficiency: >80%")
+    print("  • False-Positive Rate: ≤5%")
+    print("  • End-to-End Video: ≤30s")
+    print("  • Concurrent Videos: ≥10")
     print("🔬 Measurement: rebuild packages/detector (cpu), not RNG simulation")
     print("=" * 70)
 
