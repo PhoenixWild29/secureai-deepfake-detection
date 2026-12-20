@@ -75,11 +75,11 @@ jobs:
         echo "- Frame processing: ≤100ms per frame"
         echo "- Throughput: ≥10 videos/minute"
         echo "- Memory: ≤8GB (exit gate)"
-        echo "- GPU efficiency: ≥0.80 (target unchanged; measured and reported;"
-        echo "  not an exit gate for the CPU-only rebuild detector)"
+        echo "- GPU efficiency: ≥0.80 when a GPU is present (target unchanged);"
+        echo "  not applicable when no GPU is available (CPU-only workaround)"
         echo "- Concurrent: ≥10"
         echo ""
-        echo "See performance_validator.py output for measured GPU value and target_met"
+        echo "See performance_validator.py for measured GPU value and N/A vs met status"
     
     - name: Upload performance results
       uses: actions/upload-artifact@v7

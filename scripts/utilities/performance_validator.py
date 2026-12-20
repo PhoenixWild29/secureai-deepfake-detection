@@ -21,16 +21,16 @@ benchmark and must not be quoted as labeled deepfake accuracy;
 README.rebuild.md says the CPU detector has no published labeled-set
 accuracy.
 
-GPU efficiency gate decision (CPU-only detector):
+GPU efficiency policy (CPU-only detector / no GPU access):
 packages/detector has no GPU path (DETECTOR_MODE=cpu|stub; no CUDA weights).
-The weekly workflow runs on GitHub ubuntu-latest, which has no GPU. Decision:
-keep the target value at 0.80 unchanged, always measure and report GPU
-utilization (0.0 when unavailable or unused), and state plainly whether the
-GPU target was met. Unmet GPU efficiency makes overall status FAILED, lowers
-target achievement below 100%, and blocks deployment_readiness=approved —
-failures are not hidden. For this CPU-only product, GPU efficiency still does
-not gate the process exit code; memory and the other exit gates do. Do not
-fake GPU usage.
+There is no GPU access on the weekly ubuntu-latest runners. Keep the stored
+target value at 0.80 unchanged. Always record measured utilization (0.0 when
+no device is present — never faked). When no GPU is available, GPU efficiency
+is not applicable to the CPU-only run: it is excluded from overall status,
+target achievement, and deployment readiness, and the report states N/A
+clearly while still showing the measured value. When a GPU is present,
+efficiency is compared against 0.80 and counted. GPU efficiency never gates
+process exit for this CPU product; memory and the other exit gates do.
 """
 
 from __future__ import annotations
@@ -147,11 +147,13 @@ class PerformanceValidator:
                     "target": 0.80,
                     "target_lowered": False,
                     "gates_exit_for_cpu_detector": False,
+                    "not_applicable_without_gpu": True,
                     "rationale": (
-                        "Rebuild detector is CPU-only (no GPU weights). "
-                        "Measure and report GPU utilization honestly; "
-                        "do not fail the CPU product exit code on GPU "
-                        "efficiency when the product under test cannot use a GPU."
+                        "No GPU access for this CPU-only product/runners. "
+                        "When no GPU is present, treat GPU efficiency as N/A "
+                        "(exclude from overall pass/fail) while still reporting "
+                        "measured=0.0. When a GPU is present, compare to 0.80. "
+                        "Never fake utilization; never lower the 0.80 target."
                     ),
                 },
             },
@@ -637,11 +639,18 @@ class PerformanceValidator:
                 test_results = self.measure_resources(detect_video, Path(tmp))
 
             memory_ok = test_results["peak_memory"] <= self.targets["memory_usage"]
-            gpu_met = (
-                test_results["gpu_usage"] >= self.targets["gpu_efficiency"]
-            )
-            # CPU-only product: GPU efficiency stays visible but does not gate exit.
+            gpu_available = bool(test_results["gpu_available"])
+            gpu_applicable = gpu_available
+            # CPU-only / no-GPU workaround: N/A when no device; compare when present.
             gpu_gates_exit = False
+            if gpu_applicable:
+                gpu_met = (
+                    test_results["gpu_usage"] >= self.targets["gpu_efficiency"]
+                )
+                gpu_status = "met" if gpu_met else "NOT met"
+            else:
+                gpu_met = None
+                gpu_status = "not_applicable"
 
             monitoring_results["metrics"] = {
                 "memory_usage": test_results["memory_usage"],
@@ -651,12 +660,15 @@ class PerformanceValidator:
                 "network_io": test_results["network_io"],
                 "peak_memory": test_results["peak_memory"],
                 "average_memory": test_results["average_memory"],
-                "gpu_available": test_results["gpu_available"],
+                "gpu_available": gpu_available,
+                "gpu_efficiency_applicable": gpu_applicable,
                 "gpu_efficiency_target": self.targets["gpu_efficiency"],
+                "gpu_efficiency_status": gpu_status,
             }
 
             monitoring_results["target_achievement"] = {
                 "memory_target_met": memory_ok,
+                "gpu_efficiency_applicable": gpu_applicable,
                 "gpu_efficiency_met": gpu_met,
                 "gpu_efficiency_gates_exit": gpu_gates_exit,
                 # Exit gate for resources is memory only on the CPU detector.
@@ -665,19 +677,19 @@ class PerformanceValidator:
 
             monitoring_results["status"] = "passed" if memory_ok else "failed"
 
-            gpu_met_label = "met" if gpu_met else "NOT met"
-            self.logger.info(
-                f"  GPU efficiency: measured={test_results['gpu_usage']:.2f}, "
-                f"target>={self.targets['gpu_efficiency']:.2f}, "
-                f"{gpu_met_label}; gates_exit={gpu_gates_exit} "
-                f"(CPU-only detector; value reported, not faked)."
-            )
-            if not test_results["gpu_available"]:
-                self.logger.warning(
-                    "⚠️  No GPU device available. Rebuild detector is CPU-only; "
-                    f"gpu_usage={test_results['gpu_usage']:.2f} vs target "
-                    f"{self.targets['gpu_efficiency']:.2f} ({gpu_met_label}). "
-                    "GPU target unchanged; does not gate exit for this product."
+            if gpu_applicable:
+                self.logger.info(
+                    f"  GPU efficiency: measured={test_results['gpu_usage']:.2f}, "
+                    f"target>={self.targets['gpu_efficiency']:.2f}, "
+                    f"{gpu_status}; gates_exit={gpu_gates_exit} "
+                    "(GPU present; value reported, not faked)."
+                )
+            else:
+                self.logger.info(
+                    "  GPU efficiency: not applicable — no GPU available "
+                    f"(measured={test_results['gpu_usage']:.2f}, "
+                    f"target>={self.targets['gpu_efficiency']:.2f} unchanged; "
+                    "excluded from overall status for this CPU-only run)."
                 )
             self.logger.info(
                 f"✅ Resource monitoring completed: "
@@ -796,17 +808,23 @@ class PerformanceValidator:
         }
 
         resource_achievement = results.get("resource", {}).get("target_achievement", {})
-        gpu_met = bool(resource_achievement.get("gpu_efficiency_met", False))
+        resource_metrics = results.get("resource", {}).get("metrics", {})
+        gpu_available = bool(resource_metrics.get("gpu_available", False))
+        gpu_applicable = bool(
+            resource_achievement.get(
+                "gpu_efficiency_applicable",
+                resource_metrics.get("gpu_efficiency_applicable", gpu_available),
+            )
+        )
+        gpu_met_raw = resource_achievement.get("gpu_efficiency_met")
+        gpu_met = bool(gpu_met_raw) if gpu_applicable else None
         gpu_gates_exit = bool(
             resource_achievement.get("gpu_efficiency_gates_exit", False)
         )
-        gpu_usage = float(
-            results.get("resource", {}).get("metrics", {}).get("gpu_usage", 0.0)
-        )
+        gpu_usage = float(resource_metrics.get("gpu_usage", 0.0))
         memory_met = bool(resource_achievement.get("memory_target_met", False))
 
-        # Exit-gate sections (CPU detector): accuracy/speed/concurrent/memory.
-        # GPU efficiency is always scored for honesty, but gates_exit stays False.
+        # Applicable targets for this run. Without a GPU, efficiency is N/A.
         exit_gate_scores = {
             "accuracy": results.get("accuracy", {})
             .get("target_achievement", {})
@@ -821,18 +839,22 @@ class PerformanceValidator:
         }
         exit_gates_passed = all(exit_gate_scores.values())
 
-        # All stated targets, including GPU efficiency at the unchanged 0.80 value.
-        all_target_scores = {
-            **exit_gate_scores,
-            "gpu_efficiency": gpu_met,
-        }
-        overall_target_achievement = sum(all_target_scores.values()) / len(
-            all_target_scores
-        )
-        all_targets_met = all(all_target_scores.values())
+        applicable_target_scores = dict(exit_gate_scores)
+        if gpu_applicable:
+            applicable_target_scores["gpu_efficiency"] = bool(gpu_met)
 
-        # Do not hide an unmet GPU target behind "passed" / 100% / approved.
+        overall_target_achievement = sum(applicable_target_scores.values()) / len(
+            applicable_target_scores
+        )
+        all_targets_met = all(applicable_target_scores.values())
         overall_status = "passed" if all_targets_met else "failed"
+
+        if gpu_applicable:
+            gpu_target_display: Any = bool(gpu_met)
+            gpu_status = "met" if gpu_met else "NOT met"
+        else:
+            gpu_target_display = "not_applicable"
+            gpu_status = "not_applicable"
 
         report["performance_report"]["overall_assessment"] = {
             "overall_status": overall_status,
@@ -844,7 +866,7 @@ class PerformanceValidator:
                 "speed_target": bool(exit_gate_scores["speed"]),
                 "concurrent_target": bool(exit_gate_scores["concurrent"]),
                 "memory_target": memory_met,
-                "gpu_efficiency_target": gpu_met,
+                "gpu_efficiency_target": gpu_target_display,
             },
             "exit_gates_met": {
                 "accuracy_target": bool(exit_gate_scores["accuracy"]),
@@ -872,18 +894,17 @@ class PerformanceValidator:
                 .get("peak_memory", 0),
                 "gpu_usage": gpu_usage,
                 "gpu_efficiency_target": self.targets["gpu_efficiency"],
+                "gpu_efficiency_applicable": gpu_applicable,
+                "gpu_efficiency_status": gpu_status,
                 "gpu_efficiency_met": gpu_met,
                 "gpu_efficiency_gates_exit": gpu_gates_exit,
-                "gpu_available": results.get("resource", {})
-                .get("metrics", {})
-                .get("gpu_available", False),
+                "gpu_available": gpu_available,
             },
         }
 
         if not all_targets_met:
             report["performance_report"]["recommendations"].append(
-                "Not all performance targets were met. Review unmet targets below; "
-                "do not treat overall status as a clean pass."
+                "Not all applicable performance targets were met. Review unmet targets below."
             )
 
         if not exit_gate_scores["accuracy"]:
@@ -902,13 +923,17 @@ class PerformanceValidator:
                 "Concurrent processing below target. Consider system architecture improvements."
             )
 
-        if not gpu_met:
+        if not gpu_applicable:
+            report["performance_report"]["recommendations"].append(
+                f"GPU efficiency not applicable: no GPU available "
+                f"(measured={gpu_usage:.2f}; target>={self.targets['gpu_efficiency']:.2f} "
+                "unchanged). Excluded from overall status for this CPU-only run."
+            )
+        elif not gpu_met:
             report["performance_report"]["recommendations"].append(
                 f"GPU efficiency NOT met: measured={gpu_usage:.2f}, "
                 f"target>={self.targets['gpu_efficiency']:.2f}. "
-                "Target unchanged and counted in overall status / achievement / "
-                "readiness. For the CPU-only rebuild detector this result does not "
-                "gate the process exit code; memory still gates."
+                "GPU is present so the target applies; value not faked."
             )
 
         if not memory_met:
@@ -916,7 +941,6 @@ class PerformanceValidator:
                 "Memory target not met. Consider memory optimization or hardware scaling."
             )
 
-        # Readiness follows all stated targets, including GPU (never hide unmet GPU).
         if all_targets_met and overall_target_achievement >= 0.8:
             report["performance_report"]["deployment_readiness"] = "approved"
         elif exit_gates_passed and overall_target_achievement >= 0.6:
@@ -991,19 +1015,31 @@ class PerformanceValidator:
             "gpu_efficiency_target",
             report["performance_report"]["performance_targets"]["gpu_efficiency"],
         )
-        gpu_met = summary.get("gpu_efficiency_met", False)
+        gpu_applicable = summary.get("gpu_efficiency_applicable", False)
+        gpu_status = summary.get("gpu_efficiency_status", "not_applicable")
         gpu_gates = summary.get("gpu_efficiency_gates_exit", False)
-        gpu_met_label = "YES" if gpu_met else "NO"
-        print(
-            f"  • GPU Efficiency: measured={gpu_usage:.2f}, "
-            f"target>={gpu_target:.2f}, target_met={gpu_met_label}, "
-            f"gates_exit={gpu_gates}"
-        )
+        if gpu_applicable:
+            print(
+                f"  • GPU Efficiency: measured={gpu_usage:.2f}, "
+                f"target>={gpu_target:.2f}, status={gpu_status}, "
+                f"gates_exit={gpu_gates}"
+            )
+        else:
+            print(
+                f"  • GPU Efficiency: not applicable — no GPU available "
+                f"(measured={gpu_usage:.2f}, target>={gpu_target:.2f} unchanged; "
+                "excluded from overall status)"
+            )
 
-        print("\n✅ All Stated Targets (including GPU):")
+        print("\n✅ Applicable Targets:")
         targets = assessment["critical_targets_met"]
         for target, met in targets.items():
-            status = "✅ PASS" if met else "❌ NOT MET"
+            if met == "not_applicable":
+                status = "➖ N/A (no GPU available)"
+            elif met is True:
+                status = "✅ PASS"
+            else:
+                status = "❌ NOT MET"
             print(f"  • {target.replace('_', ' ').title()}: {status}")
 
         print("\n💡 Recommendations:")
@@ -1055,15 +1091,20 @@ class PerformanceValidator:
             self.print_performance_summary(report)
 
             assessment = report["performance_report"]["overall_assessment"]
+            summary = assessment["performance_summary"]
             return {
                 "overall_status": assessment["overall_status"],
                 "all_targets_met": assessment.get("all_targets_met", False),
                 "exit_gates_passed": assessment.get("exit_gates_passed", False),
                 "aborted": False,
-                "gpu_efficiency_met": assessment["performance_summary"].get(
-                    "gpu_efficiency_met", False
+                "gpu_efficiency_applicable": summary.get(
+                    "gpu_efficiency_applicable", False
                 ),
-                "gpu_usage": assessment["performance_summary"].get("gpu_usage", 0.0),
+                "gpu_efficiency_status": summary.get(
+                    "gpu_efficiency_status", "not_applicable"
+                ),
+                "gpu_efficiency_met": summary.get("gpu_efficiency_met"),
+                "gpu_usage": summary.get("gpu_usage", 0.0),
             }
 
         except Exception as e:
@@ -1086,7 +1127,7 @@ def main() -> None:
     print("  • Frame Processing: <100ms per frame")
     print("  • System Throughput: ≥10 videos/minute")
     print("  • Memory Usage: <8GB RAM (exit gate)")
-    print("  • GPU Efficiency: ≥80% (target unchanged; counted in overall status; not an exit gate for CPU-only detector)")
+    print("  • GPU Efficiency: ≥80% when a GPU is present (target unchanged); N/A when no GPU")
     print("🔬 Measurement: rebuild packages/detector (cpu), not RNG simulation")
     print("=" * 70)
 
@@ -1097,16 +1138,22 @@ def main() -> None:
         all_targets_met = bool(outcome.get("all_targets_met"))
         exit_gates_passed = bool(outcome.get("exit_gates_passed"))
         overall_status = str(outcome.get("overall_status", "failed"))
+        gpu_applicable = bool(outcome.get("gpu_efficiency_applicable", False))
 
         if all_targets_met:
             print("\n✅ Performance Validation Completed Successfully!")
-            print("🎉 System meets all performance targets!")
+            if gpu_applicable:
+                print("🎉 System meets all applicable performance targets!")
+            else:
+                print(
+                    "🎉 System meets all applicable performance targets "
+                    "(GPU efficiency N/A — no GPU available)."
+                )
             return
 
-        # Unmet targets (including GPU) are never described as a full pass.
         print(f"\n❌ Performance Validation Overall Status: {overall_status.upper()}")
-        print("🔧 Not all performance targets were met.")
-        if not outcome.get("gpu_efficiency_met", True):
+        print("🔧 Not all applicable performance targets were met.")
+        if gpu_applicable and not outcome.get("gpu_efficiency_met", True):
             print(
                 f"   GPU efficiency NOT met: measured={outcome.get('gpu_usage', 0.0):.2f}, "
                 f"target>=0.80."
@@ -1116,7 +1163,6 @@ def main() -> None:
                 "🚪 Exit gates passed for the CPU-only detector "
                 "(GPU efficiency does not gate exit)."
             )
-            # Exit 0 only when exit gates pass; overall status still failed above.
             return
 
         print("🚪 Exit gates failed (or validation aborted).")
