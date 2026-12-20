@@ -109,27 +109,58 @@ class PerformanceValidator:
         return config
     
     def validate_system_health(self) -> bool:
-        """Validate system health before performance testing"""
+        """Validate system health before performance testing.
+
+        Uses the rebuild FastAPI ``GET /health`` entry point via
+        ``scripts/utilities/api_health_check.py``. The legacy
+        ``main.py --mode=test --action=health`` path imports
+        ``video_processing``, which was moved to ``archive/`` in commit
+        2772651 and raises ``ModuleNotFoundError`` on current main.
+
+        This gate only confirms the API health entry point responds; it does
+        not change the accuracy/speed/throughput measurements below.
+        """
         self.logger.info("🔍 Validating system health...")
-        
+
         try:
-            # Check main application
-            result = subprocess.run([
-                sys.executable, "main.py", "--mode=test", "--action=health"
-            ], capture_output=True, text=True, timeout=30)
-            
-            if result.returncode != 0:
-                self.logger.error(f"❌ System health check failed: {result.stderr}")
+            health_script = Path(__file__).resolve().parent / "api_health_check.py"
+            if not health_script.is_file():
+                self.logger.error(f"❌ Health entry point missing: {health_script}")
                 return False
-            
+
+            env = os.environ.copy()
+            repo_root = Path(__file__).resolve().parents[2]
+            api_path = str(repo_root / "apps" / "api")
+            existing = env.get("PYTHONPATH", "")
+            env["PYTHONPATH"] = (
+                api_path if not existing else f"{api_path}{os.pathsep}{existing}"
+            )
+
+            result = subprocess.run(
+                [sys.executable, str(health_script)],
+                capture_output=True,
+                text=True,
+                timeout=60,
+                cwd=str(repo_root),
+                env=env,
+            )
+
+            if result.returncode != 0:
+                detail = (result.stderr or result.stdout or "").strip()
+                self.logger.error(f"❌ System health check failed: {detail}")
+                return False
+
+            if result.stdout.strip():
+                self.logger.info(f"Health entry point: {result.stdout.strip()}")
+
             # Check system resources
             memory = psutil.virtual_memory()
             if memory.available < self.targets["memory_usage"]:
                 self.logger.warning(f"⚠️  Limited memory available: {memory.available / (1024**3):.1f}GB")
-            
+
             self.logger.info("✅ System health validation passed")
             return True
-            
+
         except Exception as e:
             self.logger.error(f"❌ System health validation failed: {str(e)}")
             return False
@@ -601,7 +632,7 @@ class PerformanceValidator:
         print(f"  • Detection Accuracy: {summary['detection_accuracy']:.2%}")
         print(f"  • Frame Processing Time: {summary['frame_processing_time']*1000:.1f}ms")
         print(f"  • System Throughput: {summary['system_throughput']:.1f} videos/min")
-        print(f"  • Peak Memory Usage: {summary['peak_memory']/(1024**3):.1f}GB")
+        print(f"  • Peak Memory Usage: {summary['peak_memory_usage']/(1024**3):.1f}GB")
         
         print("\n✅ Critical Targets Status:")
         targets = assessment["critical_targets_met"]
