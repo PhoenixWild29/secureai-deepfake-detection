@@ -29,10 +29,12 @@ export default function TermsPage() {
         Verify—including the web application, enrollment and approval pages, API, and related
         services offered at verify.secureai.dev (collectively, the &quot;Service&quot;)—provided by
         SecureAI LLC (&quot;SecureAI&quot;, &quot;we&quot;, &quot;us&quot;). These Terms apply only
-        to SecureAI Verify. By creating an account, subscribing to a plan, or using the Service, you
-        agree to these Terms on behalf of yourself and the business or organization you represent
-        (&quot;Customer&quot; or &quot;you&quot;). If you sign a separate written agreement with
-        SecureAI LLC for the Service, that written agreement controls to the extent of any conflict.
+        to SecureAI Verify. Creating an account requires checking the box agreeing to these Terms
+        and the Privacy Policy. By creating an account (after checking that box), subscribing to a
+        plan, or using the Service, you agree to these Terms on behalf of yourself and the business
+        or organization you represent (&quot;Customer&quot; or &quot;you&quot;). If you sign a
+        separate written agreement with SecureAI LLC for the Service, that written agreement
+        controls to the extent of any conflict.
       </p>
 
       <h2>2. What SecureAI Verify does</h2>
