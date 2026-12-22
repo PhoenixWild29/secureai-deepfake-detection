@@ -89,7 +89,23 @@ jobs:
       run: |
         # pip-audit gates product deps. safety 3.8.1/authlib crashes with an
         # httpx Timeout TypeError before scanning (see security.yml advisory).
-        pip-audit -r requirements.txt --desc
+        #
+        # CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9 (Pillow ImageMath INT32_MIN / -1):
+        # PyPI latest is still 13.0.0; upstream fix is unreleased (f1d7ae17507a,
+        # reports 13.1.0.dev0). Do not pin that git build. Do not downgrade to
+        # 12.x (other advisories). This tree never imports ImageMath — only
+        # PIL.Image open/convert/fromarray — so the vulnerable path is unused.
+        # Ignore only that CVE, and only while PyPI latest remains 13.0.0 so a
+        # real release drops the ignore automatically and other findings still fail.
+        IGNORE_ARGS=()
+        LATEST="$(python -c 'import json, urllib.request; print(json.load(urllib.request.urlopen("https://pypi.org/pypi/Pillow/json"))["info"]["version"])')"
+        if [[ "${LATEST}" == "13.0.0" ]]; then
+          IGNORE_ARGS+=(--ignore-vuln CVE-2026-137940)
+          echo "Ignoring CVE-2026-137940 until Pillow >13.0.0 ships (PyPI latest=${LATEST})."
+        else
+          echo "Pillow PyPI latest is ${LATEST}; not ignoring CVE-2026-137940."
+        fi
+        pip-audit -r requirements.txt --desc "${IGNORE_ARGS[@]}"
 
   # Python Unit Tests
   python-tests:
