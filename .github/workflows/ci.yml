@@ -89,7 +89,14 @@ jobs:
       run: |
         # pip-audit gates product deps. safety 3.8.1/authlib crashes with an
         # httpx Timeout TypeError before scanning (see security.yml advisory).
-        pip-audit -r requirements.txt --desc
+        # CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9 (Pillow ImageMath INT32_MIN/-1):
+        # no PyPI fix yet (latest 13.0.0; upstream f1d7ae17507a is unreleased).
+        # Downgrade to 12.3.0 reintroduces dozens of advisories; git-pinning
+        # 13.1.0.dev0 is rejected. Product code never imports ImageMath (only
+        # Image.open / Image.fromarray). Narrow ignore keeps other findings
+        # failing. Remove when Pillow >13.0.0 ships on PyPI.
+        pip-audit -r requirements.txt --desc \
+          --ignore-vuln CVE-2026-137940
 
   # Python Unit Tests
   python-tests:

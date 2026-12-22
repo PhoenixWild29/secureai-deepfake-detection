@@ -47,7 +47,10 @@ jobs:
 
     - name: Run pip-audit
       run: |
-        pip-audit -r requirements.txt --desc
+        # CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9: same narrow ignore as ci.yml
+        # (no PyPI fix; ImageMath unused; remove when Pillow >13.0.0 ships).
+        pip-audit -r requirements.txt --desc \
+          --ignore-vuln CVE-2026-137940
         echo "pip-audit completed - review output for vulnerabilities"
 
     - name: Upload Safety report
