@@ -2432,3 +2432,181 @@ def test_receipt_malformed_version_is_valid_false(tmp_path: Path) -> None:
         assert checked.status_code == 200
         assert checked.json()["valid"] is False
         assert "version" in (checked.json().get("reason") or "")
+
+
+def _enforce_stack(tmp_path: Path, *, subject: str = "user_dev", billing: MemoryBillingStore | None = None):
+    """Quota-enforced stack so free plans hit the evidence 402 gate."""
+
+    from secureai_shared.billing import MemoryBillingStore as Billing
+
+    pem = _attestation_pem()
+    settings = make_settings(
+        tmp_path,
+        auth_mode="dev",
+        dev_subject=subject,
+        public_app_url="http://localhost:3000",
+        attestation_private_key=pem,
+        attestation_key_id="v1",
+        quota_mode="enforce",
+        verify_delivery_provider="console",
+        verify_account_hmac_secret="test-verify-hmac",
+    )
+    store = MemoryJobStore()
+    billing = billing or Billing()
+    verify = MemoryVerifyStore()
+    app = create_app(
+        settings=settings,
+        store=store,
+        queue=MemoryJobQueue(),
+        storage=FileSystemStorage(tmp_path),
+        billing=billing,
+        verify=verify,
+        verify_delivery=ConsoleDeliveryProvider(),
+        verify_challenges=MemoryChallengeCache(),
+    )
+    app.state.attestation_key = load_attestation_key(pem, "v1")
+    return TestClient(app), billing, verify
+
+
+def _approve_payment(client: TestClient, org_id: str, verify: MemoryVerifyStore) -> str:
+    contact_id, _ = _enroll_contact(client, org_id, verify)
+    created = client.post(
+        "/v1/verify/requests",
+        headers={**AUTH, "X-Org-Id": org_id},
+        json={
+            "contact_id": contact_id,
+            "action_type": "payment",
+            "origin": "human",
+            "amount": "10",
+            "currency": "USD",
+            "payee": "ACME",
+            "account_number": "1111222233334444",
+        },
+    )
+    assert created.status_code == 201, created.text
+    token = created.json()["delivery"]["link"].rsplit("/", 1)[-1]
+    request_id = created.json()["id"]
+    with patch("app.verify_routes.authentication_options") as options_mock:
+        options_mock.return_value = ({"challenge": "abc"}, "challenge_b64_test", "nonce_b64_test")
+        assert client.post(f"/v1/verify/approve/{token}/options").status_code == 200
+    with patch("app.verify_routes.verify_authentication", return_value=3):
+        approved = client.post(
+            f"/v1/verify/approve/{token}",
+            json={"credential": {"id": "cred_test_001", "type": "public-key", "response": {}}},
+        )
+    assert approved.status_code == 200, approved.text
+    return request_id
+
+
+def test_free_plan_blocks_verify_evidence(tmp_path: Path) -> None:
+    client, _billing, verify = _enforce_stack(tmp_path)
+    with client:
+        org_id = _workspace(client)
+        request_id = _approve_payment(client, org_id, verify)
+        headers = {**AUTH, "X-Org-Id": org_id}
+        evidence = client.get(f"/v1/verify/requests/{request_id}/evidence", headers=headers)
+        assert evidence.status_code == 402
+        assert evidence.json()["detail"] == "Verify evidence requires a Pro or Team plan."
+        pdf = client.get(f"/v1/verify/requests/{request_id}/evidence.pdf", headers=headers)
+        assert pdf.status_code == 402
+        assert pdf.json()["detail"] == "Verify evidence requires a Pro or Team plan."
+
+
+def test_personal_pro_unlocks_verify_evidence_in_workspace(tmp_path: Path) -> None:
+    from secureai_shared.billing import PlanUpdate
+
+    billing = MemoryBillingStore()
+    billing.apply_stripe_event(
+        "evt_pro",
+        "customer.subscription.updated",
+        PlanUpdate(user_id="user_dev", org_id=None, plan="pro", status="active"),
+    )
+    client, billing, verify = _enforce_stack(tmp_path, billing=billing)
+    with client:
+        org_id = _workspace(client)
+        # Workspace stays free; Pro lives on the personal account.
+        summary = billing.org_summary(org_id, user_id="user_dev")
+        assert summary is not None
+        assert summary.plan == "free"
+        request_id = _approve_payment(client, org_id, verify)
+        headers = {**AUTH, "X-Org-Id": org_id}
+        evidence = client.get(f"/v1/verify/requests/{request_id}/evidence", headers=headers)
+        assert evidence.status_code == 200, evidence.text
+        assert "secureai.verify.evidence" in evidence.json()["payload"]
+        pdf = client.get(f"/v1/verify/requests/{request_id}/evidence.pdf", headers=headers)
+        assert pdf.status_code == 200
+        assert pdf.content[:4] == b"%PDF"
+
+
+def test_workspace_team_unlocks_verify_evidence(tmp_path: Path) -> None:
+    from secureai_shared.billing import PlanUpdate
+
+    client, billing, verify = _enforce_stack(tmp_path)
+    with client:
+        org_id = _workspace(client)
+        request_id = _approve_payment(client, org_id, verify)
+        headers = {**AUTH, "X-Org-Id": org_id}
+        blocked = client.get(f"/v1/verify/requests/{request_id}/evidence", headers=headers)
+        assert blocked.status_code == 402
+        billing.apply_stripe_event(
+            "evt_team",
+            "customer.subscription.updated",
+            PlanUpdate(user_id=None, org_id=org_id, plan="team", status="active"),
+        )
+        evidence = client.get(f"/v1/verify/requests/{request_id}/evidence", headers=headers)
+        assert evidence.status_code == 200, evidence.text
+        pdf = client.get(f"/v1/verify/requests/{request_id}/evidence.pdf", headers=headers)
+        assert pdf.status_code == 200
+        assert pdf.content[:4] == b"%PDF"
+
+
+def test_teammate_without_pro_stays_blocked_when_owner_has_pro(tmp_path: Path) -> None:
+    from secureai_shared.billing import PlanUpdate
+
+    billing = MemoryBillingStore()
+    billing.apply_stripe_event(
+        "evt_owner_pro",
+        "customer.subscription.updated",
+        PlanUpdate(user_id="user_dev", org_id=None, plan="pro", status="active"),
+    )
+    owner, billing, verify = _enforce_stack(tmp_path, billing=billing)
+    member, _, _ = _enforce_stack(tmp_path / "member", subject="user_member", billing=billing)
+    with owner, member:
+        org_id = _workspace(owner)
+        added = owner.post(
+            f"/v1/orgs/{org_id}/members",
+            headers=AUTH,
+            json={"user_id": "user_member"},
+        )
+        assert added.status_code == 201, added.text
+        request_id = _approve_payment(owner, org_id, verify)
+        headers = {**AUTH, "X-Org-Id": org_id}
+        assert owner.get(f"/v1/verify/requests/{request_id}/evidence", headers=headers).status_code == 200
+        blocked = member.get(f"/v1/verify/requests/{request_id}/evidence", headers=headers)
+        assert blocked.status_code == 402
+        assert blocked.json()["detail"] == "Verify evidence requires a Pro or Team plan."
+
+
+def test_canceled_personal_pro_blocks_verify_evidence(tmp_path: Path) -> None:
+    from secureai_shared.billing import PlanUpdate
+
+    billing = MemoryBillingStore()
+    billing.apply_stripe_event(
+        "evt_pro",
+        "customer.subscription.updated",
+        PlanUpdate(user_id="user_dev", org_id=None, plan="pro", status="active"),
+    )
+    billing.apply_stripe_event(
+        "evt_cancel",
+        "customer.subscription.updated",
+        PlanUpdate(user_id="user_dev", org_id=None, plan="free", status="canceled"),
+    )
+    client, _billing, verify = _enforce_stack(tmp_path, billing=billing)
+    with client:
+        org_id = _workspace(client)
+        request_id = _approve_payment(client, org_id, verify)
+        blocked = client.get(
+            f"/v1/verify/requests/{request_id}/evidence",
+            headers={**AUTH, "X-Org-Id": org_id},
+        )
+        assert blocked.status_code == 402

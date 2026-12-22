@@ -33,6 +33,37 @@ def test_subscription_price_id_selects_the_plan() -> None:
     assert update.period_end is not None
 
 
+def test_subscription_created_maps_like_updated() -> None:
+    """Safeguard when checkout.session.completed is missed."""
+
+    created = plan_update_from_event(
+        {
+            "type": "customer.subscription.created",
+            "created": 1700000100,
+            "data": {
+                "object": {
+                    "id": "sub_created",
+                    "customer": "cus_123",
+                    "status": "active",
+                    "metadata": {"user_id": "user_dev", "org_id": ""},
+                    "items": {"data": [{"price": {"id": "price_pro"}}]},
+                    "current_period_start": 1700000000,
+                    "current_period_end": 1702592000,
+                }
+            },
+        },
+        {"price_pro": "pro", "price_team": "team"},
+    )
+    assert created is not None
+    assert created.plan == "pro"
+    assert created.user_id == "user_dev"
+    assert created.org_id is None
+    assert created.status == "active"
+    assert created.subscription_id == "sub_created"
+    assert created.event_created == 1700000100
+    assert created.replaces_subscription is False
+
+
 def test_team_checkout_targets_the_org() -> None:
     update = plan_update_from_event(
         {
