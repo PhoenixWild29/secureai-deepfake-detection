@@ -109,7 +109,18 @@ export function parsePendingLegalAcceptance(raw: string | null): string | null {
 }
 
 export function isSignUpContinuationPath(pathname: string): boolean {
-  return pathname.startsWith("/sign-up/") && pathname.length > "/sign-up/".length;
+  const path = pathname.split("?")[0]?.replace(/\/+$/, "") ?? "";
+  if (!path.startsWith("/sign-up/")) {
+    return false;
+  }
+  const rest = path.slice("/sign-up/".length);
+  const first = rest.split("/")[0] ?? "";
+  return (
+    first === "sso-callback" ||
+    first === "continue" ||
+    first.startsWith("verify-") ||
+    first.startsWith("factor-")
+  );
 }
 
 export function mergeLegalAcceptanceUserId(

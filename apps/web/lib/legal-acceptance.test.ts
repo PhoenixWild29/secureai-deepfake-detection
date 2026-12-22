@@ -104,5 +104,9 @@ test("isSignUpContinuationPath is true for Clerk signup sub-routes", () => {
   assert.equal(isSignUpContinuationPath("/sign-up/"), false);
   assert.equal(isSignUpContinuationPath("/sign-up/sso-callback"), true);
   assert.equal(isSignUpContinuationPath("/sign-up/verify-email-address"), true);
+  assert.equal(isSignUpContinuationPath("/sign-up/continue"), true);
+  assert.equal(isSignUpContinuationPath("/sign-up/factor-one"), true);
+  assert.equal(isSignUpContinuationPath("/sign-up/factor-two"), true);
+  assert.equal(isSignUpContinuationPath("/sign-up/create"), false);
   assert.equal(isSignUpContinuationPath("/sign-in"), false);
 });

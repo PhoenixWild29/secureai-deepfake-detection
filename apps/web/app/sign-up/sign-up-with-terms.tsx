@@ -1,9 +1,9 @@
 "use client";
 
-import { SignUp } from "@clerk/nextjs";
+import { SignUp, useAuth, useSignUp } from "@clerk/nextjs";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useSyncExternalStore } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useSyncExternalStore } from "react";
 import {
   LEGAL_ACCEPTANCE_SESSION_KEY,
   LEGAL_EFFECTIVE_DATE,
@@ -65,7 +65,10 @@ function notifyPendingAcceptedAt(): void {
 
 export function SignUpWithTerms() {
   const pathname = usePathname() || "/sign-up";
+  const router = useRouter();
   const continuation = isSignUpContinuationPath(pathname);
+  const { isLoaded } = useAuth();
+  const { signUp } = useSignUp();
   const acceptedAt = useSyncExternalStore(
     subscribePendingAcceptedAt,
     readPendingAcceptedAt,
@@ -73,7 +76,17 @@ export function SignUpWithTerms() {
   );
   const accepted = Boolean(acceptedAt);
   const unsafeMetadata = acceptedAt ? buildLegalAcceptanceUnsafeMetadata(acceptedAt) : undefined;
-  const showSignUp = Boolean(unsafeMetadata || continuation);
+  const inProgressSignup = Boolean(signUp?.id);
+  // Keep Clerk mounted on callback/verify routes so an in-progress signup can finish.
+  // A continuation URL without acceptance or an in-progress signup cannot start a new one.
+  const showSignUp = Boolean(unsafeMetadata || (continuation && (!isLoaded || inProgressSignup)));
+
+  useEffect(() => {
+    if (!continuation || acceptedAt || !isLoaded || inProgressSignup) {
+      return;
+    }
+    router.replace("/sign-up");
+  }, [acceptedAt, continuation, inProgressSignup, isLoaded, router]);
 
   return (
     <div className="sign-up-terms">
