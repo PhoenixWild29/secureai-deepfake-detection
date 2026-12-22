@@ -600,9 +600,30 @@ def test_sandbox_entitlement_does_not_block_live_checkout(tmp_path: Path) -> Non
         assert account.plan == "free"
         assert account.subscription_status == "canceled"
         assert account.stripe_customer_id == "cus_sandbox"
+        assert account.stripe_subscription_id is None
         # Evidence gate must stay locked until a live webhook grants Pro again.
         view = client.get("/v1/billing", headers=AUTH).json()
         assert view["plan"] == "free"
+
+        # After the sandbox subscription id is cleared, a live subscription.updated
+        # can grant Pro even if checkout.session.completed has not arrived yet.
+        live = _event(
+            "evt_live_updated",
+            "customer.subscription.updated",
+            {
+                "id": "sub_live_new",
+                "customer": "cus_sandbox",
+                "status": "active",
+                "metadata": {"user_id": "user_dev", "plan": "pro", "org_id": ""},
+                "items": {"data": [{"price": {"id": "price_pro"}}]},
+            },
+            created=50,
+        )
+        assert _post_event(client, live).status_code == 200
+        granted = billing.user_account("user_dev")
+        assert granted.plan == "pro"
+        assert granted.subscription_status == "active"
+        assert granted.stripe_subscription_id == "sub_live_new"
 
 
 def test_missing_stripe_customer_is_replaced_for_checkout_and_portal(tmp_path: Path) -> None:
@@ -658,6 +679,7 @@ def test_missing_stripe_customer_is_replaced_for_checkout_and_portal(tmp_path: P
         assert account.stripe_customer_id == "cus_live_new"
         assert account.plan == "free"
         assert account.subscription_status == "canceled"
+        assert account.stripe_subscription_id is None
 
         # Portal also replaces a missing customer instead of failing with a provider error.
         billing.apply_stripe_event(
@@ -688,6 +710,7 @@ def test_missing_stripe_customer_is_replaced_for_checkout_and_portal(tmp_path: P
         assert after_portal.stripe_customer_id == "cus_live_portal"
         assert after_portal.plan == "free"
         assert after_portal.subscription_status == "canceled"
+        assert after_portal.stripe_subscription_id is None
 
 
 def test_live_entitled_subscription_still_returns_409(tmp_path: Path) -> None:

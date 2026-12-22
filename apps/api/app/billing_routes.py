@@ -527,6 +527,7 @@ def _clear_stale_entitlement(
             customer_id=customer_id,
             plan="free",
             status="canceled",
+            clear_subscription_id=True,
         ),
         free_seat_limit=free_seat_limit,
     )

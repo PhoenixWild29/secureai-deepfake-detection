@@ -60,7 +60,7 @@ class StripeBilling:
         return ""
 
     def customer_exists(self, customer_id: str) -> bool:
-        """Return False when the id is absent from the current Stripe mode."""
+        """Return False when the id is absent or deleted in the current Stripe mode."""
 
         if not customer_id:
             return False
@@ -70,20 +70,25 @@ class StripeBilling:
         from stripe import InvalidRequestError
 
         try:
-            stripe.Customer.retrieve(customer_id, api_key=self.settings.stripe_secret_key)
+            customer = stripe.Customer.retrieve(
+                customer_id,
+                api_key=self.settings.stripe_secret_key,
+            )
         except InvalidRequestError as exc:
             if _resource_missing(exc):
                 return False
             raise StripeProviderError("customer") from exc
         except stripe.StripeError as exc:
             raise StripeProviderError("customer") from exc
-        return True
+        deleted = customer.get("deleted") if hasattr(customer, "get") else getattr(customer, "deleted", False)
+        return not bool(deleted)
 
     def ensure_customer(self, *, existing: str | None, user_id: str, org_id: str | None) -> str:
         """Return a customer id that exists in the current Stripe mode.
 
-        A stored id from the other mode (test vs live) returns 404 here. Drop it
-        and create a customer under this key so Checkout and the portal can open.
+        A stored id from the other mode (test vs live) returns 404 here. A deleted
+        live customer is treated the same. Drop it and create a customer under
+        this key so Checkout and the portal can open.
         """
 
         if existing and self.customer_exists(existing):
@@ -93,17 +98,25 @@ class StripeBilling:
         import stripe
 
         scope = org_id or user_id
+        # A replacement must not reuse the first-create idempotency key, or Stripe
+        # can replay a customer that was later deleted.
+        idempotency_key = f"secureai-customer-{scope}"
+        if existing:
+            idempotency_key = f"secureai-customer-{scope}-replace-{existing}"
         try:
             customer = stripe.Customer.create(
                 metadata={"user_id": user_id, "org_id": org_id or ""},
                 api_key=self.settings.stripe_secret_key,
-                idempotency_key=f"secureai-customer-{scope}",
+                idempotency_key=idempotency_key,
             )
         except stripe.StripeError as exc:
             raise StripeProviderError("customer") from exc
         customer_id = customer["id"]
         if not isinstance(customer_id, str) or not customer_id:
             raise StripeProviderError("customer id")
+        deleted = customer.get("deleted") if hasattr(customer, "get") else getattr(customer, "deleted", False)
+        if deleted:
+            raise StripeProviderError("customer deleted")
         if existing and customer_id != existing:
             logger.info(
                 "replaced stripe customer missing_in_mode previous=%s next=%s scope=%s",
@@ -152,11 +165,22 @@ class StripeBilling:
                 if status in ENTITLED_STATUSES and (not sub_customer or sub_customer == customer_id):
                     return True
 
+        # Query each entitled status so a page of canceled/incomplete rows cannot
+        # hide a live paid subscription (workspace Checkout has no stored sub id).
+        for status in sorted(ENTITLED_STATUSES):
+            if self._customer_has_status(customer_id, status):
+                return True
+        return False
+
+    def _customer_has_status(self, customer_id: str, status: str) -> bool:
+        import stripe
+        from stripe import InvalidRequestError
+
         try:
             listed = stripe.Subscription.list(
                 customer=customer_id,
-                status="all",
-                limit=20,
+                status=status,
+                limit=1,
                 api_key=self.settings.stripe_secret_key,
             )
         except InvalidRequestError as exc:
@@ -165,15 +189,8 @@ class StripeBilling:
             raise StripeProviderError("subscription list") from exc
         except stripe.StripeError as exc:
             raise StripeProviderError("subscription list") from exc
-
         rows = listed.get("data") if hasattr(listed, "get") else getattr(listed, "data", None)
-        if not isinstance(rows, list):
-            return False
-        for row in rows:
-            status = row.get("status") if hasattr(row, "get") else getattr(row, "status", None)
-            if status in ENTITLED_STATUSES:
-                return True
-        return False
+        return isinstance(rows, list) and bool(rows)
 
     def checkout_url(
         self,

@@ -44,6 +44,15 @@ def test_customer_exists_false_when_missing_in_current_mode(tmp_path: Path) -> N
         assert billing.customer_exists("cus_sandbox") is False
 
 
+def test_customer_exists_false_when_customer_was_deleted(tmp_path: Path) -> None:
+    billing = _billing(tmp_path)
+    with patch(
+        "stripe.Customer.retrieve",
+        return_value={"id": "cus_deleted", "deleted": True},
+    ):
+        assert billing.customer_exists("cus_deleted") is False
+
+
 def test_ensure_customer_creates_when_stored_id_missing(tmp_path: Path) -> None:
     billing = _billing(tmp_path)
     created = {"id": "cus_live"}
@@ -58,6 +67,9 @@ def test_ensure_customer_creates_when_stored_id_missing(tmp_path: Path) -> None:
         )
     assert customer_id == "cus_live"
     create.assert_called_once()
+    assert create.call_args.kwargs["idempotency_key"] == (
+        "secureai-customer-user_dev-replace-cus_sandbox"
+    )
 
 
 def test_has_entitled_subscription_false_when_ids_missing(tmp_path: Path) -> None:
@@ -74,7 +86,7 @@ def test_has_entitled_subscription_false_when_ids_missing(tmp_path: Path) -> Non
         patch(
             "stripe.Subscription.list",
             return_value={"data": []},
-        ),
+        ) as listed,
     ):
         assert (
             billing.has_entitled_subscription(
@@ -83,6 +95,9 @@ def test_has_entitled_subscription_false_when_ids_missing(tmp_path: Path) -> Non
             )
             is False
         )
+    statuses = [call.kwargs["status"] for call in listed.call_args_list]
+    assert statuses == ["active", "past_due", "trialing"]
+    assert all(call.kwargs["limit"] == 1 for call in listed.call_args_list)
 
 
 def test_has_entitled_subscription_true_for_live_active(tmp_path: Path) -> None:
@@ -102,6 +117,12 @@ def test_has_entitled_subscription_true_for_live_active(tmp_path: Path) -> None:
 
 def test_has_entitled_subscription_lists_when_stored_sub_absent(tmp_path: Path) -> None:
     billing = _billing(tmp_path)
+
+    def list_by_status(**kwargs: object) -> dict[str, object]:
+        if kwargs.get("status") == "past_due":
+            return {"data": [{"id": "sub_other", "status": "past_due"}]}
+        return {"data": []}
+
     with (
         patch(
             "stripe.Subscription.retrieve",
@@ -111,10 +132,7 @@ def test_has_entitled_subscription_lists_when_stored_sub_absent(tmp_path: Path) 
                 code="resource_missing",
             ),
         ),
-        patch(
-            "stripe.Subscription.list",
-            return_value={"data": [{"id": "sub_other", "status": "past_due"}]},
-        ),
+        patch("stripe.Subscription.list", side_effect=list_by_status),
     ):
         assert (
             billing.has_entitled_subscription(
