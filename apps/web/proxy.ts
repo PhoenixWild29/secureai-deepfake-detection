@@ -1,6 +1,6 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
-import { NextResponse } from "next/server";
-import type { NextFetchEvent, NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import type { NextFetchEvent } from "next/server";
 
 import {
   applyPublicOriginHeaders,
@@ -47,21 +47,32 @@ function requestWithPublicOrigin(request: NextRequest): NextRequest {
   });
 }
 
-function rewriteAuthRedirectResponse(response: Response, request: NextRequest): Response {
+function rewriteAuthRedirectResponse(
+  result: Awaited<ReturnType<typeof clerk>>,
+  request: NextRequest,
+) {
+  if (!(result instanceof Response)) {
+    return result;
+  }
   const publicOrigin = parsePublicAppUrl(process.env.PUBLIC_APP_URL);
   if (!publicOrigin) {
-    return response;
+    return result;
   }
-  const location = response.headers.get("location");
+  const location = result.headers.get("location");
   if (!location) {
-    return response;
+    return result;
   }
   const rewritten = rewriteLocationForPublicOrigin(location, publicOrigin, upstreamHosts(request));
   if (rewritten === location) {
-    return response;
+    return result;
   }
-  response.headers.set("location", rewritten);
-  return response;
+  const headers = new Headers(result.headers);
+  headers.set("location", rewritten);
+  return new NextResponse(result.body, {
+    status: result.status,
+    statusText: result.statusText,
+    headers,
+  });
 }
 
 /**
