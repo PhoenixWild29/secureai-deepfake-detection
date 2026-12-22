@@ -28,8 +28,10 @@ The Next.js Guardian / Verify UI lives in `apps/web`. It can run as a Railway se
 | Builder | Railpack (or Nixpacks) |
 | Install | `npm ci` / `npm install` (platform default) |
 | Build command | `npm run build` |
-| Start command | `npm run start` (`next start` on `0.0.0.0`, port `$PORT` or `3000`) |
-| Public HTTP port | Match the start port (default `3000` if `$PORT` is unset) |
+| Start command | `npm run start` (`next start` on `0.0.0.0:3000`) |
+| Public HTTP port | `3000` (must match the start script; do not rely on Railway's default `$PORT`) |
+
+The start script binds port **3000** explicitly. Railway injects `PORT=8080` by default; honoring that value while the service's public networking targets 3000 produces a 502. Keep the listen port and the domain target aligned at 3000.
 
 `NEXT_PUBLIC_*` values are baked at **build** time. Set them on the service before the first production build, then redeploy after changing them.
 

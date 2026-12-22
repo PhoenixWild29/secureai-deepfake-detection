@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev --port 3000",
     "build": "next build",
-    "start": "next start --hostname 0.0.0.0 --port ${PORT:-3000}",
+    "start": "next start --hostname 0.0.0.0 --port 3000",
     "lint": "eslint .",
     "test": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test lib/uploads.test.ts lib/history.test.ts lib/public-origin.test.ts"
   },
