@@ -8,8 +8,10 @@ import {
   LEGAL_TERMS_PATH,
   buildLegalAcceptanceRecord,
   buildLegalAcceptanceUnsafeMetadata,
+  isSignUpContinuationPath,
   mergeLegalAcceptanceUserId,
   needsLegalAcceptanceUserIdStamp,
+  parsePendingLegalAcceptance,
   readLegalAcceptance,
 } from "./legal-acceptance.ts";
 
@@ -84,4 +86,23 @@ test("mergeLegalAcceptanceUserId stamps userId without dropping other keys", () 
     ),
     null,
   );
+});
+
+test("parsePendingLegalAcceptance restores a stored acceptedAt", () => {
+  assert.equal(parsePendingLegalAcceptance(null), null);
+  assert.equal(parsePendingLegalAcceptance(""), null);
+  assert.equal(parsePendingLegalAcceptance("{"), null);
+  assert.equal(parsePendingLegalAcceptance(JSON.stringify({ acceptedAt: "" })), null);
+  assert.equal(
+    parsePendingLegalAcceptance(JSON.stringify({ acceptedAt: "2026-12-22T18:00:00.000Z" })),
+    "2026-12-22T18:00:00.000Z",
+  );
+});
+
+test("isSignUpContinuationPath is true for Clerk signup sub-routes", () => {
+  assert.equal(isSignUpContinuationPath("/sign-up"), false);
+  assert.equal(isSignUpContinuationPath("/sign-up/"), false);
+  assert.equal(isSignUpContinuationPath("/sign-up/sso-callback"), true);
+  assert.equal(isSignUpContinuationPath("/sign-up/verify-email-address"), true);
+  assert.equal(isSignUpContinuationPath("/sign-in"), false);
 });

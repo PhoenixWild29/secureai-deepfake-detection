@@ -7,6 +7,6 @@ export function AuthButtons() {
   if (isSignedIn) {
     return <UserButton />;
   }
-  // Modal sign-in only — signup must go through /sign-up for terms acceptance.
-  return <SignInButton mode="modal" withSignUp={false} />;
+  // Redirect to /sign-in so OAuth transfers cannot create an account without terms.
+  return <SignInButton mode="redirect" />;
 }

@@ -48,7 +48,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <div className="shell">
           {enabled ? (
-            <ClerkProvider>
+            <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up">
               <LegalAcceptanceRecorder />
               {shell}
             </ClerkProvider>

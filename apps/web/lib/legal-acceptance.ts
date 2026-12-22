@@ -4,6 +4,7 @@ export const LEGAL_EFFECTIVE_DATE = "2026-12-22";
 export const LEGAL_TERMS_PATH = "/terms";
 export const LEGAL_PRIVACY_PATH = "/privacy";
 export const LEGAL_ACCEPTANCE_METADATA_KEY = "legalAcceptance";
+export const LEGAL_ACCEPTANCE_SESSION_KEY = "secureai.verify.legalAcceptance";
 
 export type LegalAcceptanceRecord = {
   acceptedAt: string;
@@ -90,6 +91,25 @@ export function needsLegalAcceptanceUserIdStamp(
     return false;
   }
   return record.userId !== userId;
+}
+
+export function parsePendingLegalAcceptance(raw: string | null): string | null {
+  if (!raw) {
+    return null;
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed) || typeof parsed.acceptedAt !== "string" || !parsed.acceptedAt) {
+      return null;
+    }
+    return parsed.acceptedAt;
+  } catch {
+    return null;
+  }
+}
+
+export function isSignUpContinuationPath(pathname: string): boolean {
+  return pathname.startsWith("/sign-up/") && pathname.length > "/sign-up/".length;
 }
 
 export function mergeLegalAcceptanceUserId(

@@ -2,12 +2,16 @@
 
 import { SignUp } from "@clerk/nextjs";
 import Link from "next/link";
-import { useState } from "react";
+import { usePathname } from "next/navigation";
+import { useSyncExternalStore } from "react";
 import {
+  LEGAL_ACCEPTANCE_SESSION_KEY,
   LEGAL_EFFECTIVE_DATE,
   LEGAL_PRIVACY_PATH,
   LEGAL_TERMS_PATH,
   buildLegalAcceptanceUnsafeMetadata,
+  isSignUpContinuationPath,
+  parsePendingLegalAcceptance,
 } from "../../lib/legal-acceptance";
 
 function formatEffectiveDate(isoDate: string): string {
@@ -23,11 +27,53 @@ function formatEffectiveDate(isoDate: string): string {
   });
 }
 
+let memoryAcceptedAt: string | null = null;
+
+function readPendingAcceptedAt(): string | null {
+  try {
+    return parsePendingLegalAcceptance(sessionStorage.getItem(LEGAL_ACCEPTANCE_SESSION_KEY));
+  } catch {
+    return memoryAcceptedAt;
+  }
+}
+
+function writePendingAcceptedAt(acceptedAt: string | null): void {
+  memoryAcceptedAt = acceptedAt;
+  try {
+    if (!acceptedAt) {
+      sessionStorage.removeItem(LEGAL_ACCEPTANCE_SESSION_KEY);
+      return;
+    }
+    sessionStorage.setItem(LEGAL_ACCEPTANCE_SESSION_KEY, JSON.stringify({ acceptedAt }));
+  } catch {
+    // Private mode or blocked storage: keep checkbox state only for this page view.
+  }
+}
+
+function subscribePendingAcceptedAt(onStoreChange: () => void): () => void {
+  window.addEventListener("storage", onStoreChange);
+  window.addEventListener("secureai-legal-acceptance", onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStoreChange);
+    window.removeEventListener("secureai-legal-acceptance", onStoreChange);
+  };
+}
+
+function notifyPendingAcceptedAt(): void {
+  window.dispatchEvent(new Event("secureai-legal-acceptance"));
+}
+
 export function SignUpWithTerms() {
-  const [accepted, setAccepted] = useState(false);
-  const [acceptedAt, setAcceptedAt] = useState<string | null>(null);
-  const unsafeMetadata =
-    accepted && acceptedAt ? buildLegalAcceptanceUnsafeMetadata(acceptedAt) : undefined;
+  const pathname = usePathname() || "/sign-up";
+  const continuation = isSignUpContinuationPath(pathname);
+  const acceptedAt = useSyncExternalStore(
+    subscribePendingAcceptedAt,
+    readPendingAcceptedAt,
+    () => null,
+  );
+  const accepted = Boolean(acceptedAt);
+  const unsafeMetadata = acceptedAt ? buildLegalAcceptanceUnsafeMetadata(acceptedAt) : undefined;
+  const showSignUp = Boolean(unsafeMetadata || continuation);
 
   return (
     <div className="sign-up-terms">
@@ -40,9 +86,8 @@ export function SignUpWithTerms() {
           required
           aria-required="true"
           onChange={(event) => {
-            const next = event.target.checked;
-            setAccepted(next);
-            setAcceptedAt(next ? new Date().toISOString() : null);
+            writePendingAcceptedAt(event.target.checked ? new Date().toISOString() : null);
+            notifyPendingAcceptedAt();
           }}
         />
         <span>
@@ -58,7 +103,7 @@ export function SignUpWithTerms() {
         </span>
       </label>
 
-      {accepted && unsafeMetadata ? (
+      {showSignUp ? (
         <SignUp unsafeMetadata={unsafeMetadata} signInUrl="/sign-in" />
       ) : (
         <p className="note legal-acceptance-gate">
