@@ -104,6 +104,9 @@ class PlanUpdate:
     replaces_subscription: bool = False
     # invoice.paid and invoice.payment_failed must not leave a terminal status.
     invoice: bool = False
+    # Drop a sandbox subscription id after a test→live switch so the next live
+    # subscription.created/updated is not ignored as subscription-mismatch.
+    clear_subscription_id: bool = False
 
 
 def effective_plan(plan: str, status: str | None) -> str:
@@ -141,7 +144,7 @@ def _touches_subscription(update: PlanUpdate) -> bool:
             update.period_end,
             update.event_created,
         )
-    ) or update.replaces_subscription
+    ) or update.replaces_subscription or update.clear_subscription_id
 
 
 def _resurrects(stored_status: str | None, incoming_status: str | None) -> bool:
@@ -858,7 +861,9 @@ def _merge_user(account: _UserAccount, update: PlanUpdate) -> bool:
         return False
     if update.customer_id:
         account.stripe_customer_id = update.customer_id
-    if update.subscription_id:
+    if update.clear_subscription_id:
+        account.stripe_subscription_id = None
+    elif update.subscription_id:
         account.stripe_subscription_id = update.subscription_id
     if update.plan is not None:
         account.plan = update.plan
@@ -886,7 +891,9 @@ def _merge_org(org: _Org, update: PlanUpdate) -> bool:
         return False
     if update.customer_id:
         org.stripe_customer_id = update.customer_id
-    if update.subscription_id:
+    if update.clear_subscription_id:
+        org.stripe_subscription_id = None
+    elif update.subscription_id:
         org.stripe_subscription_id = update.subscription_id
     if update.plan is not None:
         org.plan = update.plan
@@ -1288,7 +1295,9 @@ def _merge_row(row: BillingAccountRow | OrganizationRow, update: PlanUpdate) -> 
         return False
     if update.customer_id:
         row.stripe_customer_id = update.customer_id
-    if update.subscription_id:
+    if update.clear_subscription_id:
+        row.stripe_subscription_id = None
+    elif update.subscription_id:
         row.stripe_subscription_id = update.subscription_id
     if update.plan is not None:
         row.plan = update.plan

@@ -6,6 +6,7 @@ import logging
 import re
 from datetime import datetime
 from typing import Annotated, Literal
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -20,6 +21,7 @@ from secureai_shared.billing import (
     OrgNotFound,
     OrgSummary,
     OwnerRequired,
+    PlanUpdate,
     SeatLimitReached,
     effective_plan,
     plan_update_from_event,
@@ -194,21 +196,25 @@ def create_checkout(
         raise HTTPException(status_code=503, detail="Billing is not configured")
 
     billing = request.app.state.billing
+    subscription_id: str | None = None
+    stored_status: str | None = None
     if org_id is not None:
         summary = billing.org_summary(org_id, user_id=user.subject)
         if summary is None:
             raise HTTPException(status_code=404, detail="Organization not found")
-        if summary.subscription_status in ENTITLED_STATUSES:
-            raise HTTPException(status_code=409, detail=_ACTIVE_SUBSCRIPTION)
         existing = summary.stripe_customer_id
+        stored_status = summary.subscription_status
+        # OrgSummary does not expose subscription id; list by customer instead.
     else:
         account = billing.user_account(user.subject)
         # active, trialing, and past_due already have a Stripe subscription.
         # A second Checkout would create another one. Canceled and unpaid may
         # start a new subscription. past_due uses the portal to pay the invoice.
-        if account.subscription_status in ENTITLED_STATUSES:
-            raise HTTPException(status_code=409, detail=_ACTIVE_SUBSCRIPTION)
+        # Stored status alone is not enough after a test→live key switch: sandbox
+        # rows still look entitled while live Stripe has no matching customer.
         existing = account.stripe_customer_id
+        stored_status = account.subscription_status
+        subscription_id = account.stripe_subscription_id
 
     try:
         customer_id = stripe.ensure_customer(
@@ -222,6 +228,21 @@ def create_checkout(
             customer_id=customer_id,
             free_seat_limit=settings.seat_limit_free,
         )
+        if stored_status in ENTITLED_STATUSES:
+            # Always ask Stripe in the current mode. A replaced customer id may
+            # still already hold a live subscription (idempotent recreate).
+            if stripe.has_entitled_subscription(
+                customer_id=customer_id,
+                subscription_id=subscription_id if customer_id == existing else None,
+            ):
+                raise HTTPException(status_code=409, detail=_ACTIVE_SUBSCRIPTION)
+            _clear_stale_entitlement(
+                billing,
+                user_id=None if org_id else user.subject,
+                org_id=org_id,
+                customer_id=customer_id,
+                free_seat_limit=settings.seat_limit_free,
+            )
         opened = stripe.checkout_url(
             customer_id=customer_id,
             price_id=stripe.price_for(body.plan),
@@ -234,6 +255,8 @@ def create_checkout(
             plan=body.plan,
             price_id=stripe.price_for(body.plan),
         )
+    except HTTPException:
+        raise
     except StripeNotConfigured as exc:
         raise HTTPException(status_code=503, detail="Billing is not configured") from exc
     except StripeProviderError as exc:
@@ -249,21 +272,46 @@ def create_portal(
     request: Request,
     user: Annotated[AuthContext, Depends(require_user)],
 ) -> CheckoutLink:
+    settings: Settings = request.app.state.settings
     org_id = _portal_org(request, user, body.org_id)
     stripe = request.app.state.stripe
     if not stripe.portal_ready():
         raise HTTPException(status_code=503, detail="Billing is not configured")
     billing = request.app.state.billing
+    stored_status: str | None = None
     if org_id is not None:
         summary = billing.org_summary(org_id, user_id=user.subject)
         if summary is None or summary.role != "owner":
             raise HTTPException(status_code=403, detail="Only the workspace owner can manage billing.")
-        customer_id = summary.stripe_customer_id
+        existing = summary.stripe_customer_id
+        stored_status = summary.subscription_status
     else:
-        customer_id = billing.user_account(user.subject).stripe_customer_id
-    if not customer_id:
+        account = billing.user_account(user.subject)
+        existing = account.stripe_customer_id
+        stored_status = account.subscription_status
+    if not existing:
         raise HTTPException(status_code=409, detail="Start a subscription before managing billing.")
     try:
+        customer_id = stripe.ensure_customer(
+            existing=existing,
+            user_id=user.subject,
+            org_id=org_id,
+        )
+        if customer_id != existing:
+            billing.attach_customer(
+                user_id=None if org_id else user.subject,
+                org_id=org_id,
+                customer_id=customer_id,
+                free_seat_limit=settings.seat_limit_free,
+            )
+            if stored_status in ENTITLED_STATUSES:
+                _clear_stale_entitlement(
+                    billing,
+                    user_id=None if org_id else user.subject,
+                    org_id=org_id,
+                    customer_id=customer_id,
+                    free_seat_limit=settings.seat_limit_free,
+                )
         url = stripe.portal_url(customer_id=customer_id)
     except StripeNotConfigured as exc:
         raise HTTPException(status_code=503, detail="Billing is not configured") from exc
@@ -453,6 +501,42 @@ def _price_map(settings: Settings) -> dict[str, str]:
     if settings.stripe_price_team:
         prices[settings.stripe_price_team] = "team"
     return prices
+
+
+def _clear_stale_entitlement(
+    billing: object,
+    *,
+    user_id: str | None,
+    org_id: str | None,
+    customer_id: str,
+    free_seat_limit: int,
+) -> None:
+    """Drop a Postgres entitlement that Stripe no longer has in this mode.
+
+    Keeps the (possibly replaced) customer id so the next Checkout attaches to
+    a live-mode customer. Does not unlock evidence: plan becomes free.
+    """
+
+    event_id = f"local_stripe_mode_{uuid4().hex}"
+    billing.apply_stripe_event(  # type: ignore[attr-defined]
+        event_id,
+        "customer.subscription.deleted",
+        PlanUpdate(
+            user_id=user_id,
+            org_id=org_id,
+            customer_id=customer_id,
+            plan="free",
+            status="canceled",
+            clear_subscription_id=True,
+        ),
+        free_seat_limit=free_seat_limit,
+    )
+    logger.info(
+        "cleared stale stripe entitlement user=%s org=%s customer=%s",
+        user_id or "-",
+        org_id or "-",
+        customer_id,
+    )
 
 
 def _clean_name(name: str) -> str:
