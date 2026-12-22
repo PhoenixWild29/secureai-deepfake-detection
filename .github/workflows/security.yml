@@ -47,7 +47,17 @@ jobs:
 
     - name: Run pip-audit
       run: |
-        pip-audit -r requirements.txt --desc
+        # Same temporary CVE-2026-137940 policy as ci.yml Code Quality Checks:
+        # unused ImageMath path; no PyPI fix yet; auto-drop ignore after 13.0.0.
+        IGNORE_ARGS=()
+        LATEST="$(python -c 'import json, urllib.request; print(json.load(urllib.request.urlopen("https://pypi.org/pypi/Pillow/json"))["info"]["version"])')"
+        if [[ "${LATEST}" == "13.0.0" ]]; then
+          IGNORE_ARGS+=(--ignore-vuln CVE-2026-137940)
+          echo "Ignoring CVE-2026-137940 until Pillow >13.0.0 ships (PyPI latest=${LATEST})."
+        else
+          echo "Pillow PyPI latest is ${LATEST}; not ignoring CVE-2026-137940."
+        fi
+        pip-audit -r requirements.txt --desc "${IGNORE_ARGS[@]}"
         echo "pip-audit completed - review output for vulnerabilities"
 
     - name: Upload Safety report
