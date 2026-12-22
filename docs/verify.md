@@ -177,6 +177,51 @@ Railway Free, Trial, and Hobby plans block outbound SMTP (ports 25/465/587). Use
    - `VERIFY_GMAIL_REFRESH_TOKEN`
 4. Redeploy. Existing `VERIFY_SMTP_*` vars can remain for local SMTP; with `gmail_api` / `auto` + Gmail credentials they are not used for production sends.
 
+## Production hosting
+
+Enrollment and approval links are built on the API only:
+
+- `{PUBLIC_APP_URL}/enroll/{token}` when a contact is created
+- `{PUBLIC_APP_URL}/v/{token}` when a Verify request is created (authenticated create and Slack / email intake)
+
+`PUBLIC_APP_URL` defaults to `http://localhost:3000` when unset. Strip any trailing slash. It must be an `http://` or `https://` origin. Passkey registration and assertion use the hostname and origin from `PUBLIC_APP_URL` only (`CORS_ORIGINS` is not an alternate WebAuthn allow-list).
+
+The HTML for those paths is `apps/web` (`app/enroll/[token]`, `app/v/[token]`). The API does not serve those pages. Build and start from `apps/web`:
+
+```bash
+cd apps/web
+npm ci
+npm run build
+npm run start
+```
+
+Required web env names (values stay out of git; see `apps/web/.env.example`):
+
+| Name | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_API_URL` | Public API origin (baked at build time) |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Optional for public token pages; required for signed-in Guardian |
+| `CLERK_SECRET_KEY` | Same as publishable key |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_URL` | `/sign-in` |
+| `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | `/sign-up` |
+
+Deploy the web app as Railway `verify-web` (root `apps/web`, `npm run build` / `npm run start`) or as a Vercel project with root `apps/web`. Align the API:
+
+| API variable | Production Verify |
+| --- | --- |
+| `PUBLIC_APP_URL` | `https://verify.secureai.dev` |
+| `CORS_ORIGINS` | include `https://verify.secureai.dev` |
+| `CLERK_AUTHORIZED_PARTIES` | include that same origin for signed-in calls |
+
+### Dual host on `verify.secureai.dev`
+
+Today the Cloudflare Worker `secureai-site` owns `verify.secureai.dev/*` and serves the waitlist on `/`. Paths `/enroll/*` and `/v/*` must **not** 301 to `/`. Outside this repository (Worker / Cloudflare routing only; do not change `secureai.dev`, `www`, or `/playclock` from Verify work):
+
+1. Keep `/` (and the waitlist `/privacy` if desired) on the Worker.
+2. Reverse-proxy (not redirect) `/enroll/*`, `/v/*`, and Next asset paths (`/_next/*`, and any icons the pages load) to the deployed `apps/web` origin (Railway `verify-web` or Vercel).
+3. Confirm `PUBLIC_APP_URL` is `https://verify.secureai.dev` so emailed links and WebAuthn match the browser origin.
+4. Smoke an enroll link and an approve link until the Next UI loads and a passkey ceremony can start.
+
 ## Migrations
 
 - `20261214_0011` — Verify contacts, requests, approval events
