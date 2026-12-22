@@ -1,8 +1,15 @@
+import type { Metadata } from "next";
 import { auth } from "@clerk/nextjs/server";
 import { AuthGate } from "../auth-gate";
 import { apiUrl, clerkEnabled } from "../../lib/clerk-config";
 import { ClerkVerify } from "./clerk-verify";
 import { VerifyPanel } from "./verify-panel";
+
+export const metadata: Metadata = {
+  title: "Approvals",
+  description:
+    "Enroll Approvers, request passkey confirmation, and download signed SecureAI Verify evidence.",
+};
 
 export default async function VerifyPage() {
   const base = apiUrl();
