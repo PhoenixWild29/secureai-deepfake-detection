@@ -234,7 +234,10 @@ def plan_update_from_event(
         return None
     if kind == "checkout.session.completed":
         update = _from_checkout(obj, prices, checkout_intents or {})
-    elif kind == "customer.subscription.updated":
+    elif kind in {"customer.subscription.created", "customer.subscription.updated"}:
+        # created is the same shape as updated. Apply it when Checkout completed
+        # was missed; subscription_block_reason still drops stale or mismatched
+        # subscription ids the same way.
         update = _from_subscription(obj, prices, deleted=False)
     elif kind == "customer.subscription.deleted":
         update = _from_subscription(obj, prices, deleted=True)

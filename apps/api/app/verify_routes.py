@@ -607,12 +607,25 @@ def _attestation_key(request: Request) -> AttestationKey:
 
 
 def _require_evidence_plan(request: Request, user: AuthContext, org_id: str) -> None:
+    """Evidence needs Team on this workspace, or personal Pro on the caller.
+
+    Pro Checkout rejects an org id and writes the personal account. Verify always
+    requires a workspace, so org_summary alone would 402 every Pro subscriber.
+    A teammate without Pro does not unlock just because another member paid —
+    only the caller's personal plan is checked after the workspace plan.
+    """
+
     settings = request.app.state.settings
-    summary = request.app.state.billing.org_summary(org_id, user_id=user.subject)
+    billing = request.app.state.billing
+    summary = billing.org_summary(org_id, user_id=user.subject)
     if summary is None:
         raise HTTPException(status_code=403, detail="Not a member of this workspace")
-    plan = effective_plan(summary.plan, summary.subscription_status)
-    if may_issue_attestation(auth_mode=settings.auth_mode, quota_mode=settings.quota_mode, plan=plan):
+    org_plan = effective_plan(summary.plan, summary.subscription_status)
+    if may_issue_attestation(auth_mode=settings.auth_mode, quota_mode=settings.quota_mode, plan=org_plan):
+        return
+    account = billing.user_account(user.subject)
+    user_plan = effective_plan(account.plan, account.subscription_status)
+    if may_issue_attestation(auth_mode=settings.auth_mode, quota_mode=settings.quota_mode, plan=user_plan):
         return
     raise HTTPException(status_code=402, detail="Verify evidence requires a Pro or Team plan.")
 
