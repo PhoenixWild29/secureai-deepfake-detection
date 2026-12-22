@@ -617,7 +617,10 @@ def test_workspace_key_cannot_name_another_org(tmp_path: Path) -> None:
             )
 
         stripe = app.state.stripe
-        stripe.ensure_customer = lambda **_kwargs: "cus_test"  # type: ignore[method-assign]
+        stripe.ensure_customer = (  # type: ignore[method-assign]
+            lambda **kwargs: kwargs.get("existing") or "cus_test"
+        )
+        stripe.has_entitled_subscription = lambda **_kwargs: True  # type: ignore[method-assign]
         stripe.checkout_url = checkout_url  # type: ignore[method-assign]
         stripe.portal_url = lambda **_kwargs: "https://billing.stripe.test/p/session"  # type: ignore[method-assign]
 

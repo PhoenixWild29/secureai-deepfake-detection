@@ -483,6 +483,7 @@ def test_checkout_refuses_an_active_subscription(tmp_path: Path) -> None:
     with client:
         stripe = client.app.state.stripe
         stripe.ensure_customer = lambda **_kwargs: "cus_test"  # type: ignore[method-assign]
+        stripe.has_entitled_subscription = lambda **_kwargs: True  # type: ignore[method-assign]
 
         def forbid_checkout(**_kwargs: object) -> str:
             raise AssertionError("checkout must not create a second subscription")
@@ -496,6 +497,7 @@ def test_checkout_refuses_an_active_subscription(tmp_path: Path) -> None:
                 plan="pro",
                 status="active",
                 subscription_id="sub_live",
+                customer_id="cus_test",
                 event_created=10,
             ),
         )
@@ -526,6 +528,7 @@ def test_checkout_refuses_an_active_subscription(tmp_path: Path) -> None:
                 plan="team",
                 status="trialing",
                 subscription_id="sub_team",
+                customer_id="cus_test",
                 event_created=30,
                 replaces_subscription=True,
             ),
@@ -555,6 +558,174 @@ def test_checkout_refuses_an_active_subscription(tmp_path: Path) -> None:
         allowed = client.post("/v1/billing/checkout", headers=AUTH, json={"plan": "pro"})
         assert allowed.status_code == 200
         assert allowed.json()["url"] == "https://checkout.stripe.test/c/pay"
+
+
+def test_sandbox_entitlement_does_not_block_live_checkout(tmp_path: Path) -> None:
+    """Postgres still says Pro/active from test mode; live Stripe has no subscription."""
+
+    client, _store, billing, _storage = _stack(
+        tmp_path,
+        stripe_secret_key="sk_live_example",
+        stripe_webhook_secret=SECRET,
+        stripe_price_pro="price_pro",
+        stripe_price_team="price_team",
+    )
+    billing.apply_stripe_event(
+        "evt_sandbox_pro",
+        "customer.subscription.updated",
+        PlanUpdate(
+            user_id="user_dev",
+            plan="pro",
+            status="active",
+            customer_id="cus_sandbox",
+            subscription_id="sub_sandbox",
+            event_created=10,
+        ),
+    )
+    assert billing.user_account("user_dev").subscription_status == "active"
+
+    with client:
+        stripe = client.app.state.stripe
+        # Customer id exists in this mode, but the subscription does not.
+        stripe.ensure_customer = lambda **kwargs: kwargs["existing"] or "cus_live"  # type: ignore[method-assign]
+        stripe.has_entitled_subscription = lambda **_kwargs: False  # type: ignore[method-assign]
+        stripe.checkout_url = lambda **_kwargs: StartedCheckout(  # type: ignore[method-assign]
+            url="https://checkout.stripe.test/c/live",
+            session_id="cs_live_open",
+        )
+        opened = client.post("/v1/billing/checkout", headers=AUTH, json={"plan": "pro"})
+        assert opened.status_code == 200
+        assert opened.json()["url"] == "https://checkout.stripe.test/c/live"
+        account = billing.user_account("user_dev")
+        assert account.plan == "free"
+        assert account.subscription_status == "canceled"
+        assert account.stripe_customer_id == "cus_sandbox"
+        # Evidence gate must stay locked until a live webhook grants Pro again.
+        view = client.get("/v1/billing", headers=AUTH).json()
+        assert view["plan"] == "free"
+
+
+def test_missing_stripe_customer_is_replaced_for_checkout_and_portal(tmp_path: Path) -> None:
+    """A sandbox customer id must not 502 Checkout or the portal after a live key switch."""
+
+    client, _store, billing, _storage = _stack(
+        tmp_path,
+        stripe_secret_key="sk_live_example",
+        stripe_webhook_secret=SECRET,
+        stripe_price_pro="price_pro",
+        stripe_price_team="price_team",
+        public_app_url="http://localhost:3000",
+    )
+    billing.apply_stripe_event(
+        "evt_sandbox_cus",
+        "customer.subscription.updated",
+        PlanUpdate(
+            user_id="user_dev",
+            plan="pro",
+            status="active",
+            customer_id="cus_sandbox_missing",
+            subscription_id="sub_sandbox_missing",
+            event_created=10,
+        ),
+    )
+
+    with client:
+        stripe = client.app.state.stripe
+        seen: dict[str, object] = {}
+        entitlement_probes: list[dict[str, object]] = []
+
+        def ensure(**kwargs: object) -> str:
+            seen["existing"] = kwargs.get("existing")
+            return "cus_live_new"
+
+        def probe(**kwargs: object) -> bool:
+            entitlement_probes.append(dict(kwargs))
+            return False
+
+        stripe.ensure_customer = ensure  # type: ignore[method-assign]
+        stripe.has_entitled_subscription = probe  # type: ignore[method-assign]
+        stripe.checkout_url = lambda **_kwargs: StartedCheckout(  # type: ignore[method-assign]
+            url="https://checkout.stripe.test/c/replaced",
+            session_id="cs_replaced",
+        )
+        stripe.portal_url = lambda **kwargs: f"https://billing.stripe.test/p/{kwargs['customer_id']}"  # type: ignore[method-assign]
+
+        opened = client.post("/v1/billing/checkout", headers=AUTH, json={"plan": "pro"})
+        assert opened.status_code == 200
+        assert seen["existing"] == "cus_sandbox_missing"
+        assert entitlement_probes == [{"customer_id": "cus_live_new", "subscription_id": None}]
+        account = billing.user_account("user_dev")
+        assert account.stripe_customer_id == "cus_live_new"
+        assert account.plan == "free"
+        assert account.subscription_status == "canceled"
+
+        # Portal also replaces a missing customer instead of failing with a provider error.
+        billing.apply_stripe_event(
+            "evt_sandbox_cus_again",
+            "customer.subscription.updated",
+            PlanUpdate(
+                user_id="user_dev",
+                plan="pro",
+                status="trialing",
+                customer_id="cus_sandbox_again",
+                subscription_id="sub_sandbox_again",
+                event_created=20,
+                replaces_subscription=True,
+            ),
+        )
+        seen.clear()
+
+        def ensure_portal(**kwargs: object) -> str:
+            seen["existing"] = kwargs.get("existing")
+            return "cus_live_portal"
+
+        stripe.ensure_customer = ensure_portal  # type: ignore[method-assign]
+        portal = client.post("/v1/billing/portal", headers=AUTH, json={})
+        assert portal.status_code == 200
+        assert portal.json()["url"] == "https://billing.stripe.test/p/cus_live_portal"
+        assert seen["existing"] == "cus_sandbox_again"
+        after_portal = billing.user_account("user_dev")
+        assert after_portal.stripe_customer_id == "cus_live_portal"
+        assert after_portal.plan == "free"
+        assert after_portal.subscription_status == "canceled"
+
+
+def test_live_entitled_subscription_still_returns_409(tmp_path: Path) -> None:
+    client, _store, billing, _storage = _stack(
+        tmp_path,
+        stripe_secret_key="sk_live_example",
+        stripe_webhook_secret=SECRET,
+        stripe_price_pro="price_pro",
+        stripe_price_team="price_team",
+    )
+    billing.apply_stripe_event(
+        "evt_live_pro",
+        "customer.subscription.updated",
+        PlanUpdate(
+            user_id="user_dev",
+            plan="pro",
+            status="active",
+            customer_id="cus_live",
+            subscription_id="sub_live",
+            event_created=10,
+        ),
+    )
+    with client:
+        stripe = client.app.state.stripe
+        stripe.ensure_customer = lambda **_kwargs: "cus_live"  # type: ignore[method-assign]
+        stripe.has_entitled_subscription = lambda **_kwargs: True  # type: ignore[method-assign]
+
+        def forbid_checkout(**_kwargs: object) -> StartedCheckout:
+            raise AssertionError("live entitled accounts must not open a second Checkout")
+
+        stripe.checkout_url = forbid_checkout  # type: ignore[method-assign]
+        refused = client.post("/v1/billing/checkout", headers=AUTH, json={"plan": "pro"})
+        assert refused.status_code == 409
+        assert refused.json()["detail"] == (
+            "This account already has a subscription. Open the billing portal to change it."
+        )
+        assert billing.user_account("user_dev").plan == "pro"
+        assert billing.user_account("user_dev").subscription_status == "active"
 
 
 def test_late_invoice_keeps_a_terminal_status_and_checkout_can_open(tmp_path: Path) -> None:
