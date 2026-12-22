@@ -1,8 +1,8 @@
-# Railway (rebuild API and worker)
+# Railway (rebuild API, worker, and optional web)
 
-Two CPU services. No GPU. No secrets in this repo. Do not provision them from this change.
+CPU services. No GPU. No secrets in this repo. Do not provision them from this change.
 
-The files `deploy/railway/api.railway.json` and `deploy/railway/worker.railway.json` are reference Config as Code. Railway does **not** load them automatically. They do not sit at the service root, and a service with no config path keeps building the repository-root `Dockerfile`, which is the legacy Flask image.
+The files `deploy/railway/api.railway.json`, `deploy/railway/worker.railway.json`, and `deploy/railway/web.railway.json` are reference Config as Code. Railway does **not** load them automatically. They do not sit at the service root, and an API/worker service with no config path keeps building the repository-root `Dockerfile`, which is the legacy Flask image.
 
 ## Config as Code is closing
 
@@ -10,12 +10,42 @@ Railway is closing Config as Code to new services. The sunset is **2026-12-01**.
 
 Until the sunset, if you attach a config file, set the service **Config file path** explicitly:
 
-| Service | Config file path | Dockerfile path |
+| Service | Config file path | Dockerfile / builder |
 | --- | --- | --- |
 | `api` | `deploy/railway/api.railway.json` | `apps/api/Dockerfile` |
 | `worker` | `deploy/railway/worker.railway.json` | `apps/worker/Dockerfile` |
+| `web` (`verify-web`) | `deploy/railway/web.railway.json` | Railpack (no Dockerfile). Root directory `apps/web` |
 
-Root directory for both services is the **repository root**. The Dockerfiles copy `packages/`. A root directory of `apps/api` or `apps/worker` breaks those copies.
+Root directory for **api** and **worker** is the **repository root**. The Dockerfiles copy `packages/`. A root directory of `apps/api` or `apps/worker` breaks those copies.
+
+## Verify web (`apps/web`)
+
+The Next.js Guardian / Verify UI lives in `apps/web`. It can run as a Railway service (`verify-web`) with:
+
+| Setting | Value |
+| --- | --- |
+| Root directory | `apps/web` |
+| Builder | Railpack (or Nixpacks) |
+| Install | `npm ci` / `npm install` (platform default) |
+| Build command | `npm run build` |
+| Start command | `npm run start` (`next start` on `0.0.0.0`, port `$PORT` or `3000`) |
+| Public HTTP port | Match the start port (default `3000` if `$PORT` is unset) |
+
+`NEXT_PUBLIC_*` values are baked at **build** time. Set them on the service before the first production build, then redeploy after changing them.
+
+| Variable | Required for | Notes |
+| --- | --- | --- |
+| `NEXT_PUBLIC_API_URL` | Enroll / approve / Guardian API calls | Public API origin, no trailing path |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Signed-in Guardian pages | Leave empty only for a public-token-only smoke; enroll/approve still work |
+| `CLERK_SECRET_KEY` | Signed-in Guardian pages | Server-only. Pair with the publishable key |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_URL` | Clerk | `/sign-in` |
+| `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | Clerk | `/sign-up` |
+
+Do **not** set `NEXT_PUBLIC_AUTH_MODE=dev` on Railway.
+
+Public routes `GET /enroll/[token]` and `GET /v/[token]` are outside the Clerk matcher in `apps/web/proxy.ts`. They call the API from the browser at `NEXT_PUBLIC_API_URL`.
+
+Vercel remains a valid host for the same app (`deploy/vercel/README.md`). For production Verify on `verify.secureai.dev`, keep the design-partner waitlist on `/` and path-proxy only the Next.js routes (see `docs/verify.md` § Production hosting). Do not point the whole hostname at this service until the waitlist is retired.
 
 In the service settings, set the builder to Dockerfile and the Dockerfile path to the table above. Leaving the Dockerfile path empty selects `/Dockerfile` and builds the legacy image.
 
@@ -44,7 +74,7 @@ Set these in Railway. Do not commit values. Do not set `AUTH_MODE=dev` on these 
 | `AUTH_MODE` | api | `clerk` (the default). Required with `CLERK_ISSUER` |
 | `CLERK_ISSUER` | api | Clerk Frontend API origin, no trailing slash |
 | `CLERK_JWKS_URL` | api | Optional. Defaults to `{CLERK_ISSUER}/.well-known/jwks.json` |
-| `CLERK_AUTHORIZED_PARTIES` | api | Comma-separated allowed `azp` values, including the Vercel origin. Required on a public API. Empty skips `azp` and is only for local Clerk |
+| `CLERK_AUTHORIZED_PARTIES` | api | Comma-separated allowed `azp` values, including the Guardian / Verify web origin (e.g. `https://verify.secureai.dev`). Required on a public API. Empty skips `azp` and is only for local Clerk |
 | `DATABASE_URL` | api, worker | Postgres URL using the `postgresql+psycopg://` driver |
 | `REDIS_URL` | api, worker | Shared Redis instance |
 | `QUEUE_BACKEND` | api, worker | `redis` (the default) |
@@ -65,13 +95,13 @@ Set these in Railway. Do not commit values. Do not set `AUTH_MODE=dev` on these 
 | `ATTESTATION_PRIVATE_KEY` | api | Unencrypted PKCS8 Ed25519 PEM. Empty disables attestation (503). Do not commit it |
 | `ATTESTATION_KEY_ID` | api | Optional key label. Default `v1`. Change it with the private key. Previous key ids stop verifying; only the current key is loaded |
 | `MEDIA_ROOT` | api, worker | Only for `STORAGE_BACKEND=filesystem`. Use the same absolute path on both |
-| `CORS_ORIGINS` | api | Explicit Guardian origins, comma-separated. The API rejects `*` |
+| `CORS_ORIGINS` | api | Explicit Guardian / Verify web origins, comma-separated (include `https://verify.secureai.dev` for production Verify). The API rejects `*` |
 | `DETECTOR_MODE` | worker | `cpu` (the default). `stub` does not read the file |
 | `STRIPE_SECRET_KEY` | api | Stripe test or live secret. Empty disables Checkout and, with `AUTH_MODE=clerk`, leaves callers on the free trial |
 | `STRIPE_WEBHOOK_SECRET` | api | Signing secret for `POST /v1/billing/webhook` |
 | `STRIPE_PRICE_PRO` | api | Recurring Price id for Pro |
 | `STRIPE_PRICE_TEAM` | api | Optional recurring Price id for Team |
-| `PUBLIC_APP_URL` | api | Guardian origin, no trailing slash. Checkout and portal return here |
+| `PUBLIC_APP_URL` | api | Guardian / Verify web origin, no trailing slash. Checkout and portal return here. Enrollment and approval emails use `{PUBLIC_APP_URL}/enroll/{token}` and `{PUBLIC_APP_URL}/v/{token}`. WebAuthn `rpId` / origin are derived from this value only. Production Verify: `https://verify.secureai.dev` |
 | `QUOTA_MODE` | api | Optional `enforce` or `unlimited` |
 | `WEBHOOK_MAX_ATTEMPTS` | worker | Optional. Default `5`, maximum `10` |
 | `WEBHOOK_TIMEOUT_SECONDS` | worker | Optional. Default `10`, maximum `30`. DNS and TCP share this timeout. The TLS handshake and the HTTP response share it again. Shutdown waits up to twice this value plus 2 seconds for the POST already started. The delivery claim lease is twice this value plus 15 seconds |
