@@ -23,15 +23,11 @@ export function AppNav({
   }
   return (
     <nav className="nav">
-      <strong>SecureAI</strong>
-      <Link href="/">Home</Link>
-      <Link href="/upload">Upload</Link>
-      <Link href="/jobs">History</Link>
-      <Link href="/verify">Verify</Link>
+      <strong>
+        <Link href="/verify">SecureAI Verify</Link>
+      </strong>
+      <Link href="/verify">Approvals</Link>
       <Link href="/billing">Billing</Link>
-      <Link href="/webhooks">Webhooks</Link>
-      <Link href="/keys">API keys</Link>
-      <Link href="/docs">Docs</Link>
       {mode === "off" ? null : <WorkspaceSwitcher mode={mode} apiUrl={api} />}
       {mode === "clerk" ? <AuthButtons /> : null}
     </nav>
@@ -45,7 +41,8 @@ export function AppFooter() {
   }
   return (
     <footer className="footer">
-      <Link href="/docs">How detection works</Link>
+      <span>SecureAI LLC</span>
+      <a href="mailto:hello@secureai.dev">hello@secureai.dev</a>
       <Link href="/privacy">Privacy</Link>
       <Link href="/terms">Terms</Link>
     </footer>

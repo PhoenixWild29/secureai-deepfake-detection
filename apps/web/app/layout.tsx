@@ -7,8 +7,12 @@ import { WorkspaceProvider } from "./workspace";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SecureAI Guardian",
-  description: "Upload a short video and read a CPU detection result.",
+  title: {
+    default: "SecureAI Verify",
+    template: "%s · SecureAI Verify",
+  },
+  description:
+    "One-tap passkey approval for payment and vendor bank-detail changes, with signed evidence receipts.",
 };
 
 function Shell({

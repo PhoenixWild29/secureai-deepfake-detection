@@ -1,7 +1,15 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Sign in",
+  description: "Sign in to SecureAI Verify to manage Approvers, approval requests, and billing.",
+};
+
 export default async function SignInPage() {
   if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
     return (
       <main>
+        <p className="kicker">SecureAI Verify</p>
         <h1>Sign in</h1>
         <p className="lede">
           Add NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY to enable
@@ -14,6 +22,8 @@ export default async function SignInPage() {
   const { SignIn } = await import("@clerk/nextjs");
   return (
     <main>
+      <p className="kicker">SecureAI Verify</p>
+      <h1>Sign in</h1>
       <SignIn />
     </main>
   );
