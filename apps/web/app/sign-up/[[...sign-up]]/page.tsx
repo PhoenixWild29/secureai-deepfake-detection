@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SignUpWithTerms } from "../sign-up-with-terms";
 
 export const metadata: Metadata = {
   title: "Sign up",
@@ -19,12 +20,11 @@ export default async function SignUpPage() {
       </main>
     );
   }
-  const { SignUp } = await import("@clerk/nextjs");
   return (
     <main>
       <p className="kicker">SecureAI Verify</p>
       <h1>Sign up</h1>
-      <SignUp />
+      <SignUpWithTerms />
     </main>
   );
 }

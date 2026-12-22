@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Sign in",
@@ -24,7 +25,11 @@ export default async function SignInPage() {
     <main>
       <p className="kicker">SecureAI Verify</p>
       <h1>Sign in</h1>
-      <SignIn />
+      {/* Existing accounts can sign in. New accounts must accept terms on /sign-up. */}
+      <SignIn withSignUp={false} transferable={false} signUpUrl="/sign-up" />
+      <p className="note">
+        Need an account? <Link href="/sign-up">Sign up</Link>
+      </p>
     </main>
   );
 }

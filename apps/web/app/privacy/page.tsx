@@ -131,8 +131,8 @@ export default function PrivacyPage() {
           about you by emailing <a href="mailto:hello@secureai.dev">hello@secureai.dev</a>.
         </li>
         <li>
-          Workspace users can revoke an enrolled Approver inside the app, which cancels that
-          Approver&apos;s pending requests.
+          Workspace owners and admins can revoke an enrolled Approver inside the app, which cancels
+          that Approver&apos;s pending requests.
         </li>
         <li>
           If you are an Approver enrolled by one of our business customers, we may coordinate with
