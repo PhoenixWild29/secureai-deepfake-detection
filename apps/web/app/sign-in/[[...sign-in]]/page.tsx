@@ -24,7 +24,8 @@ export default async function SignInPage() {
     <main>
       <p className="kicker">SecureAI Verify</p>
       <h1>Sign in</h1>
-      <SignIn />
+      {/* Keep sign-in working; send new accounts to /sign-up so terms acceptance is required. */}
+      <SignIn withSignUp={false} signUpUrl="/sign-up" />
     </main>
   );
 }

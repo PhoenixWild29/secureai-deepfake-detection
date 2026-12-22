@@ -7,5 +7,6 @@ export function AuthButtons() {
   if (isSignedIn) {
     return <UserButton />;
   }
-  return <SignInButton mode="modal" />;
+  // Modal sign-in only — signup must go through /sign-up for terms acceptance.
+  return <SignInButton mode="modal" withSignUp={false} />;
 }

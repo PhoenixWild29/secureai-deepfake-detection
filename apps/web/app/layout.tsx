@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { apiUrl, clerkEnabled } from "../lib/clerk-config";
 import { ShellChrome } from "./app-nav";
+import { LegalAcceptanceRecorder } from "./legal-acceptance-recorder";
 import { WorkspaceProvider } from "./workspace";
 import "./globals.css";
 
@@ -45,7 +46,16 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body>
-        <div className="shell">{enabled ? <ClerkProvider>{shell}</ClerkProvider> : shell}</div>
+        <div className="shell">
+          {enabled ? (
+            <ClerkProvider>
+              <LegalAcceptanceRecorder />
+              {shell}
+            </ClerkProvider>
+          ) : (
+            shell
+          )}
+        </div>
       </body>
     </html>
   );
