@@ -63,8 +63,8 @@ alembic>=1.13.0
 python-json-logger>=2.0.0
 
 # Cloud Storage (Optional)
-boto3>=1.44.23
-botocore>=1.44.23
+boto3>=1.45.5
+botocore>=1.45.5
 
 # AIStore distributed storage (Optional)
 # Install from GitHub: pip install git+https://github.com/NVIDIA/aistore.git
