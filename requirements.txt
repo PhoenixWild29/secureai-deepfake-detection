@@ -57,7 +57,7 @@ sqlmodel>=0.0.50
 asyncpg>=0.32.0
 psycopg2-binary>=2.9.13
 # SQLAlchemy 2.1 maps bare postgresql:// URLs to the psycopg 3 driver.
-psycopg[binary]>=3.2
+psycopg[binary]>=3.3.10
 pgvector>=0.2.4
 alembic>=1.13.0
 python-json-logger>=2.0.0
