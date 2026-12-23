@@ -44,7 +44,7 @@ fastapi>=0.167.0
 starlette>=1.11.2  # Fixed: DoS vulnerabilities (CVE-2025-54121, CVE-2024-47874, CVE-2025-62727)
 uvicorn[standard]>=0.24.0
 pydantic>=2.14.4
-python-multipart>=0.0.6
+python-multipart>=0.0.37
 
 # Async Processing
 celery>=5.7.0
