@@ -41,7 +41,7 @@ gunicorn>=27.0.1
 
 # FastAPI (Alternative/Additional API)
 fastapi>=0.167.0
-starlette>=1.10.0  # Fixed: DoS vulnerabilities (CVE-2025-54121, CVE-2024-47874, CVE-2025-62727)
+starlette>=1.11.2  # Fixed: DoS vulnerabilities (CVE-2025-54121, CVE-2024-47874, CVE-2025-62727)
 uvicorn[standard]>=0.24.0
 pydantic>=2.14.4
 python-multipart>=0.0.6
