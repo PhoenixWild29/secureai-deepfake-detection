@@ -10,18 +10,18 @@
     "test": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test lib/uploads.test.ts lib/history.test.ts lib/public-origin.test.ts lib/legal-acceptance.test.ts"
   },
   "dependencies": {
-    "@clerk/nextjs": "^7.15.0",
+    "@clerk/nextjs": "^7.15.3",
     "@simplewebauthn/browser": "^14.2.0",
-    "next": "16.5.1",
+    "next": "16.5.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.2.0",
     "eslint": "^9.39.0",
-    "eslint-config-next": "16.5.1",
+    "eslint-config-next": "16.5.3",
     "typescript": "^5.9.3"
   },
   "engines": {
