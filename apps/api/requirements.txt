@@ -1,20 +1,20 @@
 # API runtime. Pinned 2026-10-31. No torch and no OpenCV in this image.
-fastapi==0.168.0
-uvicorn==0.56.0
+fastapi==0.168.3
+uvicorn==0.58.0
 pydantic==2.14.4
-python-multipart==0.0.34
+python-multipart==0.0.37
 sqlalchemy==2.1.10
 alembic==1.20.1
 psycopg[binary]==3.3.10
 # Keep redis-py aligned with apps/worker/requirements.txt.
-redis==8.2.0
+redis==8.2.1
 PyJWT[crypto]==2.15.1
 cryptography==51.0.1
 boto3==1.45.5
-stripe==17.1.0
+stripe==17.2.0
 fpdf2==2.9.0
 # WebAuthn for SecureAI Verify passkeys. Pinned 2026-12-14.
-webauthn==3.0.1
+webauthn==3.1.0
 # Bundled Public Suffix List for DKIM organizational-domain alignment.
 # Exact pin: the trailing date is the PSL snapshot shipped in the wheel.
 # No network fetch at runtime. Dependabot bumps this for a current list.
