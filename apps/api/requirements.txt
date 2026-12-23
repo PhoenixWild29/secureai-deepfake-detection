@@ -18,6 +18,6 @@ webauthn==3.0.1
 # Bundled Public Suffix List for DKIM organizational-domain alignment.
 # Exact pin: the trailing date is the PSL snapshot shipped in the wheel.
 # No network fetch at runtime. Dependabot bumps this for a current list.
-publicsuffixlist==1.1.2.20261214
+publicsuffixlist==1.1.2.20261220
 # Error reporting. No-op when SENTRY_DSN is empty. Pinned 2026-11-01.
 sentry-sdk==2.78.0
