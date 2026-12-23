@@ -80,7 +80,7 @@ tqdm>=4.70.1
 requests>=2.32.0
 pyyaml>=6.0.4
 brotli>=1.2.1  # Fixed: DoS vulnerability (CVE-2025-6176)
-fonttools>=4.61.0  # Fixed: Path traversal (CVE-2025-66034)
+fonttools>=4.69.1  # Fixed: Path traversal (CVE-2025-66034)
 # Match apps/api (cryptography==51.0.1) and packages/shared (>=51.0.1,<52).
 cryptography==51.0.1
 
