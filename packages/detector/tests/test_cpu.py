@@ -1,10 +1,13 @@
+from fractions import Fraction
 from pathlib import Path
 
+import av
 import cv2
 import numpy as np
+import pytest
 
 from detector import detect_video
-from detector.cpu import score_frames
+from detector.cpu import _read_samples, score_frames
 
 
 def _write(path: Path, kind: str) -> None:
@@ -63,6 +66,80 @@ def test_cpu_reports_bounded_signals(tmp_path: Path) -> None:
     assert float(noisy_result["signals"]["texture"]) > float(flat_result["signals"]["texture"])
     assert float(noisy_result["signals"]["temporal"]) > float(flat_result["signals"]["temporal"])
     assert float(flat_result["signals"]["region"]) == 0.0
+
+
+def _write_mp4(path: Path, count: int, *, uneven: bool = False) -> None:
+    """Lossless H.264 clip. Frame n is gray level 2n, with a white corner."""
+
+    with av.open(str(path), "w") as container:
+        stream = container.add_stream("libx264", rate=30, options={"qp": "0"})
+        codec = stream.codec_context
+        codec.width, codec.height, codec.pix_fmt, codec.gop_size = 96, 64, "yuv420p", 25
+        for index in range(count):
+            pixels = np.full((64, 96, 3), 2 * index, dtype=np.uint8)
+            pixels[:16, :16] = 255
+            frame = av.VideoFrame.from_ndarray(pixels, format="bgr24")
+            if uneven:  # A phone slows down in the dark: half the clip at a third of the rate.
+                frame.pts = index if index < count // 2 else 3 * index - 2 * (count // 2)
+                frame.time_base = Fraction(1, 30)
+            container.mux(stream.encode(frame))
+        container.mux(stream.encode(None))
+
+
+def test_opencv_never_opens_the_upload(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    clip = tmp_path / "clip.mp4"
+    _write_mp4(clip, 20)
+
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise AssertionError("OpenCV was asked to open an upload")
+
+    monkeypatch.setattr(cv2, "VideoCapture", refuse)
+    assert detect_video(str(clip), mode="cpu")["prediction"] in {"real", "fake"}
+
+
+def test_pyav_ffmpeg_is_at_least_9_1() -> None:
+    version = tuple(int(part) for part in av.ffmpeg_version_info.lstrip("n").split(".")[:2])
+    assert version >= (9, 1)
+
+
+@pytest.mark.parametrize("uneven", [False, True])
+def test_samples_are_spread_over_the_whole_clip(tmp_path: Path, uneven: bool) -> None:
+    clip = tmp_path / "clip.mp4"
+    _write_mp4(clip, 120, uneven=uneven)
+    with av.open(str(clip)) as container:
+        every = [frame.to_ndarray(format="bgr24") for frame in container.decode(video=0)]
+    assert len(every) == 120
+    picked = [
+        next(index for index, frame in enumerate(every) if np.array_equal(frame, sample))
+        for sample in _read_samples(str(clip))
+    ]
+    assert picked == [0, 17, 34, 51, 68, 85, 102, 119]
+
+
+@pytest.mark.parametrize("content", [b"clip-bytes", b""])
+def test_unreadable_upload_raises(tmp_path: Path, content: bytes) -> None:
+    clip = tmp_path / "clip.mp4"
+    clip.write_bytes(content)
+    with pytest.raises(av.FFmpegError):
+        detect_video(str(clip), mode="cpu")
+
+
+def test_cut_off_mp4_raises(tmp_path: Path) -> None:
+    clip = tmp_path / "clip.mp4"
+    _write_mp4(clip, 60)
+    data = clip.read_bytes()
+    clip.write_bytes(data[: len(data) // 2])
+    with pytest.raises(av.FFmpegError):
+        detect_video(str(clip), mode="cpu")
+
+
+def test_playlist_posing_as_a_video_is_refused(tmp_path: Path) -> None:
+    _write_mp4(tmp_path / "other.mp4", 10)
+    for text in ("ffconcat version 1.0\nfile other.mp4\n", "#EXTM3U\n#EXTINF:1,\nother.mp4\n#EXT-X-ENDLIST\n"):
+        fake = tmp_path / "fake.mp4"
+        fake.write_text(text)
+        with pytest.raises(av.FFmpegError):
+            detect_video(str(fake), mode="cpu")
 
 
 def test_region_cue_rises_when_a_border_is_sharper_than_the_interior() -> None:

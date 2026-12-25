@@ -43,7 +43,7 @@ GPU, Solana, Celery, and the legacy ensemble weights are outside this product.
 
 ### Run locally
 
-Packages declare `requires-python >=3.11`. Rebuild CI and both Dockerfiles use Python 3.12. Create the venv with `python3`: this environment has no `python` on `PATH` until the venv is active.
+Packages declare `requires-python >=3.12`. Rebuild CI and both Dockerfiles use Python 3.12. Create the venv with `python3`: this environment has no `python` on `PATH` until the venv is active.
 
 From the repository root:
 
@@ -126,7 +126,7 @@ docker build -f apps/worker/Dockerfile -t secureai-worker .
 
 `apps/api/Dockerfile.dockerignore` and `apps/worker/Dockerfile.dockerignore` replace the root `.dockerignore` for those builds, so the legacy model weights stay out of the context. A context of `apps/api` or `apps/worker` breaks the `packages/` copies. The repository-root `Dockerfile` is the legacy Flask image.
 
-`.github/workflows/ci.yml` still matrices Python 3.9, 3.10, and 3.11 and runs `pytest tests/` for the legacy Flask tree. Rebuild packages require Python 3.11 or newer. `rebuild.yml` and both Dockerfiles use 3.12, which is the version to match.
+`.github/workflows/ci.yml` still matrices Python 3.9, 3.10, and 3.11 and runs `pytest tests/` for the legacy Flask tree. Rebuild packages require Python 3.12 or newer. `rebuild.yml` and both Dockerfiles use 3.12, which is the version to match.
 
 ### Migrations
 

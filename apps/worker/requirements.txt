@@ -8,5 +8,7 @@ boto3==1.45.5
 pydantic==2.14.4
 numpy==2.5.5
 opencv-python-headless==5.1.0.95
+# Decodes uploads. Bundles FFmpeg 9.1, the minimum test_cpu.py accepts.
+av==19.1.0
 # Error reporting. No-op when SENTRY_DSN is empty. Pinned 2026-11-01.
 sentry-sdk==2.78.0

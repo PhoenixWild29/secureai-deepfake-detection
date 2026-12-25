@@ -34,6 +34,7 @@ from secureai_shared.store import PostgresJobStore
 from secureai_shared.webhook_queue import WebhookQueue, build_webhook_queue
 from secureai_shared.webhooks import WebhookStore, deliver_once, open_webhook_store, post_webhook, schedule_terminal
 from worker.consumer import process_job
+from worker.detect_limit import hide_from_children
 from worker.recovery import rescue_popped, sweep_stuck
 
 logger = logging.getLogger("secureai.worker")
@@ -419,6 +420,7 @@ def _publish_demo(store: PostgresJobStore, queue: object, storage: object) -> No
 
 def main() -> None:
     code = 1
+    hide_from_children()
     try:
         code = run(install_signal_handlers=True)
     finally:
