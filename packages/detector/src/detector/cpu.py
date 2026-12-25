@@ -16,14 +16,21 @@ been measured on a labeled deepfake set. README.rebuild.md states that limit.
 
 from __future__ import annotations
 
+import itertools
 import math
 import os
+from typing import Any
 
 from detector.stub import DetectionResult
 
 CPU_MODEL = "cpu-multisignal-v1"
 _SAMPLE_LIMIT = 8
 _MAX_SIDE = 480
+# Real video containers, read from the file itself. No playlists.
+_OPEN_OPTIONS = {
+    "protocol_whitelist": "file",
+    "format_whitelist": "mov,mp4,matroska,webm,avi,mpeg,mpegts,mpegvideo,flv,asf,ogg",
+}
 _WEIGHTS = {
     "texture": 0.42,
     "motion": 0.28,
@@ -36,16 +43,7 @@ _face_ready = False
 
 
 def detect_video_cpu(path: str) -> DetectionResult:
-    import cv2
-
-    capture = cv2.VideoCapture(path)
-    if not capture.isOpened():
-        raise FileNotFoundError(path)
-    try:
-        total = int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
-        frames = _read_samples(capture, total)
-    finally:
-        capture.release()
+    frames = _read_samples(path)
     if not frames:
         raise ValueError("video contains no readable frames")
     scored = score_frames(frames)
@@ -281,25 +279,85 @@ def _combine(signals: dict[str, float]) -> float:
     return _clamp(sum(_WEIGHTS[name] * signals[name] for name in _WEIGHTS))
 
 
-def _read_samples(capture: object, total: int) -> list[object]:
-    import cv2
+def _read_samples(path: str) -> list[object]:
+    """Up to _SAMPLE_LIMIT evenly spaced BGR frames.
 
-    frames: list[object] = []
-    positions = _positions(total)
-    if positions:
-        for index in positions:
-            capture.set(cv2.CAP_PROP_POS_FRAMES, index)  # type: ignore[attr-defined]
-            ok, frame = capture.read()  # type: ignore[attr-defined]
-            if ok and frame is not None:
-                frames.append(frame)
+    PyAV decodes the upload, and OpenCV only sees the finished pixels. That
+    keeps one FFmpeg to patch. test_cpu.py checks its minimum version.
+    """
+
+    import av
+
+    with av.open(path, options=_OPEN_OPTIONS) as container:
+        stream = container.streams.best("video")
+        if stream is None:
+            return []
+        stream.thread_type = "AUTO"
+        frames = _sample_by_seek(container, stream)
         if frames:
             return frames
-    for _ in range(_SAMPLE_LIMIT):
-        ok, frame = capture.read()  # type: ignore[attr-defined]
-        if not ok or frame is None:
-            break
-        frames.append(frame)
+        # No usable count or timestamps: take the first frames instead.
+        container.seek(0)
+        return [_to_bgr(f) for f in itertools.islice(container.decode(stream), _SAMPLE_LIMIT)]
+
+
+def _sample_by_seek(container: Any, stream: Any) -> list[object]:
+    """Pick frames by their place in the clip, as cv2.VideoCapture did.
+
+    Timestamps come from the packets, not the header. Phone clips have an
+    uneven frame rate, and some containers do not store a frame count.
+    """
+
+    import av
+
+    times: list[int] = []
+    try:
+        for packet in container.demux(stream):
+            if packet.pts is not None and not packet.is_discard:
+                times.append(packet.pts)
+    except av.FFmpegError:
+        pass  # A damaged tail. Sample what came before it.
+    times.sort()
+    frames: list[object] = []
+    for index in _positions(len(times)):
+        try:
+            frame = _frame_at(container, stream, times, index)
+        except av.FFmpegError:
+            continue  # A damaged spot. The other positions still count.
+        if frame is not None:
+            frames.append(_to_bgr(frame))
     return frames
+
+
+def _frame_at(container: Any, stream: Any, times: list[int], index: int) -> Any:
+    """Decode frame `index`. Seek further back while the seek lands past it."""
+
+    back = 0
+    while True:
+        start = max(0, index - back)
+        container.seek(times[start], stream=stream)
+        landed_early = False
+        for frame in container.decode(stream):
+            if frame.pts is None:
+                continue
+            if frame.pts >= times[index]:
+                if frame.pts == times[index] or landed_early or start == 0:
+                    return frame
+                break
+            landed_early = True
+        if start == 0:
+            return None
+        back = back * 4 or 64
+
+
+def _to_bgr(frame: Any) -> object:
+    """BGR pixels, turned upright the way cv2.VideoCapture did for phone clips."""
+
+    import numpy as np
+
+    pixels = frame.to_ndarray(format="bgr24")
+    turns = round(frame.rotation / 90) % 4
+    return np.ascontiguousarray(np.rot90(pixels, turns)) if turns else pixels
 
 
 def _positions(total: int) -> list[int]:

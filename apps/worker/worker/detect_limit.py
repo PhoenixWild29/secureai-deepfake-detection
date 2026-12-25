@@ -2,7 +2,28 @@
 
 from __future__ import annotations
 
+import ctypes
+import json
+import logging
+import os
+import subprocess
+import sys
 import threading
+
+logger = logging.getLogger("secureai.worker")
+
+_PR_SET_DUMPABLE = 4
+# Everything the detector process inherits. Never add a credential or URL.
+_CHILD_ENV = (
+    "PATH",
+    "PYTHONPATH",
+    "PYTHONDONTWRITEBYTECODE",
+    "LD_LIBRARY_PATH",
+    "LANG",
+    "LC_ALL",
+    "TMPDIR",
+    "DETECTOR_MODE",
+)
 
 
 class DetectionTimeout(Exception):
@@ -37,39 +58,39 @@ def _run_thread(detect, path: str, timeout: float) -> dict[str, object]:
     return result
 
 
-def _detect_child(conn: object, path: str) -> None:
-    try:
-        from detector import detect_video
-
-        conn.send(("ok", detect_video(path)))  # type: ignore[attr-defined]
-    except Exception as exc:
-        conn.send(("err", type(exc).__name__))  # type: ignore[attr-defined]
-    finally:
-        conn.close()  # type: ignore[attr-defined]
-
-
 def _run_process(path: str, timeout: float) -> dict[str, object]:
-    import multiprocessing as mp
+    """Score `path` in a process that holds no credentials.
 
-    ctx = mp.get_context("spawn")
-    parent, child = ctx.Pipe(duplex=False)
-    proc = ctx.Process(target=_detect_child, args=(child, path))
-    proc.start()
-    child.close()
-    proc.join(timeout)
-    if proc.is_alive():
-        proc.terminate()
-        proc.join(2)
-        if proc.is_alive():
-            proc.kill()
-            proc.join(1)
-        parent.close()
-        raise DetectionTimeout()
-    if not parent.poll(1):
-        parent.close()
-        raise RuntimeError("detector process returned nothing")
-    kind, payload = parent.recv()
-    parent.close()
-    if kind != "ok" or not isinstance(payload, dict):
+    The reply is JSON, so nothing that process sends is executed here.
+    """
+
+    env = {name: os.environ[name] for name in _CHILD_ENV if name in os.environ}
+    try:
+        done = subprocess.run(
+            [sys.executable, "-P", "-m", "detector", path],
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        raise DetectionTimeout() from None
+    if done.returncode != 0:
+        raise RuntimeError("detector process failed")
+    payload = json.loads(done.stdout)
+    if not isinstance(payload, dict):
         raise RuntimeError("detector process failed")
     return payload
+
+
+def hide_from_children() -> None:
+    """Keep this process's environment and memory private from its children.
+
+    They run under the same uid. Linux only.
+    """
+
+    if sys.platform != "linux":
+        return
+    if ctypes.CDLL(None, use_errno=True).prctl(_PR_SET_DUMPABLE, 0, 0, 0, 0) != 0:
+        logger.warning("could not hide worker memory from the detector process")

@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "secureai-worker"
 version = "0.2.0"
 description = "SecureAI CPU worker. Consumes the shared Redis job queue."
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dynamic = ["dependencies"]
 
 [tool.setuptools.packages.find]

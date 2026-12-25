@@ -23,7 +23,7 @@ A worker that dies after Redis pops an id keeps that id in the lease. The pop an
 
 Finding those waiting copies uses Redis `LPOS`. That command requires Redis 6.0.6 or newer. `redis:7-alpine` in the local services section qualifies. `LPOS` scans the list, so the lookup is O(N) in the number of ids waiting on the queue.
 
-`detect_video` runs in a child process. If it exceeds `DETECTOR_TIMEOUT_SECONDS` (default 60), the worker stops that process and fails the job with the same fixed detail. The traceback stays in the log.
+`detect_video` runs in a child process that gets no credentials in its environment and answers in JSON. PyAV decodes the upload there. OpenCV only scores the decoded pixels. If it exceeds `DETECTOR_TIMEOUT_SECONDS` (default 60), the worker stops that process and fails the job with the same fixed detail. The traceback stays in the log.
 
 ## Auth
 
@@ -60,7 +60,7 @@ Copy `apps/api/.env.example` to `apps/api/.env` and export it in the shells belo
 
 ## Run the API
 
-From the repository root, with Python 3.11+:
+From the repository root, with Python 3.12+:
 
 ```bash
 python3 -m venv .venv
