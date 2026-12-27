@@ -228,14 +228,8 @@ def _read_exactly(stream, size: int) -> bytes:
 
 
 def _frame_rate(stream: dict) -> float:
-    real = _number(stream.get("r_frame_rate"))
-    average = _number(stream.get("avg_frame_rate"))
-    if real <= 0:
-        return average
-    # FFmpeg's own rule for clips whose nominal rate is far from the real one.
-    if 0 < average and real < 70 and abs(1.0 - average / real) > 0.1:
-        return average
-    return real
+    """The average rate, which is what cv2 reports. The nominal one can be far higher on phone clips."""
+    return _number(stream.get("avg_frame_rate")) or _number(stream.get("r_frame_rate"))
 
 
 def _number(value: Optional[str]) -> float:

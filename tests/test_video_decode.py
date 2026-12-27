@@ -162,6 +162,19 @@ def test_frames_match_opencv(any_ffmpeg, clip):
         assert np.abs(frame.astype(int) - expected[index]).max() <= 2
 
 
+def test_uneven_frame_rate_matches_opencv(any_ffmpeg, tmp_path):
+    # Eight frames at 120 a second, then every fourth one: 120 nominal, about 31 on average.
+    movie = str(tmp_path / "uneven.mp4")
+    pick = "select='lt(n,8)+not(mod(n,4))'"
+    command = [video_decode.find_tool("ffmpeg"), "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=64x48:r=120:d=6"]
+    subprocess.run([*command, "-vf", pick, "-fps_mode", "vfr", "-c:v", "mpeg4", movie], check=True)
+    info = video_decode.probe_video(movie)
+    capture = cv2.VideoCapture(movie)
+    assert info.frame_count == int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
+    assert info.fps == pytest.approx(capture.get(cv2.CAP_PROP_FPS))
+    assert info.fps < 40
+
+
 def test_stopping_early_ends_ffmpeg(any_ffmpeg, clip, monkeypatch):
     started = []
     start_tool = video_decode.start_tool
