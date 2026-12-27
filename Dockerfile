@@ -68,6 +68,10 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
 # Copy application code
 COPY . .
 
+# Stop the build when Debian's ffmpeg is older than the app accepts. An old
+# cached layer is the usual cause: rebuild with --pull --no-cache.
+RUN python -m utils.video_decode
+
 # Create necessary directories with proper permissions
 RUN mkdir -p uploads results logs run test_videos && \
     chmod 755 uploads results logs run test_videos && \

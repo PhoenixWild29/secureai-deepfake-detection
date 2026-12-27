@@ -73,7 +73,8 @@ botocore>=1.45.5
 
 # Video Processing
 imageio>=2.31.0
-imageio-ffmpeg>=0.4.9
+# Uploads are read with the system ffmpeg (see utils/video_decode.py). Do not add
+# imageio-ffmpeg back: it brings a second copy that system updates do not reach.
 
 # Utilities
 tqdm>=4.70.1

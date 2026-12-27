@@ -10,6 +10,8 @@ from typing import Any, Dict, List, Tuple
 import cv2
 import numpy as np
 
+from utils.video_decode import VideoDecodeError, VideoInfo, probe_video, read_frames
+
 logger = logging.getLogger(__name__)
 
 
@@ -256,26 +258,17 @@ def calculate_forensic_metrics(video_path: str, detection_result: Dict[str, Any]
     """
     try:
         # Extract frames from video
-        cap = cv2.VideoCapture(video_path)
-        frames: list = []
         frame_probs: list = []
 
-        total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-        fps = cap.get(cv2.CAP_PROP_FPS)
+        try:
+            info = probe_video(video_path)
+        except VideoDecodeError:
+            info = VideoInfo(frame_count=0, fps=0.0)
+        total_frames, fps = info.frame_count, info.fps
         frame_interval = max(1, total_frames // num_frames) if total_frames > 0 else 1
-
-        frame_idx = 0
-        while len(frames) < num_frames and cap.isOpened():
-            ret, frame = cap.read()
-            if not ret:
-                break
-
-            if frame_idx % frame_interval == 0:
-                frames.append(frame)
-            frame_idx += 1
+        frames = [frame for _, frame in read_frames(video_path, every=frame_interval, limit=num_frames)]
 
         video_duration_sec = (total_frames / fps) if fps and total_frames else 0.0
-        cap.release()
 
         # Use real per-frame probabilities from detector when available (temporal consistency)
         detector_frame_probs = detection_result.get("frame_probabilities")

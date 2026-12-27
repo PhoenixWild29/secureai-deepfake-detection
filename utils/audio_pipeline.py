@@ -6,11 +6,12 @@ and produces a vocal/audio authenticity score for use in forensic_metrics.
 
 import logging
 import os
-import subprocess
 import tempfile
 from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
+
+from utils.video_decode import FfmpegVersionError, find_tool, input_args, run_tool
 
 logger = logging.getLogger(__name__)
 
@@ -21,24 +22,12 @@ HOP_LEN_SAMPLES = 200
 
 
 def _get_ffmpeg_exe() -> Optional[str]:
-    """Return path to ffmpeg binary (imageio-ffmpeg or system)."""
+    """Return the path of the system ffmpeg, or None when this app does not accept it."""
     try:
-        import imageio_ffmpeg
-
-        return imageio_ffmpeg.get_ffmpeg_exe()
-    except Exception:
-        pass
-    for name in ("ffmpeg", "avconv"):
-        try:
-            subprocess.run([name, "-version"], capture_output=True, check=True, timeout=5)
-            return name
-        except (
-            FileNotFoundError,
-            subprocess.CalledProcessError,
-            subprocess.TimeoutExpired,
-        ):
-            continue
-    return None
+        return find_tool("ffmpeg")
+    except FfmpegVersionError as exc:
+        logger.warning(f"Audio pipeline: {exc}")
+        return None
 
 
 def extract_audio(
@@ -60,9 +49,9 @@ def extract_audio(
         os.close(fd)
         cmd = [
             ffmpeg,
+            "-nostdin",
             "-y",
-            "-i",
-            video_path,
+            *input_args(video_path),
             "-vn",
             "-acodec",
             "pcm_s16le",
@@ -76,19 +65,14 @@ def extract_audio(
             "error",
             wav_path,
         ]
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        if result.returncode != 0 or not os.path.isfile(wav_path):
+        code, _ = run_tool(cmd, timeout=60)
+        if code != 0 or not os.path.isfile(wav_path):
             if os.path.isfile(wav_path):
                 try:
                     os.unlink(wav_path)
                 except OSError:
                     pass
-            return None, 0.0, result.stderr or "ffmpeg failed"
+            return None, 0.0, "ffmpeg failed"
         try:
             import scipy.io.wavfile as wavfile
 
@@ -104,7 +88,7 @@ def extract_audio(
             except OSError:
                 pass
             return None, 0.0, str(e)
-    except subprocess.TimeoutExpired:
+    except TimeoutError:
         return None, 0.0, "ffmpeg timeout"
     except Exception as e:
         return None, 0.0, str(e)
