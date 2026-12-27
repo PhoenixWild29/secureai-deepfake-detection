@@ -1,0 +1,4640 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Complete documentation for SecureAI DeepFake Detection System">
+      
+      
+        <meta name="author" content="SecureAI Team">
+      
+      
+      
+        <link rel="prev" href="../../guides/Technical_Documentation/">
+      
+      
+        <link rel="next" href="../../testing/UAT_Framework/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Troubleshooting - SecureAI DeepFake Detection Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#secureai-deepfake-detection-system" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="SecureAI DeepFake Detection Documentation" class="md-header__button md-logo" aria-label="SecureAI DeepFake Detection Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            SecureAI DeepFake Detection Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Troubleshooting
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../deployment/DEPLOYMENT_README/" class="md-tabs__link">
+          
+  
+  
+  Getting Started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guides/User_Guide_Security_Professionals/" class="md-tabs__link">
+          
+  
+  
+  User Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guides/API_Documentation/" class="md-tabs__link">
+          
+  
+  
+  API Documentation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../../guides/Administrator_Guide/" class="md-tabs__link">
+          
+  
+  
+  Administration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../testing/UAT_Framework/" class="md-tabs__link">
+          
+  
+  
+  Testing
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../compliance/Regulatory_Compliance_Framework/" class="md-tabs__link">
+          
+  
+  
+  Compliance
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../Training_Materials/Customer_Onboarding_Guide/" class="md-tabs__link">
+          
+  
+  
+  Training
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../Pricing_and_Licensing/Pricing_Model/" class="md-tabs__link">
+          
+  
+  
+  Commercial
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../Support_Infrastructure/Help_Desk_System/" class="md-tabs__link">
+          
+  
+  
+  Support
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="SecureAI DeepFake Detection Documentation" class="md-nav__button md-logo" aria-label="SecureAI DeepFake Detection Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    SecureAI DeepFake Detection Documentation
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting Started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../deployment/DEPLOYMENT_README/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../deployment/COMPLETE_DEPLOYMENT_GUIDE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Complete Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/UAT_Quick_Start/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick Start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/User_Guide_Security_Professionals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security Professionals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/User_Guide_Compliance_Officers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance Officers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Training_Materials/Quick_Reference_Guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Documentation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API Documentation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/API_Documentation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../testing/Enterprise_Integration_Testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integration Testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Administration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Administration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/Administrator_Guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Administrator Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/Technical_Documentation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Technical Documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting-guide" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting Guide
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Troubleshooting Guide">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#common-issues-solutions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🔧 Common Issues &amp; Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🎯 Overview
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#critical-system-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🚨 Critical System Issues
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🚨 Critical System Issues">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#system-unavailable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        System Unavailable
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="System Unavailable">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#common-solutions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Common Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#high-memory-usage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        High Memory Usage
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="High Memory Usage">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#authentication-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🔐 Authentication Issues
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🔐 Authentication Issues">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#login-failures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Login Failures
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Login Failures">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#permission-denied-errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Permission Denied Errors
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Permission Denied Errors">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#video-analysis-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🎥 Video Analysis Issues
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🎥 Video Analysis Issues">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#analysis-failures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Analysis Failures
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Analysis Failures">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#low-detection-accuracy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Low Detection Accuracy
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Low Detection Accuracy">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#api-integration-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🔌 API Integration Issues
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🔌 API Integration Issues">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#connection-timeouts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connection Timeouts
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Connection Timeouts">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rate-limiting-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rate Limiting Issues
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Rate Limiting Issues">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#database-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🗄️ Database Issues
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🗄️ Database Issues">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#connection-failures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connection Failures
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Connection Failures">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#performance-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Performance Issues
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Performance Issues">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🔒 Security Issues
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🔒 Security Issues">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#access-control-problems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Access Control Problems
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Access Control Problems">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions_9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ssltls-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SSL/TLS Issues
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="SSL/TLS Issues">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions_10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#monitoring-diagnostics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📊 Monitoring &amp; Diagnostics
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="📊 Monitoring &amp; Diagnostics">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#system-health-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        System Health Checks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="System Health Checks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#comprehensive-health-check-script" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Comprehensive Health Check Script
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#log-analysis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Log Analysis
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Log Analysis">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#common-log-patterns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Common Log Patterns
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#support-escalation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📞 Support &amp; Escalation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="📞 Support &amp; Escalation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-to-escalate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When to Escalate
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="When to Escalate">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#critical-issues-escalate-immediately" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Critical Issues (Escalate Immediately)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#high-priority-issues-escalate-within-2-hours" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        High Priority Issues (Escalate within 2 hours)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#medium-priority-issues-escalate-within-8-hours" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Medium Priority Issues (Escalate within 8 hours)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#escalation-contacts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Escalation Contacts
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Escalation Contacts">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#internal-support" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Internal Support
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#external-support" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        External Support
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#information-to-include-in-support-requests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Information to Include in Support Requests
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Information to Include in Support Requests">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#required-information" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Required Information
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#optional-information" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Optional Information
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#additional-resources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📚 Additional Resources
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="📚 Additional Resources">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#documentation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Documentation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tools-scripts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tools &amp; Scripts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#community-resources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Community Resources
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Testing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../testing/UAT_Framework/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    UAT Framework
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../testing/Performance_Validation_Framework/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance Testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compliance/Security_Audit_Framework/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security Audit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../testing/Blockchain_Integration_Testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Blockchain Testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Compliance
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compliance/Regulatory_Compliance_Framework/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Regulatory Framework
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../compliance/Compliance_Reports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance Reports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Training
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Training
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Training_Materials/Customer_Onboarding_Guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Customer Onboarding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Training_Materials/Support_Team_Training/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Support Training
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Training_Materials/Administrator_Training/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Administrator Training
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Training_Materials/Certification_Program/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Certification Program
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commercial
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commercial
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Pricing_and_Licensing/Pricing_Model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pricing Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Pricing_and_Licensing/Sales_Enablement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sales Enablement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Support
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Support
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Support_Infrastructure/Help_Desk_System/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help Desk System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Support_Infrastructure/Escalation_Procedures/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Escalation Procedures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Support_Infrastructure/Knowledge_Base_Articles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Knowledge Base
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting-guide" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting Guide
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Troubleshooting Guide">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#common-issues-solutions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🔧 Common Issues &amp; Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🎯 Overview
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#critical-system-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🚨 Critical System Issues
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🚨 Critical System Issues">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#system-unavailable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        System Unavailable
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="System Unavailable">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#common-solutions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Common Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#high-memory-usage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        High Memory Usage
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="High Memory Usage">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#authentication-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🔐 Authentication Issues
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🔐 Authentication Issues">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#login-failures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Login Failures
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Login Failures">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#permission-denied-errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Permission Denied Errors
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Permission Denied Errors">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#video-analysis-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🎥 Video Analysis Issues
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🎥 Video Analysis Issues">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#analysis-failures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Analysis Failures
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Analysis Failures">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#low-detection-accuracy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Low Detection Accuracy
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Low Detection Accuracy">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#api-integration-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🔌 API Integration Issues
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🔌 API Integration Issues">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#connection-timeouts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connection Timeouts
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Connection Timeouts">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rate-limiting-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rate Limiting Issues
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Rate Limiting Issues">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#database-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🗄️ Database Issues
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🗄️ Database Issues">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#connection-failures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connection Failures
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Connection Failures">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#performance-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Performance Issues
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Performance Issues">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🔒 Security Issues
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🔒 Security Issues">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#access-control-problems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Access Control Problems
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Access Control Problems">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions_9" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ssltls-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SSL/TLS Issues
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="SSL/TLS Issues">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#symptoms_11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptoms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-steps_11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solutions_10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solutions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#monitoring-diagnostics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📊 Monitoring &amp; Diagnostics
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="📊 Monitoring &amp; Diagnostics">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#system-health-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        System Health Checks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="System Health Checks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#comprehensive-health-check-script" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Comprehensive Health Check Script
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#log-analysis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Log Analysis
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Log Analysis">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#common-log-patterns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Common Log Patterns
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#support-escalation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📞 Support &amp; Escalation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="📞 Support &amp; Escalation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-to-escalate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When to Escalate
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="When to Escalate">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#critical-issues-escalate-immediately" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Critical Issues (Escalate Immediately)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#high-priority-issues-escalate-within-2-hours" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        High Priority Issues (Escalate within 2 hours)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#medium-priority-issues-escalate-within-8-hours" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Medium Priority Issues (Escalate within 8 hours)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#escalation-contacts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Escalation Contacts
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Escalation Contacts">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#internal-support" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Internal Support
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#external-support" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        External Support
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#information-to-include-in-support-requests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Information to Include in Support Requests
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Information to Include in Support Requests">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#required-information" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Required Information
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#optional-information" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Optional Information
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#additional-resources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📚 Additional Resources
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="📚 Additional Resources">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#documentation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Documentation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tools-scripts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tools &amp; Scripts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#community-resources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Community Resources
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="secureai-deepfake-detection-system">SecureAI DeepFake Detection System<a class="headerlink" href="#secureai-deepfake-detection-system" title="Permanent link">&para;</a></h1>
+<h2 id="troubleshooting-guide">Troubleshooting Guide<a class="headerlink" href="#troubleshooting-guide" title="Permanent link">&para;</a></h2>
+<h3 id="common-issues-solutions">🔧 Common Issues &amp; Solutions<a class="headerlink" href="#common-issues-solutions" title="Permanent link">&para;</a></h3>
+<p>This comprehensive troubleshooting guide covers common issues, error messages, and step-by-step solutions for the SecureAI DeepFake Detection System.</p>
+<hr />
+<h2 id="overview">🎯 Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<p>The Troubleshooting Guide provides solutions for:
+- <strong>System Issues</strong>: Performance, connectivity, and service problems
+- <strong>Authentication Issues</strong>: Login, permissions, and access problems
+- <strong>Analysis Issues</strong>: Video processing and deepfake detection problems
+- <strong>API Issues</strong>: Integration and connectivity problems
+- <strong>Database Issues</strong>: Connection and data problems
+- <strong>Security Issues</strong>: Access control and security-related problems</p>
+<hr />
+<h2 id="critical-system-issues">🚨 Critical System Issues<a class="headerlink" href="#critical-system-issues" title="Permanent link">&para;</a></h2>
+<h3 id="system-unavailable"><strong>System Unavailable</strong><a class="headerlink" href="#system-unavailable" title="Permanent link">&para;</a></h3>
+<h4 id="symptoms"><strong>Symptoms</strong><a class="headerlink" href="#symptoms" title="Permanent link">&para;</a></h4>
+<ul>
+<li>Dashboard shows "Service Unavailable" error</li>
+<li>API endpoints return 503 errors</li>
+<li>All video analysis requests fail</li>
+</ul>
+<h4 id="diagnostic-steps"><strong>Diagnostic Steps</strong><a class="headerlink" href="#diagnostic-steps" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># 1. Check service status</span>
+kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>secureai
+kubectl<span class="w"> </span>get<span class="w"> </span>services<span class="w"> </span>-n<span class="w"> </span>secureai
+kubectl<span class="w"> </span>get<span class="w"> </span>ingress<span class="w"> </span>-n<span class="w"> </span>secureai
+
+<span class="c1"># 2. Check service logs</span>
+kubectl<span class="w"> </span>logs<span class="w"> </span>-f<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai
+kubectl<span class="w"> </span>logs<span class="w"> </span>-f<span class="w"> </span>deployment/secureai-frontend<span class="w"> </span>-n<span class="w"> </span>secureai
+
+<span class="c1"># 3. Check resource usage</span>
+kubectl<span class="w"> </span>top<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>secureai
+kubectl<span class="w"> </span>top<span class="w"> </span>nodes
+
+<span class="c1"># 4. Check network connectivity</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>ping<span class="w"> </span>database
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>ping<span class="w"> </span>redis
+</code></pre></div>
+<h4 id="common-solutions"><strong>Common Solutions</strong><a class="headerlink" href="#common-solutions" title="Permanent link">&para;</a></h4>
+<p><strong>Solution 1: Restart Services</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Restart backend service</span>
+kubectl<span class="w"> </span>rollout<span class="w"> </span>restart<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai
+
+<span class="c1"># Restart frontend service</span>
+kubectl<span class="w"> </span>rollout<span class="w"> </span>restart<span class="w"> </span>deployment/secureai-frontend<span class="w"> </span>-n<span class="w"> </span>secureai
+
+<span class="c1"># Wait for rollout to complete</span>
+kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai
+</code></pre></div></p>
+<p><strong>Solution 2: Check Resource Limits</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Check if pods are being evicted due to resource limits</span>
+kubectl<span class="w"> </span>describe<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A<span class="w"> </span><span class="m">5</span><span class="w"> </span><span class="s2">"Events:"</span>
+
+<span class="c1"># If memory issues, increase limits</span>
+kubectl<span class="w"> </span>patch<span class="w"> </span>deployment<span class="w"> </span>secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>-p<span class="w"> </span><span class="s1">'{"spec":{"template":{"spec":{"containers":[{"name":"secureai-backend","resources":{"limits":{"memory":"2Gi"}}}]}}}}'</span>
+</code></pre></div></p>
+<p><strong>Solution 3: Database Connection Issues</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Check database connectivity</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>psql<span class="w"> </span>-h<span class="w"> </span>database<span class="w"> </span>-U<span class="w"> </span>secureai_admin<span class="w"> </span>-d<span class="w"> </span>secureai_production<span class="w"> </span>-c<span class="w"> </span><span class="s2">"SELECT 1;"</span>
+
+<span class="c1"># If connection fails, check database service</span>
+kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>database<span class="w"> </span>-n<span class="w"> </span>secureai
+kubectl<span class="w"> </span>describe<span class="w"> </span>svc<span class="w"> </span>database<span class="w"> </span>-n<span class="w"> </span>secureai
+</code></pre></div></p>
+<h3 id="high-memory-usage"><strong>High Memory Usage</strong><a class="headerlink" href="#high-memory-usage" title="Permanent link">&para;</a></h3>
+<h4 id="symptoms_1"><strong>Symptoms</strong><a class="headerlink" href="#symptoms_1" title="Permanent link">&para;</a></h4>
+<ul>
+<li>System becomes slow and unresponsive</li>
+<li>Pods getting evicted due to OOMKilled</li>
+<li>Analysis requests timing out</li>
+</ul>
+<h4 id="diagnostic-steps_1"><strong>Diagnostic Steps</strong><a class="headerlink" href="#diagnostic-steps_1" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># 1. Check memory usage</span>
+kubectl<span class="w"> </span>top<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--sort-by<span class="o">=</span>memory
+kubectl<span class="w"> </span>describe<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A<span class="w"> </span><span class="m">10</span><span class="w"> </span><span class="s2">"Limits:"</span>
+
+<span class="c1"># 2. Check for memory leaks</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>ps<span class="w"> </span>aux<span class="w"> </span>--sort<span class="o">=</span>-%mem<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-10
+
+<span class="c1"># 3. Check garbage collection</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>jstat<span class="w"> </span>-gc<span class="w"> </span><span class="m">1</span><span class="w"> </span>1s
+</code></pre></div>
+<h4 id="solutions"><strong>Solutions</strong><a class="headerlink" href="#solutions" title="Permanent link">&para;</a></h4>
+<p><strong>Solution 1: Increase Memory Limits</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Update deployment with higher memory limits</span>
+kubectl<span class="w"> </span>patch<span class="w"> </span>deployment<span class="w"> </span>secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>-p<span class="w"> </span><span class="s1">'{</span>
+<span class="s1">  "spec": {</span>
+<span class="s1">    "template": {</span>
+<span class="s1">      "spec": {</span>
+<span class="s1">        "containers": [{</span>
+<span class="s1">          "name": "secureai-backend",</span>
+<span class="s1">          "resources": {</span>
+<span class="s1">            "requests": {"memory": "1Gi"},</span>
+<span class="s1">            "limits": {"memory": "4Gi"}</span>
+<span class="s1">          }</span>
+<span class="s1">        }]</span>
+<span class="s1">      }</span>
+<span class="s1">    }</span>
+<span class="s1">  }</span>
+<span class="s1">}'</span>
+</code></pre></div></p>
+<p><strong>Solution 2: Optimize Application Settings</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Update application configuration</span>
+<span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
+<span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ConfigMap</span>
+<span class="nt">metadata</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">secureai-config</span>
+<span class="nt">data</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">application.yml</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">    </span><span class="no">processing:</span>
+<span class="w">      </span><span class="no">max-concurrent-analyses: 50  # Reduce from 100</span>
+<span class="w">      </span><span class="no">analysis-timeout: 180s      # Reduce from 300s</span>
+<span class="w">    </span><span class="no">cache:</span>
+<span class="w">      </span><span class="no">redis:</span>
+<span class="w">        </span><span class="no">max-connections: 50       # Reduce from 100</span>
+</code></pre></div></p>
+<p><strong>Solution 3: Restart Services</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Restart services to clear memory</span>
+kubectl<span class="w"> </span>rollout<span class="w"> </span>restart<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai
+kubectl<span class="w"> </span>rollout<span class="w"> </span>restart<span class="w"> </span>deployment/secureai-worker<span class="w"> </span>-n<span class="w"> </span>secureai
+</code></pre></div></p>
+<hr />
+<h2 id="authentication-issues">🔐 Authentication Issues<a class="headerlink" href="#authentication-issues" title="Permanent link">&para;</a></h2>
+<h3 id="login-failures"><strong>Login Failures</strong><a class="headerlink" href="#login-failures" title="Permanent link">&para;</a></h3>
+<h4 id="symptoms_2"><strong>Symptoms</strong><a class="headerlink" href="#symptoms_2" title="Permanent link">&para;</a></h4>
+<ul>
+<li>Users cannot log in to the system</li>
+<li>"Invalid credentials" error messages</li>
+<li>SSO authentication failures</li>
+</ul>
+<h4 id="diagnostic-steps_2"><strong>Diagnostic Steps</strong><a class="headerlink" href="#diagnostic-steps_2" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># 1. Check authentication service logs</span>
+kubectl<span class="w"> </span>logs<span class="w"> </span>-f<span class="w"> </span>deployment/secureai-auth<span class="w"> </span>-n<span class="w"> </span>secureai
+
+<span class="c1"># 2. Check database connectivity</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>psql<span class="w"> </span>-h<span class="w"> </span>database<span class="w"> </span>-U<span class="w"> </span>secureai_admin<span class="w"> </span>-d<span class="w"> </span>secureai_production<span class="w"> </span>-c<span class="w"> </span><span class="s2">"SELECT COUNT(*) FROM users;"</span>
+
+<span class="c1"># 3. Check JWT token validation</span>
+curl<span class="w"> </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer INVALID_TOKEN"</span><span class="w"> </span>https://api.secureai.com/api/v1/user/profile
+</code></pre></div>
+<h4 id="solutions_1"><strong>Solutions</strong><a class="headerlink" href="#solutions_1" title="Permanent link">&para;</a></h4>
+<p><strong>Solution 1: Reset User Password</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Reset password via API</span>
+curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>https://api.secureai.com/api/v1/auth/reset-password<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"email": "user@company.com"}'</span>
+
+<span class="c1"># Or reset via database (emergency only)</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>psql<span class="w"> </span>-h<span class="w"> </span>database<span class="w"> </span>-U<span class="w"> </span>secureai_admin<span class="w"> </span>-d<span class="w"> </span>secureai_production<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</span>
+<span class="s2">UPDATE users SET password_hash = crypt('new_password', gen_salt('bf')) WHERE email = 'user@company.com';"</span>
+</code></pre></div></p>
+<p><strong>Solution 2: Check SSO Configuration</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Verify SSO settings</span>
+kubectl<span class="w"> </span>get<span class="w"> </span>configmap<span class="w"> </span>sso-config<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>-o<span class="w"> </span>yaml
+
+<span class="c1"># Check SSO service connectivity</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>curl<span class="w"> </span>-v<span class="w"> </span>https://sso.company.com/.well-known/openid_configuration
+</code></pre></div></p>
+<p><strong>Solution 3: Clear Authentication Cache</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Clear Redis authentication cache</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/redis<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>redis-cli<span class="w"> </span>FLUSHDB
+
+<span class="c1"># Restart authentication service</span>
+kubectl<span class="w"> </span>rollout<span class="w"> </span>restart<span class="w"> </span>deployment/secureai-auth<span class="w"> </span>-n<span class="w"> </span>secureai
+</code></pre></div></p>
+<h3 id="permission-denied-errors"><strong>Permission Denied Errors</strong><a class="headerlink" href="#permission-denied-errors" title="Permanent link">&para;</a></h3>
+<h4 id="symptoms_3"><strong>Symptoms</strong><a class="headerlink" href="#symptoms_3" title="Permanent link">&para;</a></h4>
+<ul>
+<li>Users get "Access Denied" errors</li>
+<li>API requests return 403 Forbidden</li>
+<li>Features not accessible despite proper login</li>
+</ul>
+<h4 id="diagnostic-steps_3"><strong>Diagnostic Steps</strong><a class="headerlink" href="#diagnostic-steps_3" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># 1. Check user permissions</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>psql<span class="w"> </span>-h<span class="w"> </span>database<span class="w"> </span>-U<span class="w"> </span>secureai_admin<span class="w"> </span>-d<span class="w"> </span>secureai_production<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</span>
+<span class="s2">SELECT u.email, u.role, p.permissions FROM users u </span>
+<span class="s2">LEFT JOIN user_permissions p ON u.id = p.user_id </span>
+<span class="s2">WHERE u.email = 'user@company.com';"</span>
+
+<span class="c1"># 2. Check API key permissions</span>
+curl<span class="w"> </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer API_KEY"</span><span class="w"> </span>https://api.secureai.com/api/v1/user/permissions
+
+<span class="c1"># 3. Check role-based access control</span>
+kubectl<span class="w"> </span>logs<span class="w"> </span>-f<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s2">"permission"</span>
+</code></pre></div>
+<h4 id="solutions_2"><strong>Solutions</strong><a class="headerlink" href="#solutions_2" title="Permanent link">&para;</a></h4>
+<p><strong>Solution 1: Update User Permissions</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Grant additional permissions via API</span>
+curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>https://api.secureai.com/api/v1/admin/users/USER_ID/permissions<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer ADMIN_TOKEN"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"permissions": ["video:analyze", "dashboard:access", "reports:generate"]}'</span>
+</code></pre></div></p>
+<p><strong>Solution 2: Check Role Configuration</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Verify role permissions in database</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>psql<span class="w"> </span>-h<span class="w"> </span>database<span class="w"> </span>-U<span class="w"> </span>secureai_admin<span class="w"> </span>-d<span class="w"> </span>secureai_production<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</span>
+<span class="s2">SELECT role, permissions FROM role_permissions WHERE role = 'security_professional';"</span>
+</code></pre></div></p>
+<p><strong>Solution 3: Update Role Permissions</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Update role permissions via API</span>
+curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>https://api.secureai.com/api/v1/admin/roles/security_professional<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer ADMIN_TOKEN"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"permissions": ["video:analyze", "dashboard:access", "reports:generate", "incidents:create"]}'</span>
+</code></pre></div></p>
+<hr />
+<h2 id="video-analysis-issues">🎥 Video Analysis Issues<a class="headerlink" href="#video-analysis-issues" title="Permanent link">&para;</a></h2>
+<h3 id="analysis-failures"><strong>Analysis Failures</strong><a class="headerlink" href="#analysis-failures" title="Permanent link">&para;</a></h3>
+<h4 id="symptoms_4"><strong>Symptoms</strong><a class="headerlink" href="#symptoms_4" title="Permanent link">&para;</a></h4>
+<ul>
+<li>Video uploads fail</li>
+<li>Analysis requests timeout</li>
+<li>"Processing Error" messages</li>
+<li>Inconsistent detection results</li>
+</ul>
+<h4 id="diagnostic-steps_4"><strong>Diagnostic Steps</strong><a class="headerlink" href="#diagnostic-steps_4" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># 1. Check analysis service logs</span>
+kubectl<span class="w"> </span>logs<span class="w"> </span>-f<span class="w"> </span>deployment/secureai-analysis<span class="w"> </span>-n<span class="w"> </span>secureai
+
+<span class="c1"># 2. Check video storage</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>ls<span class="w"> </span>-la<span class="w"> </span>/var/lib/secureai/videos/
+
+<span class="c1"># 3. Check AI model status</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-analysis<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>curl<span class="w"> </span>http://localhost:8080/health
+
+<span class="c1"># 4. Check CPU/memory on the analysis pod (GPU not required)</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-analysis<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'nproc; free -h'</span>
+</code></pre></div>
+<h4 id="solutions_3"><strong>Solutions</strong><a class="headerlink" href="#solutions_3" title="Permanent link">&para;</a></h4>
+<p><strong>Solution 1: Restart Analysis Service</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Restart analysis service</span>
+kubectl<span class="w"> </span>rollout<span class="w"> </span>restart<span class="w"> </span>deployment/secureai-analysis<span class="w"> </span>-n<span class="w"> </span>secureai
+
+<span class="c1"># Check service health</span>
+kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>-l<span class="w"> </span><span class="nv">app</span><span class="o">=</span>secureai-analysis
+</code></pre></div></p>
+<p><strong>Solution 2: Check Video File Format</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Verify video format support</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>ffprobe<span class="w"> </span>-v<span class="w"> </span>quiet<span class="w"> </span>-print_format<span class="w"> </span>json<span class="w"> </span>-show_format<span class="w"> </span>-show_streams<span class="w"> </span>/path/to/video.mp4
+
+<span class="c1"># Check file size limits</span>
+curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>https://api.secureai.com/api/v1/config/system<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">'.max_file_size_mb'</span>
+</code></pre></div></p>
+<p><strong>Solution 3: Clear Analysis Queue</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Clear stuck analysis jobs</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/redis<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>redis-cli<span class="w"> </span>DEL<span class="w"> </span>analysis_queue
+
+<span class="c1"># Restart worker processes</span>
+kubectl<span class="w"> </span>rollout<span class="w"> </span>restart<span class="w"> </span>deployment/secureai-worker<span class="w"> </span>-n<span class="w"> </span>secureai
+</code></pre></div></p>
+<h3 id="low-detection-accuracy"><strong>Low Detection Accuracy</strong><a class="headerlink" href="#low-detection-accuracy" title="Permanent link">&para;</a></h3>
+<h4 id="symptoms_5"><strong>Symptoms</strong><a class="headerlink" href="#symptoms_5" title="Permanent link">&para;</a></h4>
+<ul>
+<li>High false positive rate</li>
+<li>Missed deepfake detections</li>
+<li>Inconsistent confidence scores</li>
+</ul>
+<h4 id="diagnostic-steps_5"><strong>Diagnostic Steps</strong><a class="headerlink" href="#diagnostic-steps_5" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># 1. Check model performance metrics</span>
+curl<span class="w"> </span>https://api.secureai.com/api/v1/analytics/model-performance
+
+<span class="c1"># 2. Check analysis configuration</span>
+kubectl<span class="w"> </span>get<span class="w"> </span>configmap<span class="w"> </span>analysis-config<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>-o<span class="w"> </span>yaml
+
+<span class="c1"># 3. Check model version</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-analysis<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>curl<span class="w"> </span>http://localhost:8080/models
+</code></pre></div>
+<h4 id="solutions_4"><strong>Solutions</strong><a class="headerlink" href="#solutions_4" title="Permanent link">&para;</a></h4>
+<p><strong>Solution 1: Update AI Models</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Update to latest model version</span>
+kubectl<span class="w"> </span><span class="nb">set</span><span class="w"> </span>image<span class="w"> </span>deployment/secureai-analysis<span class="w"> </span>secureai-analysis<span class="o">=</span>secureai/analysis:v2.1.0<span class="w"> </span>-n<span class="w"> </span>secureai
+
+<span class="c1"># Wait for rollout</span>
+kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>deployment/secureai-analysis<span class="w"> </span>-n<span class="w"> </span>secureai
+</code></pre></div></p>
+<p><strong>Solution 2: Adjust Detection Thresholds</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Update detection sensitivity</span>
+curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>https://api.secureai.com/api/v1/config/detection<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer ADMIN_TOKEN"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"confidence_threshold": 0.90, "sensitivity_level": "high"}'</span>
+</code></pre></div></p>
+<p><strong>Solution 3: Retrain Models</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Trigger model retraining</span>
+curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>https://api.secureai.com/api/v1/admin/models/retrain<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer ADMIN_TOKEN"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"training_data": "latest", "validation_split": 0.2}'</span>
+</code></pre></div></p>
+<hr />
+<h2 id="api-integration-issues">🔌 API Integration Issues<a class="headerlink" href="#api-integration-issues" title="Permanent link">&para;</a></h2>
+<h3 id="connection-timeouts"><strong>Connection Timeouts</strong><a class="headerlink" href="#connection-timeouts" title="Permanent link">&para;</a></h3>
+<h4 id="symptoms_6"><strong>Symptoms</strong><a class="headerlink" href="#symptoms_6" title="Permanent link">&para;</a></h4>
+<ul>
+<li>API requests timing out</li>
+<li>"Connection refused" errors</li>
+<li>Intermittent connectivity issues</li>
+</ul>
+<h4 id="diagnostic-steps_6"><strong>Diagnostic Steps</strong><a class="headerlink" href="#diagnostic-steps_6" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># 1. Check API service health</span>
+curl<span class="w"> </span>-v<span class="w"> </span>https://api.secureai.com/health
+
+<span class="c1"># 2. Check network connectivity</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>curl<span class="w"> </span>-v<span class="w"> </span>https://api.secureai.com/health
+
+<span class="c1"># 3. Check load balancer status</span>
+kubectl<span class="w"> </span>get<span class="w"> </span>ingress<span class="w"> </span>-n<span class="w"> </span>secureai
+kubectl<span class="w"> </span>describe<span class="w"> </span>ingress<span class="w"> </span>secureai-api<span class="w"> </span>-n<span class="w"> </span>secureai
+
+<span class="c1"># 4. Check DNS resolution</span>
+nslookup<span class="w"> </span>api.secureai.com
+</code></pre></div>
+<h4 id="solutions_5"><strong>Solutions</strong><a class="headerlink" href="#solutions_5" title="Permanent link">&para;</a></h4>
+<p><strong>Solution 1: Increase Timeout Settings</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Update API gateway timeout</span>
+kubectl<span class="w"> </span>patch<span class="w"> </span>ingress<span class="w"> </span>secureai-api<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>-p<span class="w"> </span><span class="s1">'{</span>
+<span class="s1">  "metadata": {</span>
+<span class="s1">    "annotations": {</span>
+<span class="s1">      "nginx.ingress.kubernetes.io/proxy-read-timeout": "300",</span>
+<span class="s1">      "nginx.ingress.kubernetes.io/proxy-send-timeout": "300"</span>
+<span class="s1">    }</span>
+<span class="s1">  }</span>
+<span class="s1">}'</span>
+</code></pre></div></p>
+<p><strong>Solution 2: Check Load Balancer</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Check load balancer health</span>
+kubectl<span class="w"> </span>get<span class="w"> </span>endpoints<span class="w"> </span>secureai-backend-service<span class="w"> </span>-n<span class="w"> </span>secureai
+
+<span class="c1"># Restart load balancer if needed</span>
+kubectl<span class="w"> </span>rollout<span class="w"> </span>restart<span class="w"> </span>deployment/nginx-ingress-controller<span class="w"> </span>-n<span class="w"> </span>ingress-nginx
+</code></pre></div></p>
+<p><strong>Solution 3: Scale API Services</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Scale up API services</span>
+kubectl<span class="w"> </span>scale<span class="w"> </span>deployment<span class="w"> </span>secureai-backend<span class="w"> </span>--replicas<span class="o">=</span><span class="m">5</span><span class="w"> </span>-n<span class="w"> </span>secureai
+
+<span class="c1"># Check scaling status</span>
+kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>-l<span class="w"> </span><span class="nv">app</span><span class="o">=</span>secureai-backend
+</code></pre></div></p>
+<h3 id="rate-limiting-issues"><strong>Rate Limiting Issues</strong><a class="headerlink" href="#rate-limiting-issues" title="Permanent link">&para;</a></h3>
+<h4 id="symptoms_7"><strong>Symptoms</strong><a class="headerlink" href="#symptoms_7" title="Permanent link">&para;</a></h4>
+<ul>
+<li>"Rate limit exceeded" errors</li>
+<li>429 HTTP status codes</li>
+<li>API requests being throttled</li>
+</ul>
+<h4 id="diagnostic-steps_7"><strong>Diagnostic Steps</strong><a class="headerlink" href="#diagnostic-steps_7" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># 1. Check current rate limits</span>
+curl<span class="w"> </span>https://api.secureai.com/api/v1/config/system<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">'.security_settings.api_rate_limits'</span>
+
+<span class="c1"># 2. Check rate limit headers</span>
+curl<span class="w"> </span>-I<span class="w"> </span>https://api.secureai.com/api/v1/analyze/video
+
+<span class="c1"># 3. Check Redis rate limiting</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/redis<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>redis-cli<span class="w"> </span>KEYS<span class="w"> </span><span class="s2">"rate_limit:*"</span>
+</code></pre></div>
+<h4 id="solutions_6"><strong>Solutions</strong><a class="headerlink" href="#solutions_6" title="Permanent link">&para;</a></h4>
+<p><strong>Solution 1: Increase Rate Limits</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Update rate limits for specific user</span>
+curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>https://api.secureai.com/api/v1/admin/users/USER_ID/rate-limits<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer ADMIN_TOKEN"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"requests_per_minute": 200, "requests_per_hour": 2000}'</span>
+</code></pre></div></p>
+<p><strong>Solution 2: Implement Exponential Backoff</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Example client implementation</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">requests</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">api_request_with_backoff</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">headers</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">max_retries</span><span class="o">=</span><span class="mi">3</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">attempt</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">max_retries</span><span class="p">):</span>
+        <span class="n">response</span> <span class="o">=</span> <span class="n">requests</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">headers</span><span class="o">=</span><span class="n">headers</span><span class="p">,</span> <span class="n">json</span><span class="o">=</span><span class="n">data</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">response</span><span class="o">.</span><span class="n">status_code</span> <span class="o">!=</span> <span class="mi">429</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">response</span>
+
+        <span class="k">if</span> <span class="n">attempt</span> <span class="o">&lt;</span> <span class="n">max_retries</span> <span class="o">-</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">wait_time</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">**</span> <span class="n">attempt</span>  <span class="c1"># Exponential backoff</span>
+            <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">wait_time</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">response</span>
+</code></pre></div></p>
+<p><strong>Solution 3: Clear Rate Limit Cache</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Clear rate limiting cache</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/redis<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>redis-cli<span class="w"> </span>DEL<span class="w"> </span>rate_limit:USER_ID
+</code></pre></div></p>
+<hr />
+<h2 id="database-issues">🗄️ Database Issues<a class="headerlink" href="#database-issues" title="Permanent link">&para;</a></h2>
+<h3 id="connection-failures"><strong>Connection Failures</strong><a class="headerlink" href="#connection-failures" title="Permanent link">&para;</a></h3>
+<h4 id="symptoms_8"><strong>Symptoms</strong><a class="headerlink" href="#symptoms_8" title="Permanent link">&para;</a></h4>
+<ul>
+<li>"Database connection failed" errors</li>
+<li>Application cannot connect to database</li>
+<li>Database timeout errors</li>
+</ul>
+<h4 id="diagnostic-steps_8"><strong>Diagnostic Steps</strong><a class="headerlink" href="#diagnostic-steps_8" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># 1. Check database service status</span>
+kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>-l<span class="w"> </span><span class="nv">app</span><span class="o">=</span>postgres
+kubectl<span class="w"> </span>describe<span class="w"> </span>pod<span class="w"> </span>postgres-0<span class="w"> </span>-n<span class="w"> </span>secureai
+
+<span class="c1"># 2. Check database connectivity</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>psql<span class="w"> </span>-h<span class="w"> </span>postgres<span class="w"> </span>-U<span class="w"> </span>secureai_admin<span class="w"> </span>-d<span class="w"> </span>secureai_production<span class="w"> </span>-c<span class="w"> </span><span class="s2">"SELECT 1;"</span>
+
+<span class="c1"># 3. Check database logs</span>
+kubectl<span class="w"> </span>logs<span class="w"> </span>-f<span class="w"> </span>postgres-0<span class="w"> </span>-n<span class="w"> </span>secureai
+
+<span class="c1"># 4. Check connection pool</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>netstat<span class="w"> </span>-an<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="m">5432</span>
+</code></pre></div>
+<h4 id="solutions_7"><strong>Solutions</strong><a class="headerlink" href="#solutions_7" title="Permanent link">&para;</a></h4>
+<p><strong>Solution 1: Restart Database Service</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Restart database pod</span>
+kubectl<span class="w"> </span>delete<span class="w"> </span>pod<span class="w"> </span>postgres-0<span class="w"> </span>-n<span class="w"> </span>secureai
+
+<span class="c1"># Wait for pod to restart</span>
+kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>-l<span class="w"> </span><span class="nv">app</span><span class="o">=</span>postgres<span class="w"> </span>-w
+</code></pre></div></p>
+<p><strong>Solution 2: Increase Connection Pool</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Update connection pool settings</span>
+kubectl<span class="w"> </span>patch<span class="w"> </span>configmap<span class="w"> </span>secureai-config<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>-p<span class="w"> </span><span class="s1">'{</span>
+<span class="s1">  "data": {</span>
+<span class="s1">    "application.yml": "database:\n  connection-pool:\n    max-size: 100\n    min-size: 10"</span>
+<span class="s1">  }</span>
+<span class="s1">}'</span>
+
+<span class="c1"># Restart application</span>
+kubectl<span class="w"> </span>rollout<span class="w"> </span>restart<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai
+</code></pre></div></p>
+<p><strong>Solution 3: Check Database Resources</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Check database resource usage</span>
+kubectl<span class="w"> </span>top<span class="w"> </span>pod<span class="w"> </span>postgres-0<span class="w"> </span>-n<span class="w"> </span>secureai
+
+<span class="c1"># Increase database resources if needed</span>
+kubectl<span class="w"> </span>patch<span class="w"> </span>statefulset<span class="w"> </span>postgres<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>-p<span class="w"> </span><span class="s1">'{</span>
+<span class="s1">  "spec": {</span>
+<span class="s1">    "template": {</span>
+<span class="s1">      "spec": {</span>
+<span class="s1">        "containers": [{</span>
+<span class="s1">          "name": "postgres",</span>
+<span class="s1">          "resources": {</span>
+<span class="s1">            "requests": {"memory": "2Gi", "cpu": "1"},</span>
+<span class="s1">            "limits": {"memory": "4Gi", "cpu": "2"}</span>
+<span class="s1">          }</span>
+<span class="s1">        }]</span>
+<span class="s1">      }</span>
+<span class="s1">    }</span>
+<span class="s1">  }</span>
+<span class="s1">}'</span>
+</code></pre></div></p>
+<h3 id="performance-issues"><strong>Performance Issues</strong><a class="headerlink" href="#performance-issues" title="Permanent link">&para;</a></h3>
+<h4 id="symptoms_9"><strong>Symptoms</strong><a class="headerlink" href="#symptoms_9" title="Permanent link">&para;</a></h4>
+<ul>
+<li>Slow database queries</li>
+<li>High database CPU usage</li>
+<li>Application timeouts</li>
+</ul>
+<h4 id="diagnostic-steps_9"><strong>Diagnostic Steps</strong><a class="headerlink" href="#diagnostic-steps_9" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># 1. Check active connections</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>postgres-0<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>psql<span class="w"> </span>-U<span class="w"> </span>secureai_admin<span class="w"> </span>-d<span class="w"> </span>secureai_production<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</span>
+<span class="s2">SELECT count(*) as active_connections FROM pg_stat_activity;"</span>
+
+<span class="c1"># 2. Check slow queries</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>postgres-0<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>psql<span class="w"> </span>-U<span class="w"> </span>secureai_admin<span class="w"> </span>-d<span class="w"> </span>secureai_production<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</span>
+<span class="s2">SELECT query, mean_time, calls, total_time FROM pg_stat_statements ORDER BY mean_time DESC LIMIT 10;"</span>
+
+<span class="c1"># 3. Check database size</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>postgres-0<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>psql<span class="w"> </span>-U<span class="w"> </span>secureai_admin<span class="w"> </span>-d<span class="w"> </span>secureai_production<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</span>
+<span class="s2">SELECT pg_size_pretty(pg_database_size('secureai_production'));"</span>
+</code></pre></div>
+<h4 id="solutions_8"><strong>Solutions</strong><a class="headerlink" href="#solutions_8" title="Permanent link">&para;</a></h4>
+<p><strong>Solution 1: Optimize Database Queries</strong>
+<div class="highlight"><pre><span></span><code><span class="c1">-- Analyze table statistics</span>
+<span class="k">ANALYZE</span><span class="p">;</span>
+
+<span class="c1">-- Reindex tables</span>
+<span class="k">REINDEX</span><span class="w"> </span><span class="k">DATABASE</span><span class="w"> </span><span class="n">secureai_production</span><span class="p">;</span>
+
+<span class="c1">-- Check for unused indexes</span>
+<span class="k">SELECT</span><span class="w"> </span><span class="n">schemaname</span><span class="p">,</span><span class="w"> </span><span class="n">tablename</span><span class="p">,</span><span class="w"> </span><span class="n">indexname</span><span class="p">,</span><span class="w"> </span><span class="n">idx_scan</span><span class="p">,</span><span class="w"> </span><span class="n">idx_tup_read</span><span class="p">,</span><span class="w"> </span><span class="n">idx_tup_fetch</span>
+<span class="k">FROM</span><span class="w"> </span><span class="n">pg_stat_user_indexes</span>
+<span class="k">WHERE</span><span class="w"> </span><span class="n">idx_scan</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">schemaname</span><span class="p">,</span><span class="w"> </span><span class="n">tablename</span><span class="p">,</span><span class="w"> </span><span class="n">indexname</span><span class="p">;</span>
+</code></pre></div></p>
+<p><strong>Solution 2: Increase Database Resources</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Increase database memory</span>
+kubectl<span class="w"> </span>patch<span class="w"> </span>statefulset<span class="w"> </span>postgres<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>-p<span class="w"> </span><span class="s1">'{</span>
+<span class="s1">  "spec": {</span>
+<span class="s1">    "template": {</span>
+<span class="s1">      "spec": {</span>
+<span class="s1">        "containers": [{</span>
+<span class="s1">          "name": "postgres",</span>
+<span class="s1">          "resources": {</span>
+<span class="s1">            "requests": {"memory": "4Gi"},</span>
+<span class="s1">            "limits": {"memory": "8Gi"}</span>
+<span class="s1">          }</span>
+<span class="s1">        }]</span>
+<span class="s1">      }</span>
+<span class="s1">    }</span>
+<span class="s1">  }</span>
+<span class="s1">}'</span>
+</code></pre></div></p>
+<p><strong>Solution 3: Database Maintenance</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Run database maintenance</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>postgres-0<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>psql<span class="w"> </span>-U<span class="w"> </span>secureai_admin<span class="w"> </span>-d<span class="w"> </span>secureai_production<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</span>
+<span class="s2">VACUUM ANALYZE;"</span>
+</code></pre></div></p>
+<hr />
+<h2 id="security-issues">🔒 Security Issues<a class="headerlink" href="#security-issues" title="Permanent link">&para;</a></h2>
+<h3 id="access-control-problems"><strong>Access Control Problems</strong><a class="headerlink" href="#access-control-problems" title="Permanent link">&para;</a></h3>
+<h4 id="symptoms_10"><strong>Symptoms</strong><a class="headerlink" href="#symptoms_10" title="Permanent link">&para;</a></h4>
+<ul>
+<li>Users accessing unauthorized resources</li>
+<li>API endpoints accessible without authentication</li>
+<li>Permission escalation issues</li>
+</ul>
+<h4 id="diagnostic-steps_10"><strong>Diagnostic Steps</strong><a class="headerlink" href="#diagnostic-steps_10" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># 1. Check authentication logs</span>
+kubectl<span class="w"> </span>logs<span class="w"> </span>-f<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s2">"auth"</span>
+
+<span class="c1"># 2. Check access control configuration</span>
+kubectl<span class="w"> </span>get<span class="w"> </span>configmap<span class="w"> </span>auth-config<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>-o<span class="w"> </span>yaml
+
+<span class="c1"># 3. Test unauthorized access</span>
+curl<span class="w"> </span>-X<span class="w"> </span>GET<span class="w"> </span>https://api.secureai.com/api/v1/admin/users
+</code></pre></div>
+<h4 id="solutions_9"><strong>Solutions</strong><a class="headerlink" href="#solutions_9" title="Permanent link">&para;</a></h4>
+<p><strong>Solution 1: Review Access Control Rules</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Check current access control configuration</span>
+kubectl<span class="w"> </span>get<span class="w"> </span>configmap<span class="w"> </span>auth-config<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>-o<span class="w"> </span>yaml
+
+<span class="c1"># Update access control rules</span>
+kubectl<span class="w"> </span>patch<span class="w"> </span>configmap<span class="w"> </span>auth-config<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>-p<span class="w"> </span><span class="s1">'{</span>
+<span class="s1">  "data": {</span>
+<span class="s1">    "access-control.yml": "rules:\n  - path: /api/v1/admin/*\n    methods: [GET, POST, PUT, DELETE]\n    roles: [admin]\n    require_auth: true"</span>
+<span class="s1">  }</span>
+<span class="s1">}'</span>
+</code></pre></div></p>
+<p><strong>Solution 2: Audit User Permissions</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Check all user permissions</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>psql<span class="w"> </span>-h<span class="w"> </span>postgres<span class="w"> </span>-U<span class="w"> </span>secureai_admin<span class="w"> </span>-d<span class="w"> </span>secureai_production<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</span>
+<span class="s2">SELECT u.email, u.role, p.permissions FROM users u </span>
+<span class="s2">LEFT JOIN user_permissions p ON u.id = p.user_id </span>
+<span class="s2">ORDER BY u.email;"</span>
+</code></pre></div></p>
+<p><strong>Solution 3: Implement Additional Security</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Enable additional security headers</span>
+kubectl<span class="w"> </span>patch<span class="w"> </span>ingress<span class="w"> </span>secureai-api<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>-p<span class="w"> </span><span class="s1">'{</span>
+<span class="s1">  "metadata": {</span>
+<span class="s1">    "annotations": {</span>
+<span class="s1">      "nginx.ingress.kubernetes.io/configuration-snippet": "add_header X-Frame-Options DENY; add_header X-Content-Type-Options nosniff;"</span>
+<span class="s1">    }</span>
+<span class="s1">  }</span>
+<span class="s1">}'</span>
+</code></pre></div></p>
+<h3 id="ssltls-issues"><strong>SSL/TLS Issues</strong><a class="headerlink" href="#ssltls-issues" title="Permanent link">&para;</a></h3>
+<h4 id="symptoms_11"><strong>Symptoms</strong><a class="headerlink" href="#symptoms_11" title="Permanent link">&para;</a></h4>
+<ul>
+<li>SSL certificate errors</li>
+<li>"Connection not secure" warnings</li>
+<li>TLS handshake failures</li>
+</ul>
+<h4 id="diagnostic-steps_11"><strong>Diagnostic Steps</strong><a class="headerlink" href="#diagnostic-steps_11" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># 1. Check SSL certificate</span>
+openssl<span class="w"> </span>s_client<span class="w"> </span>-connect<span class="w"> </span>api.secureai.com:443<span class="w"> </span>-servername<span class="w"> </span>api.secureai.com
+
+<span class="c1"># 2. Check certificate expiration</span>
+kubectl<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>secureai-tls<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>-o<span class="w"> </span>yaml<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>tls.crt<span class="w"> </span><span class="p">|</span><span class="w"> </span>cut<span class="w"> </span>-d<span class="s1">' '</span><span class="w"> </span>-f4<span class="w"> </span><span class="p">|</span><span class="w"> </span>base64<span class="w"> </span>-d<span class="w"> </span><span class="p">|</span><span class="w"> </span>openssl<span class="w"> </span>x509<span class="w"> </span>-text<span class="w"> </span>-noout<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s2">"Not After"</span>
+
+<span class="c1"># 3. Check TLS configuration</span>
+curl<span class="w"> </span>-v<span class="w"> </span>https://api.secureai.com/health
+</code></pre></div>
+<h4 id="solutions_10"><strong>Solutions</strong><a class="headerlink" href="#solutions_10" title="Permanent link">&para;</a></h4>
+<p><strong>Solution 1: Renew SSL Certificate</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Renew certificate using Let's Encrypt</span>
+kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>-<span class="w"> </span><span class="s">&lt;&lt;EOF</span>
+<span class="s">apiVersion: cert-manager.io/v1</span>
+<span class="s">kind: Certificate</span>
+<span class="s">metadata:</span>
+<span class="s">  name: secureai-tls</span>
+<span class="s">  namespace: secureai</span>
+<span class="s">spec:</span>
+<span class="s">  secretName: secureai-tls</span>
+<span class="s">  issuerRef:</span>
+<span class="s">    name: letsencrypt-prod</span>
+<span class="s">    kind: ClusterIssuer</span>
+<span class="s">  dnsNames:</span>
+<span class="s">  - api.secureai.com</span>
+<span class="s">  - dashboard.secureai.com</span>
+<span class="s">EOF</span>
+</code></pre></div></p>
+<p><strong>Solution 2: Update TLS Configuration</strong>
+<div class="highlight"><pre><span></span><code><span class="c1"># Update TLS settings</span>
+kubectl<span class="w"> </span>patch<span class="w"> </span>ingress<span class="w"> </span>secureai-api<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>-p<span class="w"> </span><span class="s1">'{</span>
+<span class="s1">  "metadata": {</span>
+<span class="s1">    "annotations": {</span>
+<span class="s1">      "nginx.ingress.kubernetes.io/ssl-protocols": "TLSv1.2 TLSv1.3",</span>
+<span class="s1">      "nginx.ingress.kubernetes.io/ssl-ciphers": "ECDHE-RSA-AES256-GCM-SHA512:DHE-RSA-AES256-GCM-SHA512"</span>
+<span class="s1">    }</span>
+<span class="s1">  }</span>
+<span class="s1">}'</span>
+</code></pre></div></p>
+<hr />
+<h2 id="monitoring-diagnostics">📊 Monitoring &amp; Diagnostics<a class="headerlink" href="#monitoring-diagnostics" title="Permanent link">&para;</a></h2>
+<h3 id="system-health-checks"><strong>System Health Checks</strong><a class="headerlink" href="#system-health-checks" title="Permanent link">&para;</a></h3>
+<h4 id="comprehensive-health-check-script"><strong>Comprehensive Health Check Script</strong><a class="headerlink" href="#comprehensive-health-check-script" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="ch">#!/bin/bash</span>
+<span class="c1"># Comprehensive system health check</span>
+
+<span class="nb">echo</span><span class="w"> </span><span class="s2">"=== SecureAI System Health Check ==="</span>
+<span class="nb">echo</span><span class="w"> </span><span class="s2">"Timestamp: </span><span class="k">$(</span>date<span class="k">)</span><span class="s2">"</span>
+<span class="nb">echo</span>
+
+<span class="c1"># 1. Check Kubernetes cluster</span>
+<span class="nb">echo</span><span class="w"> </span><span class="s2">"1. Kubernetes Cluster Status:"</span>
+kubectl<span class="w"> </span>get<span class="w"> </span>nodes
+kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>secureai
+<span class="nb">echo</span>
+
+<span class="c1"># 2. Check service endpoints</span>
+<span class="nb">echo</span><span class="w"> </span><span class="s2">"2. Service Endpoints:"</span>
+kubectl<span class="w"> </span>get<span class="w"> </span>endpoints<span class="w"> </span>-n<span class="w"> </span>secureai
+<span class="nb">echo</span>
+
+<span class="c1"># 3. Check resource usage</span>
+<span class="nb">echo</span><span class="w"> </span><span class="s2">"3. Resource Usage:"</span>
+kubectl<span class="w"> </span>top<span class="w"> </span>nodes
+kubectl<span class="w"> </span>top<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>secureai
+<span class="nb">echo</span>
+
+<span class="c1"># 4. Check database connectivity</span>
+<span class="nb">echo</span><span class="w"> </span><span class="s2">"4. Database Connectivity:"</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>psql<span class="w"> </span>-h<span class="w"> </span>postgres<span class="w"> </span>-U<span class="w"> </span>secureai_admin<span class="w"> </span>-d<span class="w"> </span>secureai_production<span class="w"> </span>-c<span class="w"> </span><span class="s2">"SELECT 1;"</span><span class="w"> </span><span class="m">2</span>&gt;/dev/null<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"Database: OK"</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"Database: FAILED"</span>
+<span class="nb">echo</span>
+
+<span class="c1"># 5. Check Redis connectivity</span>
+<span class="nb">echo</span><span class="w"> </span><span class="s2">"5. Redis Connectivity:"</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span>--<span class="w"> </span>redis-cli<span class="w"> </span>-h<span class="w"> </span>redis<span class="w"> </span>ping<span class="w"> </span><span class="m">2</span>&gt;/dev/null<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"Redis: OK"</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"Redis: FAILED"</span>
+<span class="nb">echo</span>
+
+<span class="c1"># 6. Check API health</span>
+<span class="nb">echo</span><span class="w"> </span><span class="s2">"6. API Health:"</span>
+curl<span class="w"> </span>-s<span class="w"> </span>https://api.secureai.com/health<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>.<span class="w"> </span><span class="m">2</span>&gt;/dev/null<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"API: FAILED"</span>
+<span class="nb">echo</span>
+
+<span class="c1"># 7. Check disk space</span>
+<span class="nb">echo</span><span class="w"> </span><span class="s2">"7. Disk Space:"</span>
+df<span class="w"> </span>-h<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s2">"(Filesystem|/dev/)"</span>
+<span class="nb">echo</span>
+
+<span class="c1"># 8. Check network connectivity</span>
+<span class="nb">echo</span><span class="w"> </span><span class="s2">"8. Network Connectivity:"</span>
+ping<span class="w"> </span>-c<span class="w"> </span><span class="m">1</span><span class="w"> </span>google.com<span class="w"> </span>&gt;/dev/null<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"Internet: OK"</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"Internet: FAILED"</span>
+<span class="nb">echo</span>
+
+<span class="nb">echo</span><span class="w"> </span><span class="s2">"=== Health Check Complete ==="</span>
+</code></pre></div>
+<h3 id="log-analysis"><strong>Log Analysis</strong><a class="headerlink" href="#log-analysis" title="Permanent link">&para;</a></h3>
+<h4 id="common-log-patterns"><strong>Common Log Patterns</strong><a class="headerlink" href="#common-log-patterns" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><span class="c1"># Error patterns to look for</span>
+kubectl<span class="w"> </span>logs<span class="w"> </span>-f<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s2">"(ERROR|FATAL|Exception)"</span>
+
+<span class="c1"># Performance issues</span>
+kubectl<span class="w"> </span>logs<span class="w"> </span>-f<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s2">"(timeout|slow|performance)"</span>
+
+<span class="c1"># Security issues</span>
+kubectl<span class="w"> </span>logs<span class="w"> </span>-f<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s2">"(unauthorized|forbidden|security)"</span>
+
+<span class="c1"># Database issues</span>
+kubectl<span class="w"> </span>logs<span class="w"> </span>-f<span class="w"> </span>deployment/secureai-backend<span class="w"> </span>-n<span class="w"> </span>secureai<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s2">"(database|connection|sql)"</span>
+</code></pre></div>
+<hr />
+<h2 id="support-escalation">📞 Support &amp; Escalation<a class="headerlink" href="#support-escalation" title="Permanent link">&para;</a></h2>
+<h3 id="when-to-escalate"><strong>When to Escalate</strong><a class="headerlink" href="#when-to-escalate" title="Permanent link">&para;</a></h3>
+<h4 id="critical-issues-escalate-immediately"><strong>Critical Issues (Escalate Immediately)</strong><a class="headerlink" href="#critical-issues-escalate-immediately" title="Permanent link">&para;</a></h4>
+<ul>
+<li>System completely down</li>
+<li>Data breach or security incident</li>
+<li>Data loss or corruption</li>
+<li>Multiple users affected</li>
+</ul>
+<h4 id="high-priority-issues-escalate-within-2-hours"><strong>High Priority Issues (Escalate within 2 hours)</strong><a class="headerlink" href="#high-priority-issues-escalate-within-2-hours" title="Permanent link">&para;</a></h4>
+<ul>
+<li>Significant service degradation</li>
+<li>Security vulnerabilities</li>
+<li>Performance issues affecting users</li>
+<li>API integration failures</li>
+</ul>
+<h4 id="medium-priority-issues-escalate-within-8-hours"><strong>Medium Priority Issues (Escalate within 8 hours)</strong><a class="headerlink" href="#medium-priority-issues-escalate-within-8-hours" title="Permanent link">&para;</a></h4>
+<ul>
+<li>Minor service issues</li>
+<li>Non-critical bugs</li>
+<li>Performance optimization needed</li>
+<li>User access problems</li>
+</ul>
+<h3 id="escalation-contacts"><strong>Escalation Contacts</strong><a class="headerlink" href="#escalation-contacts" title="Permanent link">&para;</a></h3>
+<h4 id="internal-support"><strong>Internal Support</strong><a class="headerlink" href="#internal-support" title="Permanent link">&para;</a></h4>
+<ul>
+<li><strong>Level 1 Support</strong>: support@secureai.com</li>
+<li><strong>Level 2 Support</strong>: technical@secureai.com</li>
+<li><strong>Level 3 Support</strong>: engineering@secureai.com</li>
+<li><strong>Emergency Hotline</strong>: +1-800-SECURE-AI</li>
+</ul>
+<h4 id="external-support"><strong>External Support</strong><a class="headerlink" href="#external-support" title="Permanent link">&para;</a></h4>
+<ul>
+<li><strong>Cloud Provider</strong>: AWS Support</li>
+<li><strong>Database</strong>: PostgreSQL Support</li>
+<li><strong>Monitoring</strong>: Grafana Support</li>
+</ul>
+<h3 id="information-to-include-in-support-requests"><strong>Information to Include in Support Requests</strong><a class="headerlink" href="#information-to-include-in-support-requests" title="Permanent link">&para;</a></h3>
+<h4 id="required-information"><strong>Required Information</strong><a class="headerlink" href="#required-information" title="Permanent link">&para;</a></h4>
+<ul>
+<li><strong>Issue Description</strong>: Clear description of the problem</li>
+<li><strong>Steps to Reproduce</strong>: Exact steps that lead to the issue</li>
+<li><strong>Error Messages</strong>: Full error messages and stack traces</li>
+<li><strong>System Information</strong>: OS, browser, application version</li>
+<li><strong>Logs</strong>: Relevant log entries and timestamps</li>
+<li><strong>Screenshots</strong>: Visual evidence of the issue</li>
+</ul>
+<h4 id="optional-information"><strong>Optional Information</strong><a class="headerlink" href="#optional-information" title="Permanent link">&para;</a></h4>
+<ul>
+<li><strong>Impact Assessment</strong>: Number of users affected</li>
+<li><strong>Workaround</strong>: Any temporary solutions found</li>
+<li><strong>Previous Occurrences</strong>: If this issue has happened before</li>
+<li><strong>Recent Changes</strong>: Any recent system or configuration changes</li>
+</ul>
+<hr />
+<h2 id="additional-resources">📚 Additional Resources<a class="headerlink" href="#additional-resources" title="Permanent link">&para;</a></h2>
+<h3 id="documentation"><strong>Documentation</strong><a class="headerlink" href="#documentation" title="Permanent link">&para;</a></h3>
+<ul>
+<li>System Architecture Guide</li>
+<li>API Documentation</li>
+<li>User Guides</li>
+<li>Administrator Guide</li>
+<li>Security Policies</li>
+</ul>
+<h3 id="tools-scripts"><strong>Tools &amp; Scripts</strong><a class="headerlink" href="#tools-scripts" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Health Check Scripts: <code>scripts/health/</code></li>
+<li>Diagnostic Scripts: <code>scripts/diagnostic/</code></li>
+<li>Fix Scripts: <code>scripts/fixes/</code></li>
+<li>Monitoring Scripts: <code>scripts/monitoring/</code></li>
+</ul>
+<h3 id="community-resources"><strong>Community Resources</strong><a class="headerlink" href="#community-resources" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Support Forum: https://support.secureai.com</li>
+<li>Knowledge Base: https://kb.secureai.com</li>
+<li>Status Page: https://status.secureai.com</li>
+<li>Release Notes: https://releases.secureai.com</li>
+</ul>
+<hr />
+<p><em>This troubleshooting guide is regularly updated. For the latest version and additional troubleshooting resources, visit the support portal at https://support.secureai.com</em></p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "search.suggest", "search.highlight"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
