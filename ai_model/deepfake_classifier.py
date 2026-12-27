@@ -17,6 +17,8 @@ from torch.utils.data import DataLoader, Dataset
 from torchvision import models, transforms
 from torchvision.models import EfficientNet_B0_Weights, ResNet50_Weights, ResNet101_Weights
 
+from utils.video_decode import probe_video, read_frames_at
+
 
 class DeepfakeDataset(Dataset):
     """Custom dataset for deepfake classification"""
@@ -156,13 +158,7 @@ class ResNetDeepfakeClassifier(nn.Module):
         self.to(device)
         self.eval()
 
-        # Open video
-        cap = cv2.VideoCapture(video_path)
-        if not cap.isOpened():
-            raise ValueError("Could not open video file")
-
-        frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-        fps = cap.get(cv2.CAP_PROP_FPS)
+        frame_count = probe_video(video_path).frame_count
 
         # Sample frames (up to 30 frames evenly distributed)
         sample_frames = min(30, frame_count)
@@ -180,30 +176,25 @@ class ResNetDeepfakeClassifier(nn.Module):
             ]
         )
 
-        for idx in frame_indices:
-            cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
-            ret, frame = cap.read()
-            if ret:
-                # Convert BGR to RGB
-                frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        for _, frame in read_frames_at(video_path, frame_indices):
+            # Convert BGR to RGB
+            frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
 
-                # Preprocess frame
-                frame_tensor = transform(frame_rgb)
-                if not isinstance(frame_tensor, torch.Tensor):
-                    frame_tensor = torch.from_numpy(frame_tensor).float()
-                frame_tensor = frame_tensor.unsqueeze(0).to(device)
+            # Preprocess frame
+            frame_tensor = transform(frame_rgb)
+            if not isinstance(frame_tensor, torch.Tensor):
+                frame_tensor = torch.from_numpy(frame_tensor).float()
+            frame_tensor = frame_tensor.unsqueeze(0).to(device)
 
-                # Get prediction
-                with torch.no_grad():
-                    outputs = self(frame_tensor)
-                    probs = torch.softmax(outputs, dim=1)
-                    pred_class = int(torch.argmax(outputs, dim=1).item())
-                    confidence = probs[0][pred_class].item()
+            # Get prediction
+            with torch.no_grad():
+                outputs = self(frame_tensor)
+                probs = torch.softmax(outputs, dim=1)
+                pred_class = int(torch.argmax(outputs, dim=1).item())
+                confidence = probs[0][pred_class].item()
 
-                predictions.append(pred_class)
-                probabilities.append(confidence)
-
-        cap.release()
+            predictions.append(pred_class)
+            probabilities.append(confidence)
 
         # Aggregate predictions
         if predictions:

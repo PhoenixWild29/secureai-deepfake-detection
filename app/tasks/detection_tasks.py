@@ -12,7 +12,6 @@ from datetime import datetime, timezone
 from typing import Optional, Dict, Any
 from uuid import UUID
 from celery import Celery, Task
-import cv2
 import numpy as np
 
 from app.utils.redis_client import get_progress_tracker_redis
@@ -23,6 +22,7 @@ from app.schemas.detection import (
     ProcessingMetrics,
     DetectionStatus
 )
+from utils.video_decode import probe_video, read_frames
 
 logger = logging.getLogger(__name__)
 
@@ -224,13 +224,11 @@ def analyze_video_detailed(
         ))
         
         # Load video file
-        cap = cv2.VideoCapture(video_path)
-        if not cap.isOpened():
-            raise ValueError(f"Could not open video file: {video_path}")
+        info = probe_video(video_path)
         
         # Get video properties
-        total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-        fps = cap.get(cv2.CAP_PROP_FPS)
+        total_frames = info.frame_count
+        fps = info.fps
         duration = total_frames / fps if fps > 0 else 0
         
         logger.info(f"Starting detailed analysis for {total_frames} frames")
@@ -254,18 +252,10 @@ def analyze_video_detailed(
         # Process frames
         start_time = time.time()
         
-        while True:
+        # Frame numbers start at 1 here
+        for frame_index, frame in read_frames(video_path, every=processing_interval, first=processing_interval - 1):
             frame_start_time = time.time()
-            
-            # Read frame
-            ret, frame = cap.read()
-            if not ret:
-                break
-            
-            # Skip frames based on sampling rate
-            frame_number = int(cap.get(cv2.CAP_PROP_POS_FRAMES))
-            if frame_number % processing_interval != 0:
-                continue
+            frame_number = frame_index + 1
             
             try:
                 # Simulate frame analysis (replace with actual analysis)
@@ -320,8 +310,6 @@ def analyze_video_detailed(
                 
                 # Continue with next frame
                 continue
-        
-        cap.release()
         
         # Report analysis completed
         asyncio.create_task(self.report_stage_progress(

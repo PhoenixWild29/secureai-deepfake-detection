@@ -132,7 +132,7 @@ jobs:
     - name: Install system dependencies
       run: |
         sudo apt-get update
-        sudo apt-get install -y libgl1 libglib2.0-0
+        sudo apt-get install -y libgl1 libglib2.0-0 ffmpeg
     
     - name: Install dependencies
       run: |
@@ -149,6 +149,8 @@ jobs:
         # need a running API on :5000 and are not part of this job.
         pytest tests/test_api_endpoints.py tests/test_run_blocking.py tests/test_batch_and_heartbeat.py \
           tests/test_resnet_weights_only.py -v --cov=. --cov-report=xml --cov-report=html --cov-report=term
+        # On its own: the suites above put stand-ins for cv2 and numpy in sys.modules.
+        pytest tests/test_video_decode.py -v
     
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v7

@@ -15,6 +15,8 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 import torch
 
+from utils.video_decode import VideoDecodeError, probe_video, read_frames
+
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -299,36 +301,25 @@ class VideoDetector:
             if not os.path.exists(video_path):
                 return {"success": False, "error": "Video file not found"}
 
-            cap = cv2.VideoCapture(video_path)
-            if not cap.isOpened():
+            try:
+                info = probe_video(video_path)
+            except VideoDecodeError:
                 return {"success": False, "error": "Could not open video"}
 
-            frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-            fps = cap.get(cv2.CAP_PROP_FPS)
+            frame_count, fps = info.frame_count, info.fps
             duration = frame_count / fps if fps > 0 else 0
 
             results = []
-            frame_idx = 0
 
-            while True:
-                ret, frame = cap.read()
-                if not ret:
-                    break
+            for frame_idx, frame in read_frames(video_path, every=sample_rate):
+                # Convert BGR to RGB
+                frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
 
-                # Sample frames
-                if frame_idx % sample_rate == 0:
-                    # Convert BGR to RGB
-                    frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-
-                    # Detect
-                    result = self.engine.detect(frame_rgb)
-                    result["frame_number"] = frame_idx
-                    result["timestamp"] = frame_idx / fps if fps > 0 else 0
-                    results.append(result)
-
-                frame_idx += 1
-
-            cap.release()
+                # Detect
+                result = self.engine.detect(frame_rgb)
+                result["frame_number"] = frame_idx
+                result["timestamp"] = frame_idx / fps if fps > 0 else 0
+                results.append(result)
 
             # Aggregate results
             if results:

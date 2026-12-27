@@ -26,7 +26,7 @@ When there is **no audio track**, extraction **fails** (e.g. no ffmpeg), or the 
 
 ### Dependencies
 
-- **ffmpeg:** From **imageio-ffmpeg** (already in requirements) or system. Used only for audio extraction.
+- **ffmpeg and ffprobe:** From the system (the Docker image installs Debian's package). They read both the frames and the audio of an upload. `python -m utils.video_decode` checks that the installed version is accepted.
 - **scipy:** Used to read the extracted WAV (already in requirements). No extra Python packages are required.
 
 ---
@@ -72,4 +72,4 @@ Example (view backend logs on the server):
 docker compose -f docker-compose.https.yml logs -f secureai-backend
 ```
 
-Run a scan, then check the log lines above. If you always see "skipped or failed" or "did not run", the most common cause is **ffmpeg not available** inside the backend container (e.g. imageio-ffmpeg not installed in the image, or the binary not on PATH). Ensure the Docker build installs Python deps so **imageio-ffmpeg** is present; it bundles the ffmpeg binary.
+Run a scan, then check the log lines above. If you always see "skipped or failed" or "did not run", the most common cause is **ffmpeg not available** inside the backend container: it is not on PATH, or it is older than the app accepts. Run `python -m utils.video_decode` in the container to see which, then rebuild the image with `--pull --no-cache`.

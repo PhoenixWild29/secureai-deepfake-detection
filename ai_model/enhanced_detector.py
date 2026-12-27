@@ -56,6 +56,8 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 from PIL import Image
 
+from utils.video_decode import probe_video, read_frames
+
 logger = logging.getLogger(__name__)
 
 warnings.filterwarnings("ignore")
@@ -481,29 +483,14 @@ class EnhancedDetector:
         Returns:
             List of PIL Images
         """
-        cap = cv2.VideoCapture(video_path)
-        if not cap.isOpened():
-            raise ValueError(f"Could not open video: {video_path}")
-
-        total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        total_frames = probe_video(video_path).frame_count
         if total_frames == 0:
-            cap.release()
             raise ValueError("Invalid video path or empty video.")
 
         interval = max(1, total_frames // num_frames)
         frames: list = []
-        count = 0
-
-        while cap.isOpened() and len(frames) < num_frames:
-            ret, frame_bgr = cap.read()
-            if not ret:
-                break
-            if count % interval == 0:
-                frame_rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
-                frames.append(Image.fromarray(frame_rgb))
-            count += 1
-
-        cap.release()
+        for _, frame_bgr in read_frames(video_path, every=interval, limit=num_frames):
+            frames.append(Image.fromarray(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)))
 
         if not frames:
             raise ValueError("No frames extracted from video.")
