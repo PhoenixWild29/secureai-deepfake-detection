@@ -48,7 +48,7 @@ python-multipart>=0.0.37
 
 # Async Processing
 celery>=5.7.0
-redis>=8.2.0
+redis>=8.2.1
 kombu>=5.7.0
 
 # Database
