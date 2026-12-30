@@ -27,7 +27,7 @@ seaborn>=0.13.2
 # Web Framework & API (Flask)
 Flask>=3.1.0
 Flask-CORS>=6.0.5
-Flask-SocketIO>=5.4.0
+Flask-SocketIO>=5.7.3
 python-socketio>=5.20.0  # Fixed: Deserialization vulnerability (CVE-2025-61765)
 # Keep eventlet: api.py / ensemble_detector.py still import it when
 # SOCKETIO_ASYNC_MODE=eventlet. Production defaults to gevent (Gunicorn 26+
