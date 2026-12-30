@@ -1,7 +1,7 @@
 # Pinned runtime for the worker image. Installed before the package so the
 # file: dependencies in pyproject.toml do not float these versions.
 sqlalchemy==2.1.10
-psycopg[binary]==3.3.10
+psycopg[binary]==3.3.11
 # Keep redis-py aligned with apps/api/requirements.txt.
 redis==8.2.1
 boto3==1.45.8
