@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     template: "%s · SecureAI Verify",
   },
   description:
-    "One-tap passkey approval for payment and vendor bank-detail changes, with signed evidence receipts.",
+    "One-tap passkey approval for payment and vendor bank-detail changes. On paid plans, keep a signed record.",
 };
 
 function Shell({

@@ -1,4 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+
+export const metadata: Metadata = {
+  openGraph: {
+    title: "SecureAI Verify — One tap, not one phone call",
+  },
+  twitter: {
+    title: "SecureAI Verify — One tap, not one phone call",
+  },
+};
 
 export default function HomePage() {
   return (
@@ -7,7 +17,7 @@ export default function HomePage() {
       <h1>SecureAI Verify</h1>
       <p className="lede">
         One-tap passkey approval for payment and vendor bank-detail changes. Enroll Approvers,
-        send a one-time link, and keep a signed evidence receipt.
+        send a one-time link. On paid plans, you keep a signed record of what was approved.
       </p>
       <div className="card">
         <p>
