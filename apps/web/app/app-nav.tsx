@@ -41,7 +41,7 @@ export function AppFooter() {
   }
   return (
     <footer className="footer">
-      <span>SecureAI LLC</span>
+      <span>© {new Date().getFullYear()} SecureAI LLC</span>
       <a href="mailto:hello@secureai.dev">hello@secureai.dev</a>
       <Link href="/privacy">Privacy</Link>
       <Link href="/terms">Terms</Link>

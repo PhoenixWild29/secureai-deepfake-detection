@@ -106,7 +106,7 @@ export default function TermsPage() {
           <strong>Plans:</strong> SecureAI Verify offers a free tier and paid recurring monthly
           subscriptions (including personal Pro and workspace Team plans) as shown in the in-app
           billing screen and Stripe checkout. Paid plans unlock signed evidence receipts and higher
-          monthly usage and seat limits.
+          workspace seat limits.
         </li>
         <li>
           <strong>Billing via Stripe:</strong> Paid subscriptions are billed monthly in advance
